@@ -279,6 +279,31 @@ body{overflow:hidden;-webkit-touch-callout:none}
 .vmeter em{position:absolute;right:34px;margin-bottom:-11px;font-style:normal;font-weight:700;font-size:.8rem;color:#fff;background:rgba(14,34,22,.85);border-radius:8px;padding:3px 7px;white-space:nowrap}
 .pbtn.view{position:absolute;right:4px;bottom:10px;min-width:42px;width:42px;min-height:42px;font-size:1.1rem;padding:0}
 .pbar{position:absolute;left:8px;right:56px;bottom:8px;display:flex;gap:6px;align-items:stretch}
+.phole{position:absolute;z-index:2;left:8px;top:162px;width:130px;background:rgba(14,34,22,.88);color:#fff;border-radius:14px 14px 0 0;padding:7px 9px 6px;font-size:.72rem;line-height:1.3;pointer-events:none;display:grid;grid-template-columns:auto 1fr;column-gap:7px}
+.phole b{grid-row:1/3;font-family:'Lilita One','Arial Rounded MT Bold',sans-serif;font-weight:400;font-size:1.9rem;line-height:1}
+.phole .pdist{grid-column:2;font-weight:700;color:#ffd23f}
+#pMini.pmini{position:absolute;inset:auto;left:8px;top:212px;width:130px;height:162px;border-radius:0 0 14px 14px;box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none;z-index:2}
+.pclubs{position:absolute;z-index:2;left:8px;top:382px;bottom:146px;width:130px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;scrollbar-width:none}
+.pclubs::-webkit-scrollbar{display:none}
+.pcl{display:flex;justify-content:space-between;align-items:center;gap:4px;white-space:nowrap;background:rgba(14,34,22,.8);color:#fff;border:0;border-radius:9px;padding:5px 8px;font:600 .7rem inherit;font-family:inherit;flex:0 0 auto}
+.pcl b{font-weight:700;opacity:.9}
+.pcl.on{background:#f39a2f;color:#17301f}
+.shotbtn{position:absolute;z-index:3;left:8px;bottom:92px;width:130px;display:flex;align-items:center;gap:7px;background:rgba(14,34,22,.88);color:#fff;border:0;border-radius:12px;padding:6px 8px;font:700 .72rem inherit;font-family:inherit;text-align:left}
+.sb-ball{position:relative;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#d6dbe0);flex:0 0 auto;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.sb-ball i{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#e2483d}
+.shotpad{position:absolute;z-index:4;left:8px;bottom:136px;width:236px;background:var(--panel);color:var(--ink);border-radius:16px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.spinpad{position:relative;width:150px;height:150px;margin:10px auto 0;border-radius:50%;background:radial-gradient(circle at 38% 32%,#ffffff,#d3d9df 70%);box-shadow:inset 0 0 0 2px rgba(0,0,0,.12);touch-action:none}
+.spinpad::before,.spinpad::after{content:"";position:absolute;background:rgba(0,0,0,.12)}
+.spinpad::before{left:50%;top:8%;bottom:8%;width:1px}.spinpad::after{top:50%;left:8%;right:8%;height:1px}
+.spinpad span{position:absolute;font-size:.66rem;font-weight:700;color:#5a6b5c}
+.sp-l{left:6px;top:50%;transform:translateY(-120%)}.sp-r{right:6px;top:50%;transform:translateY(-120%)}.sp-t{top:4px;left:50%;transform:translateX(6px)}.sp-b{bottom:4px;left:50%;transform:translateX(6px)}
+#spinDot{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#e2483d;box-shadow:0 2px 4px rgba(0,0,0,.3);pointer-events:none}
+.grades{display:flex;gap:5px;margin:6px 0}
+.gr{flex:1;border-radius:10px;padding:5px 0;text-align:center;color:#fff;display:flex;flex-direction:column;font-size:.72rem}
+.gr b{font-size:1rem}
+.gr-A{background:#2fa84f}.gr-B{background:#7cbf3a}.gr-C{background:#e0a526}.gr-D{background:#f08a3a}.gr-F{background:#e2483d}
+.gchip{display:inline-block;min-width:30px;text-align:center;border-radius:8px;padding:1px 6px;font-weight:800;color:#fff}
+@media (orientation: landscape) and (max-height: 520px){.phole{top:44px}#pMini.pmini{top:94px;height:120px}.pclubs{display:none}.shotpad{bottom:60px}}
 .pbtn{background:rgba(14,34,22,.8);color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:12px;min-width:44px;min-height:46px;font-size:1.05rem;font-weight:700}
 .pbtn.swing{flex:0 0 auto;min-width:84px;background:#e0a526;color:#17301f;font-size:1rem}
 .pbtn:disabled{opacity:.5}
@@ -417,6 +442,19 @@ td.neg{color:var(--flag)}
 .mile.done{opacity:1;border-color:var(--brand)}
 .mile .mi1{font-size:1.2rem}
 .mile .mi2{display:flex;flex-direction:column;min-width:0;font-size:.8rem}
+.le #leCanvas{display:block;position:static;width:100%;height:270px;border-radius:16px;background:radial-gradient(120% 90% at 50% 20%,#a8e88a,#4fae54);touch-action:none}
+.le-tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:10px 0}
+.le-tabs button{border:0;border-radius:11px;background:var(--chip);padding:8px 0;font-size:1.1rem}
+.le-tabs button.on{background:var(--brand);color:#fff}
+.le-opts{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.le-opts button{border:2px solid transparent;border-radius:12px;background:var(--chip);color:var(--ink);padding:8px 4px;font:600 .78rem inherit;font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:2px}
+.le-opts button span{font-size:1.3rem}
+.le-opts button.on{border-color:var(--gold);background:var(--panel)}
+.le-swl{font-size:.76rem;font-weight:700;color:var(--muted);margin:12px 0 6px}
+.le-sw{display:flex;flex-wrap:wrap;gap:6px}
+.le-sw button{width:30px;height:30px;border-radius:50%;border:3px solid var(--panel);box-shadow:0 0 0 2px var(--line)}
+.le-sw button.on{box-shadow:0 0 0 3px var(--gold)}
+.le-row{display:flex;flex-wrap:wrap;gap:6px}
 @media (prefers-reduced-motion: reduce){#toast{transition:none}.hud #crewChip{animation:none}.fc-eyes{animation:none}}
 </style>
 </head>
@@ -442,6 +480,7 @@ td.neg{color:var(--flag)}
   <button id="smMode" class="sm-mode"></button>
   <div class="vmeter" aria-hidden="true"><i class="over" id="meterOver"></i><i id="meterSweet" class="sweet"></i><i id="meterFull" class="full"></i><b id="meterFill"></b><i id="markPow" class="markpow hidden"></i><i id="markAcc" class="markacc hidden"></i><span id="meterMark" class="hidden"></span><em id="meterLbl" class="hidden"></em></div>
   <div class="windlbl" id="windLbl"></div>
+  <div id="pHole" class="phole"></div><canvas id="pMini" class="pmini" width="240" height="300" aria-label="Map of this hole"></canvas><div id="pClubs" class="pclubs" aria-label="Clubs"></div><button id="shotBtn" class="shotbtn" aria-label="Shot shape"></button><div id="shotPad" class="shotpad hidden"><div class="spread" style="margin:0 0 6px"><b>Shot shape</b><button class="x" data-shclose="1" aria-label="Close">✕</button></div><div class="chips" id="shotHs"></div><div id="spinPad" class="spinpad" aria-label="Spin: drag the dot"><span class="sp-l">Draw</span><span class="sp-r">Fade</span><span class="sp-t">Top</span><span class="sp-b">Back</span><i id="spinDot"></i></div><p class="small" id="shotTip" style="margin:6px 0 0;min-height:2.6em"></p><button class="btn alt sm" data-shreset="1">Reset</button></div>
   <button class="pbtn view" id="viewBtn" aria-label="Switch view">🗺️</button>
   <div class="pbar"><button class="pbtn" id="aimL" aria-label="Aim left">◀</button><div class="pclub"><button id="clubPrev" aria-label="Longer club">‹</button><span id="clubName">Driver</span><button id="clubNext" aria-label="Shorter club">›</button></div><button class="pbtn" id="aimR" aria-label="Aim right">▶</button><button class="pbtn swing" id="swingBtn">Swing</button></div>
 </div><button id="eventChip" class="hidden"></button><div id="savedPill" class="savedpill hidden" role="status" aria-live="polite"></div><div id="fpsChip" class="fpschip hidden"></div><div id="landBar" class="landbar hidden"><div id="landBarTxt"></div><div class="btns" style="margin-top:8px"><button class="btn" id="landBuy" disabled>Buy</button><button class="btn alt" id="landDone">Done</button></div></div><div id="toast" role="status" aria-live="polite"></div></main>
@@ -559,6 +598,8 @@ td.neg{color:var(--flag)}
   <div id="coursesBody"></div>
   <div class="btns"><button class="btn" id="coursesClose">Back to the course</button></div>
 </div></div>
+
+<div id="lookEd" class="overlay hidden"><div class="card wide le"><h2 id="leTitle">🎨 Edit look</h2><p class="small muted" style="margin:0 0 6px">Drag to spin.</p><canvas id="leCanvas" aria-label="Golfer preview"></canvas><div id="leSide"><div class="le-tabs" id="leTabs"></div><div class="le-opts" id="leOpts"></div><div id="leSws"></div></div><div class="btns"><button class="btn" id="leSave">✓ Save look</button><button class="btn alt" id="leRand">🎲 Surprise me</button><button class="btn alt" id="leCancel">Cancel</button></div></div></div>
 
 <div id="greenPick" class="overlay hidden"><div class="card"><h2 id="gpTitle"></h2><div id="gpBody"></div><div class="btns"><button class="btn" id="gpDone">Done</button></div></div></div>
 
@@ -1017,7 +1058,7 @@ const renderer = new TH.WebGLRenderer({ canvas: glc, antialias: true, alpha: tru
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = TH.PCFSoftShadowMap;
 const scene = new TH.Scene();
 const camera = new TH.PerspectiveCamera(14, 1, 2, 1200);
-const hemi = new TH.HemisphereLight(0xc4dcff, 0x3b5a2b, .5); scene.add(hemi);
+const hemi = new TH.HemisphereLight(0xd6ecff, 0x4a7a32, .62); scene.add(hemi);
 const sun = new TH.DirectionalLight(0xfff1dc, .9);
 sun.position.set(-14, 26, -6); sun.castShadow = true; const SMALLSCREEN = Math.min(screen.width, screen.height) < 600; sun.shadow.mapSize.set(SMALLSCREEN ? 2048 : 4096, SMALLSCREEN ? 2048 : 4096);
 Object.assign(sun.shadow.camera, { left:-58, right:58, top:58, bottom:-58, near:1, far:190 });
@@ -1025,8 +1066,10 @@ sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
 scene.add(sun); scene.add(sun.target);
 const W2 = x => x - COLS/2, Z2 = y => y - ROWS/2;
 const MATS = new Map();
-function mat(c, flat){ const k = c + (flat ? 'f' : ''); if (!MATS.has(k)) MATS.set(k, new TH.MeshPhongMaterial({ color:c, flatShading:!!flat, shininess: flat ? 4 : 14 })); return MATS.get(k); }
+const TOON_GRAD = (() => { const d = new Uint8Array([125,125,125, 205,205,205, 255,255,255]); const t = new TH.DataTexture(d, 3, 1, TH.RGBFormat); t.minFilter = t.magFilter = TH.NearestFilter; t.needsUpdate = true; return t; })();
+function mat(c, flat){ const k = c + (flat ? 'f' : ''); if (!MATS.has(k)) MATS.set(k, !flat ? new TH.MeshToonMaterial({ color:c, gradientMap:TOON_GRAD }) : new TH.MeshPhongMaterial({ color:c, flatShading:!!flat, shininess: flat ? 4 : 14 })); return MATS.get(k); }
 const GEO = {
+  blob: new TH.SphereGeometry(1, 10, 8), blade: new TH.ConeGeometry(1, 1, 3),
   cyl: new TH.CylinderGeometry(1, 1, 1, 8), trunk: new TH.CylinderGeometry(.75, 1, 1, 6),
   ico0: new TH.IcosahedronGeometry(1, 0), ico1: new TH.IcosahedronGeometry(1, 1),
   cone: new TH.ConeGeometry(1, 1, 7), dode: new TH.DodecahedronGeometry(1, 0),
@@ -1157,7 +1200,7 @@ function stepPlayLook(){
 const SWAY = { time:{ value:0 }, amp:{ value:.06 } }, SWAYM = new Map();
 function swayMat(c, flat){
   const k = c + (flat ? 'f' : ''); if (SWAYM.has(k)) return SWAYM.get(k);
-  const m = new TH.MeshPhongMaterial({ color:c, flatShading:!!flat, shininess: flat ? 4 : 14 });
+  const m = new TH.MeshToonMaterial({ color:c, gradientMap:TOON_GRAD });
   m.onBeforeCompile = sh => { sh.uniforms.uT = SWAY.time; sh.uniforms.uA = SWAY.amp;
     sh.vertexShader = 'uniform float uT; uniform float uA;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     #ifdef USE_INSTANCING
@@ -1193,8 +1236,9 @@ function drawTracer(now){
   ctx.lineCap = 'round';
   for (let i=1; i<=N; i++) {
     const t0 = tEnd*(i - 1)/N, t1 = tEnd*i/N, a = (x, t) => x;
-    const p0 = proj(lerp(f.fx, f.tx, t0), lerp(f.fy, f.ty, t0), heightAt(lerp(f.fx, f.tx, t0), lerp(f.fy, f.ty, t0)) + .03 + f.apex*4*t0*(1 - t0)*.42);
-    const p1 = proj(lerp(f.fx, f.tx, t1), lerp(f.fy, f.ty, t1), heightAt(lerp(f.fx, f.tx, t1), lerp(f.fy, f.ty, t1)) + .03 + f.apex*4*t1*(1 - t1)*.42);
+    const q0 = flPos(f, t0), q1 = flPos(f, t1);
+    const p0 = proj(q0.x, q0.y, heightAt(q0.x, q0.y) + .03 + f.apex*4*t0*(1 - t0)*.42);
+    const p1 = proj(q1.x, q1.y, heightAt(q1.x, q1.y) + .03 + f.apex*4*t1*(1 - t1)*.42);
     ctx.strokeStyle = `rgba(255,255,255,${(.15 + .7*i/N)*fade})`; ctx.lineWidth = 1.5 + 2.5*i/N; ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
   }
   ctx.lineCap = 'butt';
@@ -1209,8 +1253,8 @@ function heightAt(x, y){
 }
 function rebuildTerrain(){
   const LV = LEVELS[S.level], NS = nativeOf();
-  const grass = LV.lush ? '#3f8530' : LV.links ? '#6a8a3e' : '#4c8a33';
-  const TC = { [T.ROUGH]:grass, [T.FAIR]:'#86ca46', [T.GREEN]:'#a3e05a', [T.TEE]:'#86ca46', [T.SAND]:'#f3e9cf', [T.WATER]:'#2c5878',
+  const grass = LV.lush ? '#42a034' : LV.links ? '#74963f' : '#4fa63a';
+  const TC = { [T.ROUGH]:grass, [T.FAIR]:'#8fd84f', [T.GREEN]:'#b2ef6a', [T.TEE]:'#8fd84f', [T.SAND]:'#f3e9cf', [T.WATER]:'#2c5878',
     [T.TREES]: LV.desert ? NS.fill : '#5a4330', [T.HOUSE]:'#cbc3b0', [T.FLOWERS]:'#6b4a33', [T.ROCK]:'#8d877d', [T.NATIVE]:NS.fill, [T.PATH]:'#c9bfa8',
     [T.POT]:'#eadcb2', [T.GBUNK]:'#f6eed8', [T.WASTE]:'#d6c398', [T.FCUT]:LV.lush ? '#5f9e38' : '#6aa83d', [T.DEEP]:LV.lush ? '#336723' : '#3a6f26', [T.FESCUE]:'#c4b664', [T.SHRUB]:'#5b4532' };
   const TCC = {}; for (const k in TC) TCC[k] = new TH.Color(TC[k]);
@@ -1283,18 +1327,18 @@ const FOREST = [
 ];
 function pickStyle(mix, h){ let acc = 0; const keys = Object.keys(mix), tot = keys.reduce((a,k) => a + mix[k], 0); for (const k of keys) { acc += mix[k]/tot; if (h <= acc) return k; } return keys[keys.length-1]; }
 const STYLE = {
-  round: [ { g:'trunk', c:'#6b4a2f', p:[0,.18,0], s:[.05,.36,.05] }, { g:'ico1', cols:['#2f7a34','#3a8a3c','#2b6e30'], p:[0,.55,0], s:[.32,.3,.32], flat:true }, { g:'ico0', c:'#4aa246', p:[.08,.74,.04], s:[.17,.15,.17], flat:true } ],
+  round: [ { g:'trunk', c:'#7a5234', p:[0,.2,0], s:[.05,.4,.05] }, { g:'blob', cols:['#5cbf3a','#7fd43a','#a6e04a','#3fa84a','#8fd14a'], p:[0,.62,0], s:[.3,.36,.3] } ],
   pine: [ { g:'trunk', c:'#6b4a2f', p:[0,.12,0], s:[.05,.24,.05] }, { g:'cone', cols:['#1d5530','#235e34','#2a6a3a'], p:[0,.42,0], s:[.32,.55,.32], flat:true }, { g:'cone', cols:['#245f36','#2c7040'], p:[0,.72,0], s:[.25,.48,.25], flat:true }, { g:'cone', c:'#33803f', p:[0,.98,0], s:[.16,.36,.16], flat:true } ],
   willow: [ { g:'trunk', c:'#6b4a2f', p:[0,.2,0], s:[.06,.4,.06] }, { g:'ico1', cols:['#9cc24c','#8cb443','#a6c95a'], p:[0,.58,0], s:[.36,.32,.36], flat:true }, { g:'cone', c:'#86ad3f', p:[0,.36,0], s:[.42,.42,.42], r:[Math.PI,0,0], flat:true } ],
-  blossom: [ { g:'trunk', c:'#5e4129', p:[0,.17,0], s:[.05,.34,.05] }, { g:'ico1', cols:['#e98fb8','#f2b6d1','#d9709f','#f7d2e2'], p:[0,.52,0], s:[.3,.27,.3], flat:true }, { g:'ico0', c:'#f5c4da', p:[.07,.68,.03], s:[.15,.13,.15], flat:true } ],
-  autumn: [ { g:'trunk', c:'#5e4129', p:[0,.18,0], s:[.05,.36,.05] }, { g:'ico1', cols:['#d9792b','#c94a2a','#e3a33a','#b8562e'], p:[0,.55,0], s:[.31,.29,.31], flat:true }, { g:'ico0', c:'#eab04a', p:[.08,.73,.04], s:[.16,.14,.16], flat:true } ],
-  cypress: [ { g:'trunk', c:'#5e4129', p:[0,.22,0], s:[.07,.44,.07], r:[0,0,.25] }, { g:'ico0', c:'#21503a', p:[.08,.48,0], s:[.42,.13,.34], flat:true }, { g:'ico0', c:'#2f6a45', p:[-.08,.58,.05], s:[.3,.11,.26], flat:true }, { g:'ico0', c:'#3c7d52', p:[.12,.66,-.03], s:[.22,.09,.2], flat:true } ],
+  blossom: [ { g:'trunk', c:'#6a4a30', p:[0,.18,0], s:[.05,.36,.05] }, { g:'blob', cols:['#f29ac2','#f7bcd6','#e47aab','#fad2e4'], p:[0,.56,0], s:[.29,.3,.29] } ],
+  autumn: [ { g:'trunk', c:'#6a4a30', p:[0,.2,0], s:[.05,.4,.05] }, { g:'blob', cols:['#f2bd44','#e8a83a','#f0d05a','#e38a3a','#c9d04a'], p:[0,.62,0], s:[.3,.36,.3] } ],
+  cypress: [ { g:'trunk', c:'#6a4a30', p:[0,.1,0], s:[.045,.2,.045] }, { g:'blob', cols:['#3fa84a','#5cbf3a','#2f8f45','#7fd43a'], p:[0,.6,0], s:[.17,.52,.17] } ],
   palm: [ { g:'trunk', c:'#8a6a46', p:[0,.45,0], s:[.04,.9,.04], r:[0,0,.12] }, { g:'cone', cols:['#2f8a3e','#36964a'], p:[.06,.88,0], s:[.42,.16,.42], r:[Math.PI,0,0], flat:true }, { g:'ico0', c:'#6b4a2f', p:[.06,.9,0], s:[.06,.06,.06] } ],
   longleaf: [ { g:'trunk', c:'#7a5636', p:[0,.5,0], s:[.035,1,.035] }, { g:'ico1', c:'#2f6b34', p:[0,1.02,0], s:[.2,.16,.2], flat:true }, { g:'ico0', c:'#3a7d3e', p:[.1,.95,.05], s:[.12,.1,.12], flat:true } ],
   cactus: [ { g:'cyl', c:'#4f8a4a', p:[0,.3,0], s:[.07,.6,.07] }, { g:'sphere', c:'#4f8a4a', p:[0,.6,0], s:[.07,.07,.07] },
     { g:'cyl', c:'#4f8a4a', p:[-.13,.38,0], s:[.05,.22,.05] }, { g:'cyl', c:'#4f8a4a', p:[-.07,.28,0], s:[.045,.14,.045], r:[0,0,Math.PI/2] },
     { g:'cyl', c:'#4f8a4a', p:[.12,.45,0], s:[.05,.18,.05] }, { g:'cyl', c:'#4f8a4a', p:[.06,.37,0], s:[.045,.12,.045], r:[0,0,Math.PI/2] } ],
-  bush: [ { g:'ico1', c:'#3e7f3a', p:[0,.08,0], s:[.17,.11,.17], flat:true } ],
+  bush: [ { g:'blob', c:'#4fae3a', p:[0,.09,0], s:[.18,.12,.18] } ],
   rock: [ { g:'dode', cols:['#8d877d','#7d776d','#9a958c'], p:[0,.08,0], s:[.22,.16,.2], flat:true } ]
 };
 let propGroup = new TH.Group(); scene.add(propGroup);
@@ -1312,8 +1356,11 @@ function instanced(list, part, grp, sway){
   });
   m.castShadow = true; m.receiveShadow = true; (grp || propGroup).add(m);
 }
+// frees the GPU memory of a group's own geometries (shared ones in GEO stay)
+const SHARED_GEO = new Set(Object.values(GEO));
+function freeGroup(grp){ grp.traverse(o => { if (o.geometry && !SHARED_GEO.has(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh && o.dispose) o.dispose(); }); }
 function buildProps(){
-  scene.remove(propGroup); propGroup = new TH.Group(); scene.add(propGroup);
+  scene.remove(propGroup); freeGroup(propGroup); propGroup = new TH.Group(); scene.add(propGroup);
   const trees = [], bushes = [], blooms = [], rocks = [];
   const BLOOM = ['#e85d9a','#f4a6c8','#ffffff','#d63a7a','#f7c6dc'];
   const mix = FOREST[S.level] || { [LEVELS[S.level].tree || 'round']:1 }, byStyle = {};
@@ -1337,8 +1384,12 @@ function buildProps(){
   // shrubs: rounded bushes on mulch
   const shrubsA = [], shrubsB = [];
   eachTile(T.SHRUB, (x,y) => { for (let k=0; k<3; k++) (hash(x*3+k, y*7) < .5 ? shrubsA : shrubsB).push({ x: x + .2 + hash(x+k*9, y*2)*.6, y: y + .2 + hash(x*2, y+k*5)*.6, s: .75 + hash(x+k, y*3)*.5, r: hash(x, y+k)*6.28, h:0 }); });
-  instanced(shrubsA, { g:'ico1', c:'#3f7f3a', p:[0,.1,0], s:[.2,.16,.2], flat:true });
-  instanced(shrubsB, { g:'ico1', c:'#5a9a3e', p:[0,.09,0], s:[.17,.14,.17], flat:true });
+  instanced(shrubsA, { g:'blob', c:'#4fae3a', p:[0,.1,0], s:[.2,.16,.2] });
+  instanced(shrubsB, { g:'blob', c:'#6cc444', p:[0,.09,0], s:[.17,.14,.17] });
+  // tall grass tufts along the edges of fairways, greens and tees
+  { const tufts = [], cut = t => t === T.FAIR || t === T.GREEN || t === T.TEE;
+    eachTile(T.ROUGH, (x,y) => { if (!(cut(tile(x+1,y)) || cut(tile(x-1,y)) || cut(tile(x,y+1)) || cut(tile(x,y-1)))) return; for (let k=0; k<5; k++) tufts.push({ x: x + hash(x*5+k, y*3)*.98, y: y + hash(x*3, y*7+k)*.98, s: .7 + hash(x+k*3, y)*.6, r: hash(x*7, y+k)*6.28, h: hash(x+k, y*11) }); });
+    if (tufts.length) instanced(tufts, { g:'blade', cols:['#3f9a33','#4fae36','#5cbf3a'], p:[0,.07,0], s:[.035,.16,.035] }); }
   // creeks: narrow water gets pebble banks and reeds
   const pebbles = [], reeds = [];
   eachTile(T.WATER, (x,y) => {
@@ -1453,34 +1504,225 @@ function addHat(part, grp, style, color, y, z){
   part(grp, 'cyl', color, [0, y + .01, z + (style === 'back' ? -.036 : .036)], [.04, .005, .04]);
 }
 
-function makePerson(shirt, skin, hat, pants, look = {}){
-  const root = new TH.Group(), walker = new TH.Group(), cart = new TH.Group();
-  const part = (grp, g, c, p, s, r) => { const m = new TH.Mesh(GEO[g], mat(c)); m.position.set(...p); m.scale.set(...s); if (r) m.rotation.set(...r); m.castShadow = true; grp.add(m); return m; };
-  const leg = x => { const pv = new TH.Group(); pv.position.set(x, .16, 0);
-    if (look.bottoms === 'shorts') { part(pv, 'cyl', pants || '#384057', [0,-.035,0], [.025,.075,.025]); part(pv, 'cyl', skin, [0,-.105,0], [.018,.075,.018]); part(pv, 'cyl', '#ffffff', [0,-.148,0], [.02,.022,.02]); }
-    else part(pv, 'cyl', pants || '#384057', [0,-.08,0], [.022,.16,.022]);
-    walker.add(pv); return pv; };
-  const legL = leg(-.032), legR = leg(.032);
-  part(walker, 'cyl', shirt, [0,.245,0], [.062,.17,.05]);
-  part(walker, 'sphere', shirt, [0,.33,0], [.064,.03,.05]);
-  part(walker, 'sphere', skin, [0,.385,0], [.052,.056,.052]);
-  addHat(part, walker, look.hat || 'cap', hat, .385, 0);
-  { const bagC = look.bag || pick(['#2b3a55','#7a1f1f','#1f5c35','#222222','#f4f4ef','#8a5a34']);
-    if (look.trolley ?? Math.random() < .6) { const tr = new TH.Group(); tr.position.set(.1, 0, -.13); walker.add(tr); part(tr, 'cyl', bagC, [0,.17,0], [.036,.16,.036], [.35,0,0]); part(tr, 'cyl', '#9aa3ad', [0,.2,.07], [.006,.24,.006], [-.65,0,0]); for (const x of [-.035,.035]) part(tr, 'cyl', '#2a2a2a', [x,.026,-.04], [.026,.008,.026], [0,0,Math.PI/2]); }
-    else part(walker, 'cyl', bagC, [.03,.27,-.075], [.03,.15,.03], [.4,0,.2]); }
-  const club = new TH.Group(); club.position.set(.045, .25, .05); walker.add(club); part(club, 'cyl', '#9aa3ad', [0,-.15,0], [.006,.3,.006]); part(club, 'box', '#5a5f66', [0,-.3,.012], [.012,.012,.03]); club.visible = false;
-  part(cart, 'box', '#f4f4ef', [0,.13,0], [.24,.12,.4]);
-  part(cart, 'box', '#1f5c35', [0,.44,0], [.27,.02,.42]);
-  for (const [x,z] of [[-.11,-.17],[.11,-.17],[-.11,.17],[.11,.17]]) { part(cart, 'cyl', '#2a2a2a', [x,.05,z], [.05,.03,.05], [0,0,Math.PI/2]); part(cart, 'cyl', '#d8d8d2', [x,.28,z], [.008,.3,.008]); }
-  const rider = new TH.Group(); rider.position.x = -.055; cart.add(rider);
-  part(rider, 'cyl', shirt, [0,.25,.02], [.05,.12,.042]);
-  part(rider, 'sphere', skin, [0,.35,.02], [.046,.05,.046]);
-  addHat(part, rider, look.hat || 'cap', hat, .35, .02);
-  const seat2 = new TH.Group(); seat2.position.x = .055; seat2.visible = false; cart.add(seat2);
+// ---------- golfers v2: chunky toon golfers built from a look (shared with the Golfer Creator) ----------
+const LK_SKIN = ['#f6d5b8','#eebd94','#d99e72','#b5774d','#8a5634','#5e3a22'], LK_HAIR = ['#1d1b1a','#4a2f1d','#7a5230','#c99a52','#e3c27e','#a5432a','#9a9a9a','#e6e2da'];
+const LK_CLOTH = ['#2fa84f','#2f6fd6','#e2483d','#f2bd44','#ffffff','#1f2a44','#8e44ad','#e84393','#1abc9c','#ff8a3d','#2a2a2a','#d7c9a3'];
+const EMBLEMS = [['crest','🛡️','Crest'],['flag','⛳','Flag'],['clubs','🏌️','Crossed clubs'],['star','⭐','Star'],['mono','🔤','Monogram']];
+function lkSeed(str){ let h = 2166136261; for (const ch of String(str)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0)/4294967296; }
+function autoLook(name){
+  const r = lkSeed(name), pk = a => a[Math.floor(r()*a.length)], n = a => Math.floor(r()*a.length);
+  return { skin:n(LK_SKIN), hair:pk(['short','short','spiky','curly','long','pony','bald']), hairC:n(LK_HAIR), hat:pk(['cap','cap','visor','bucket','back','none']), hatC:n(LK_CLOTH),
+    shirt:pk(['polo','polo','stripe','vest','zip']), shirtC:n(LK_CLOTH), shirtC2:pk([4, 5, 10, 11]), pants:pk(['pants','pants','shorts','skirt']), pantsC:pk([11, 5, 10, 4, 1]), shoes:pk(['sneaker','spikes','sneaker']), shoesC:pk([4, 10, 5, 1]),
+    glasses:pk(['none','none','none','round','sun','sport']), bag:pk(['stand','stand','cart','tour','pencil']), bagC:n(LK_CLOTH), bagC2:pk([4, 10, 5, 3]),
+    face:pk(['none','none','none','stubble','mustache','goatee','beard']), height:pk(['short','avg','avg','tall']), build:pk(['slim','avg','avg','stocky']), logoCap: r() < .35, logoShirt: r() < .5, logoBag:false };
+}
+function clubLogo(){ S.club = S.club || {}; const c = S.club; if (!c.emblem) Object.assign(c, { emblem:'crest', initials:(S.clubName || LEVELS[S.level].name).split(/\s+/).filter(w => /^[A-Z]/.test(w) && !/^(Golf|Club|The|Country|Links)$/.test(w)).map(w => w[0]).join('').slice(0, 3) || 'GC', c1:0, c2:4 }); return c; }
+// Looks live on members, roster players and the pro; everyone else gets one from their name.
+function lookOf(o){ if (!o) return autoLook('x'); if (!o.look) o.look = autoLook(o.name || ('Guest ' + (o.id || Math.random()))); return o.look; }
+function golferLook(g){
+  if (g.lookR) return g.lookR;
+  let base, uni = null;
+  if (g.mid) { const m = S.members.find(m => m.id === g.mid); base = lookOf(m || g); }
+  else if (g.ep && g.ep.isPro || g.isPro) base = lookOf(S.pro);
+  else if (g.ep) { const rp = (store.roster || []).find(p => p.name === g.ep.name); base = lookOf(rp || g.ep); }
+  else base = g.look || autoLook('guest' + g.id + (g.name || ''));
+  if (g.ep && g.ep.school && typeof SCHOOL_INFO !== 'undefined' && SCHOOL_INFO[g.ep.school]) { const si = SCHOOL_INFO[g.ep.school]; uni = { c1:si.c, c2:si.h, emblem:'crest', initials:si.ab }; }
+  else if (g.ep && S.event && EVENTS.some(e => e.id === S.event.type && e.kind === 'member')) { const c = clubLogo(); uni = { c1:LK_CLOTH[c.c1], c2:LK_CLOTH[c.c2], emblem:c.emblem, initials:c.initials }; }
+  return g.lookR = resolveLook(base, uni);
+}
+// Turn palette numbers into colors, and dress a golfer in a uniform when they wear one.
+function resolveLook(l, uni){
+  const c = clubLogo(), col = i => LK_CLOTH[i] ?? LK_CLOTH[0];
+  const R = { ...l, skinH:LK_SKIN[l.skin] || LK_SKIN[1], hairH:LK_HAIR[l.hairC] || LK_HAIR[1], hatH:col(l.hatC), shirtH:col(l.shirtC), shirt2H:col(l.shirtC2), pantsH:col(l.pantsC), shoesH:col(l.shoesC), bagH:col(l.bagC ?? 1), bag2H:col(l.bagC2 ?? 4),
+    logo:{ emblem:c.emblem, initials:c.initials, c1:col(c.c1), c2:col(c.c2) } };
+  if (uni) Object.assign(R, { shirt: l.shirt === 'vest' || l.shirt === 'zip' ? l.shirt : 'polo', shirtH:uni.c1, shirt2H:uni.c2, hatH:uni.c1, bagH:uni.c1, bag2H:uni.c2, logoCap:true, logoShirt:true, logoBag:true, logo:{ emblem:uni.emblem, initials:uni.initials, c1:uni.c1, c2:uni.c2 } });
+  return R;
+}
+const GC_GRAD = (() => { const d = new Uint8Array([120,120,120, 200,200,200, 255,255,255]); const t = new TH.DataTexture(d, 3, 1, TH.RGBFormat); t.minFilter = t.magFilter = TH.NearestFilter; t.needsUpdate = true; return t; })();
+const EMB = new Map();
+function emblemTex(e){
+  const k = [e.emblem, e.initials, e.c1, e.c2].join('|'); if (EMB.has(k)) return EMB.get(k);
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), A = e.c1, B = e.c2 === e.c1 ? '#ffffff' : e.c2;
+  x.lineJoin = 'round'; x.lineCap = 'round';
+  if (e.emblem === 'crest') { x.beginPath(); x.moveTo(20, 16); x.lineTo(108, 16); x.lineTo(108, 62); x.quadraticCurveTo(108, 100, 64, 118); x.quadraticCurveTo(20, 100, 20, 62); x.closePath(); x.fillStyle = A; x.fill(); x.lineWidth = 9; x.strokeStyle = B; x.stroke(); }
+  else if (e.emblem === 'star') { x.beginPath(); for (let i=0;i<10;i++){ const a = -Math.PI/2 + i*Math.PI/5, r = i % 2 ? 26 : 58; x.lineTo(64 + Math.cos(a)*r, 68 + Math.sin(a)*r); } x.closePath(); x.fillStyle = A; x.fill(); x.lineWidth = 8; x.strokeStyle = B; x.stroke(); }
+  else { x.beginPath(); x.arc(64, 64, 56, 0, 6.283); x.fillStyle = A; x.fill(); x.lineWidth = 8; x.strokeStyle = B; x.stroke(); }
+  x.fillStyle = B; x.strokeStyle = B;
+  if (e.emblem === 'flag') { x.lineWidth = 7; x.beginPath(); x.moveTo(52, 98); x.lineTo(52, 26); x.stroke(); x.beginPath(); x.moveTo(55, 28); x.lineTo(92, 40); x.lineTo(55, 52); x.closePath(); x.fill(); x.beginPath(); x.ellipse(60, 100, 26, 7, 0, 0, 6.283); x.fill(); }
+  else if (e.emblem === 'clubs') { x.lineWidth = 8; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(64 - s*30, 28); x.lineTo(64 + s*26, 96); x.stroke(); x.beginPath(); x.ellipse(64 + s*30, 98, 11, 6, s*.5, 0, 6.283); x.fill(); } x.beginPath(); x.arc(64, 44, 8, 0, 6.283); x.fill(); }
+  else if (e.emblem !== 'star') { const t = (e.initials || '').slice(0, 3).toUpperCase(); x.font = `800 ${t.length > 2 ? 34 : 46}px Rubik, Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 64, e.emblem === 'crest' ? 60 : 66); }
+  const tex = new TH.CanvasTexture(c); EMB.set(k, tex); return tex;
+}
+// Builds the golfer as a group of meshes (part tags: body, legL, legR, club). det < 1 uses fewer polygons for the course.
+function buildGolferGroup(l, det, logos, cc){
+  const V = (x, y, z) => new TH.Vector3(x, y, z), Z = V(0, 0, 1), conv = cc || (h => new TH.Color(h));
+  const M = c => new TH.MeshToonMaterial({ color:conv(c), gradientMap:GC_GRAD });
+  const seg = n => Math.max(5, Math.round(n*det));
+  const SPH = (r, a, b, ...rest) => new TH.SphereGeometry(r, seg(a || 24), seg(b || 18), ...rest), CYL = (a, b, h, n, ...rest) => new TH.CylinderGeometry(a, b, h, seg(n || 20), 1, ...rest);
+  const root = new TH.Group(), body = new TH.Group(); root.add(body);
+  const add = (grp, geo, c, p, s, r, tag) => { const m = new TH.Mesh(geo, typeof c === 'string' ? M(c) : c); m.position.set(...p); if (s) m.scale.set(...s); if (r) m.rotation.set(...r); m.castShadow = true; m.userData.part = tag || grp.userData.part || 'body'; grp.add(m); return m; };
+  const limb = (grp, a, b, r0, r1, c, tag) => { const d = b.clone().sub(a), m = new TH.Mesh(CYL(r1, r0, d.length(), 14), M(c)); m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); m.castShadow = true; m.userData.part = tag || 'body'; grp.add(m); return m; };
+  const HR = { x:.27, y:.29, z:.265 };
+  const onHead = (yawDeg, pitchDeg, lift) => { const y = yawDeg*Math.PI/180, p = pitchDeg*Math.PI/180, n = V(Math.cos(p)*Math.sin(y)/HR.x, Math.sin(p)/HR.y, Math.cos(p)*Math.cos(y)/HR.z).normalize();
+    return { pos: V(HR.x*Math.cos(p)*Math.sin(y), HR.y*Math.sin(p), HR.z*Math.cos(p)*Math.cos(y)).addScaledVector(n, lift || 0), q: new TH.Quaternion().setFromUnitVectors(Z, n) }; };
+  const feature = (head, geo, c, yaw, pitch, lift, scale, spin) => { const { pos, q } = onHead(yaw, pitch, lift), m = new TH.Mesh(geo, typeof c === 'string' ? M(c) : c); m.position.copy(pos); m.quaternion.copy(q); if (spin) m.rotateZ(spin); if (scale) m.scale.set(...scale); m.userData.part = 'body'; head.add(m); return m; };
+  const decal = (parent, size, pos, quat) => { if (!logos) return; const m = new TH.Mesh(new TH.PlaneGeometry(size, size), new TH.MeshBasicMaterial({ map:emblemTex(l.logo), transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2 })); m.position.copy(pos); if (quat) m.quaternion.copy(quat); m.userData.part = 'decal'; parent.add(m); };
+  const skin = l.skinH, white = '#ffffff', dark = '#2a2420';
+  // legs (each in its own pivot so it can walk)
+  const legs = [];
+  for (const s of [-1, 1]) {
+    const tag = s < 0 ? 'legL' : 'legR', pv = new TH.Group(); pv.position.set(s*.11, .98, 0); pv.userData.part = tag; body.add(pv); legs.push(pv);
+    const hip = V(0, 0, 0), knee = V(s*.005, -.46, .02), ankle = V(s*.01, -.88, 0);
+    if (l.pants === 'pants') { limb(pv, hip, knee, .105, .095, l.pantsH, tag); limb(pv, knee, ankle, .095, .085, l.pantsH, tag); add(pv, SPH(.096), l.pantsH, knee.toArray(), null, null, tag); }
+    else { const top = l.pants === 'shorts' ? V(s*.003, -.26, .01) : hip; if (l.pants === 'shorts') limb(pv, hip, V(s*.003, -.28, .01), .11, .105, l.pantsH, tag); limb(pv, top, knee, .075, .068, skin, tag); limb(pv, knee, ankle, .068, .058, skin, tag); add(pv, SPH(.069), skin, knee.toArray(), null, null, tag); add(pv, CYL(.062, .062, .06), white, [s*.01, -.84, 0], null, null, tag); }
+    add(pv, SPH(.11), l.shoesH, [s*.01, -.895, .06], [1, .6, 1.6], null, tag); add(pv, CYL(.115, .118, .03), '#f4f4ef', [s*.01, -.96, .06], [1, 1, 1.55], null, tag);
+    if (l.shoes === 'boot') add(pv, CYL(.09, .1, .15), l.shoesH, [s*.01, -.81, 0], null, null, tag);
+  }
+  if (l.pants === 'skirt') add(body, CYL(.2, .29, .34, 24), l.pantsH, [0, .84, 0], [1, 1, .86]);
+  const torso = new TH.Mesh(new TH.LatheGeometry([[0,0],[.21,0],[.215,.1],[.205,.24],[.235,.44],[.245,.56],[.2,.64],[.1,.7],[0,.71]].map(([x, y]) => new TH.Vector2(x, y)), seg(28)), M(l.shirtH));
+  torso.position.y = .95; torso.scale.set(1, 1, .8); torso.castShadow = true; torso.userData.part = 'body'; body.add(torso);
+  add(body, CYL(.214, .214, .055, 28), '#2a2a2a', [0, .99, 0], [1, 1, .8]); add(body, new TH.BoxGeometry(.06, .045, .02), '#d8c36a', [0, .99, .172]);
+  if (l.shirt === 'stripe') for (let i=0;i<4;i++) add(body, CYL(.236, .224, .045, 28), l.shirt2H, [0, 1.1 + i*.11, 0], [1, 1, .81]);
+  if (l.shirt === 'vest') { add(body, new TH.LatheGeometry([[.216,0],[.208,.14],[.238,.34],[.24,.42],[0,.42]].map(([x, y]) => new TH.Vector2(x, y)), seg(28)), l.shirt2H, [0, 1.03, 0], [1, 1, .82]); add(body, new TH.ConeGeometry(.08, .15, 3), l.shirtH, [0, 1.38, .18], [1, 1, .25], [Math.PI, 0, 0]); }
+  if (l.shirt === 'zip') { add(body, CYL(.1, .115, .11, 20), l.shirtH, [0, 1.68, 0]); add(body, new TH.BoxGeometry(.014, .26, .01), '#d8d8d2', [0, 1.52, .19]); }
+  else { add(body, new TH.TorusGeometry(.095, .028, seg(8), seg(20)), l.shirt === 'stripe' ? l.shirt2H : white, [0, 1.66, 0], [1, .82, 1], [Math.PI/2, 0, 0]); for (const y of [1.58, 1.52]) add(body, SPH(.013, 10, 8), white, [0, y, .19]); }
+  if (l.logoShirt) decal(body, .105, V(.095, 1.47, l.shirt === 'vest' ? .2 : .193));
+  for (const s of [-1, 1]) {
+    const sh = V(s*.27, 1.56, 0), el = V(s*.33, 1.25, .03), wr = V(s*.35, .97, .05), se = V(s*.305, 1.38, .015), arm = l.shirt === 'zip' ? l.shirtH : skin;
+    add(body, SPH(.082), l.shirtH, sh.toArray(), null, null, 'arms'); limb(body, sh, se, .083, .08, l.shirtH, 'arms');
+    limb(body, se, el, .062, .058, arm, 'arms'); limb(body, el, wr, .058, .05, arm, 'arms'); add(body, SPH(.059), arm, el.toArray(), null, null, 'arms');
+    add(body, SPH(.066), s < 0 ? white : skin, [wr.x, wr.y - .05, wr.z], [1, 1.15, .85], null, 'arms');
+  }
+  // the swing arms: both hands on the grip in front of the belt, pivoting at the chest
+  const grip = new TH.Group(); grip.position.set(0, 1.45, .04); grip.userData.part = 'grip'; body.add(grip);
+  const hands = V(0, -.5, .3);
+  for (const s of [-1, 1]) {
+    const sh = V(s*.27, .11, -.04), mid = V(s*.21, -.05, .06), el = V(s*.13, -.22, .19), arm = l.shirt === 'zip' ? l.shirtH : skin;
+    add(grip, SPH(.082), l.shirtH, sh.toArray(), null, null, 'grip'); limb(grip, sh, mid, .082, .078, l.shirtH, 'grip');
+    limb(grip, mid, el, .062, .058, arm, 'grip'); add(grip, SPH(.059), arm, el.toArray(), null, null, 'grip'); limb(grip, el, hands, .058, .05, arm, 'grip');
+  }
+  add(grip, SPH(.068), white, hands.toArray(), [1.25, 1, 1], null, 'grip');
+  grip.visible = det !== true;
+  // bag on the back (on a pull trolley for walkers is handled by the course model)
+  const bs = l.bag || 'stand', bag = new TH.Group(), R = bs === 'tour' ? .16 : bs === 'pencil' ? .085 : bs === 'cart' ? .14 : .125, Hh = bs === 'tour' ? .8 : bs === 'pencil' ? .62 : .72;
+  bag.position.set(0, 1.25, -.27 - (R - .125)); bag.rotation.set(.18, 0, -.45); bag.userData.part = 'body'; body.add(bag);
+  add(bag, CYL(R, R*.92, Hh, 22), l.bagH, [0, 0, 0]); add(bag, CYL(R*1.08, R*1.08, .09, 22), l.bag2H, [0, Hh/2 - .02, 0]); add(bag, CYL(R*1.04, R*1.04, .06, 22), l.bag2H, [0, -Hh/2 + .05, 0]);
+  if (bs !== 'pencil') add(bag, new TH.BoxGeometry(R*1.1, Hh*.45, .05), l.bag2H, [0, -.02, -R*.95]);
+  if (bs === 'tour') add(bag, new TH.BoxGeometry(R*1.25, .16, .03), white, [0, .17, -R*.98]);
+  [l.bag2H, l.bagH, '#2a2a2a'].forEach((c, i) => add(bag, SPH(.045, 12, 10), c, [(i - 1)*.045, Hh/2 + .1 + (i === 1 ? .03 : 0), (i % 2 ? .02 : -.02)], [1, 1.3, 1]));
+  if (l.logoBag) decal(bag, bs === 'tour' ? .15 : .1, V(0, bs === 'tour' ? .17 : bs === 'pencil' ? .05 : -.02, bs === 'tour' ? -R*.98 - .018 : bs === 'pencil' ? -R - .005 : -R*.95 - .028), new TH.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI));
+  add(body, new TH.BoxGeometry(.05, .58, .02), bs === 'pencil' ? l.bag2H : l.bagH, [.02, 1.36, .185], null, [0, 0, -.62]);
+  // head
+  const head = new TH.Group(); head.position.y = 1.98; head.userData.part = 'body'; body.add(head);
+  add(head, CYL(.075, .085, .14), skin, [0, -.25, 0]); add(head, SPH(1, 32, 24), skin, [0, 0, 0], [HR.x, HR.y, HR.z]);
+  for (const s of [-1, 1]) feature(head, SPH(.055, 14, 10), skin, s*88, -4, -.01, [.55, 1, .7]);
+  const eyes = [];
+  for (const s of [-1, 1]) { eyes.push(feature(head, SPH(.034, 14, 10), dark, s*19, 3, -.006, [1, 1.35, .45])); if (det >= .8) feature(head, SPH(.011, 8, 6), white, s*16, 7, .012); feature(head, CYL(.011, .011, .085, 8), l.hairH, s*19, 15, .004, null, Math.PI/2 + s*.15); }
+  feature(head, SPH(.036, 14, 10), skin, 0, -4, .01, [1, .85, .9]);
+  feature(head, new TH.TorusGeometry(.05, .012, seg(8), seg(18), Math.PI), '#9a3a2a', 0, -21, .002, null, Math.PI);
+  if (det >= .8) for (const s of [-1, 1]) feature(head, SPH(.035, 12, 8), '#f29a8a', s*34, -12, -.012, [1, .6, .35]);
+  if (l.face && l.face !== 'none') {
+    if (l.face === 'stubble' || l.face === 'beard') { const mt = M(l.hairH); if (l.face === 'stubble') { mt.transparent = true; mt.opacity = .38; } const b = add(head, SPH(1, 28, 10, Math.PI/2 - 1.55, 3.1, Math.PI*.6, Math.PI*.3), mt, [0, 0, 0], [HR.x*1.03, HR.y*1.03, HR.z*1.04]); if (l.face === 'stubble') b.userData.part = 'decal'; }
+    if (l.face === 'mustache' || l.face === 'beard' || l.face === 'goatee') for (const s of [-1, 1]) feature(head, SPH(.04, 12, 8), l.hairH, s*7, -13, .004, [1.25, .5, .5], s*.3);
+    if (l.face === 'goatee') feature(head, SPH(.05, 12, 8), l.hairH, 0, -36, -.004, [.9, 1, .6]);
+  }
+  const covered = l.hat === 'cap' || l.hat === 'back' || l.hat === 'bucket';
+  if (l.hair !== 'bald') {
+    if (!covered) {
+      if (l.hair === 'curly') for (let i=0;i<16;i++) { const a = i/16*Math.PI*2; add(head, SPH(.085, 14, 10), l.hairH, [Math.cos(a)*.2, .17 + (i % 2)*.04, Math.sin(a)*.19 - .04]); }
+      add(head, SPH(1, 28, 16, 0, Math.PI*2, 0, Math.PI*.47), l.hairH, [0, .025, -.01], [HR.x*1.05, HR.y*1.04, HR.z*1.05]);
+      if (l.hair === 'spiky') for (let i=0;i<7;i++) add(head, new TH.ConeGeometry(.055, .15, seg(6)), l.hairH, [-.17 + i*.057, .27 + Math.sin(i/6*Math.PI)*.03, -.03], null, [-.25, 0, (i - 3)*.13]);
+    } else {
+      add(head, SPH(1, 28, 6, Math.PI/2 + .8, Math.PI*2 - 1.6, Math.PI*.38, Math.PI*.17), l.hairH, [0, 0, 0], [HR.x*1.045, HR.y*1.03, HR.z*1.045]);
+      if (l.hair === 'curly') for (let i=0;i<9;i++) { const a = Math.PI*.15 + i/8*Math.PI*.7; add(head, SPH(.07, 12, 8), l.hairH, [Math.cos(a)*.25, .02, -Math.sin(a)*.24]); }
+    }
+    if (l.hair === 'long') add(head, SPH(1, 20, 12), l.hairH, [0, -.16, -.13], [.25, .26, .11]);
+    if (l.hair === 'pony') { add(head, SPH(.055, 12, 10), l.hatH, [0, -.02, -.29]); add(head, SPH(.08, 14, 10), l.hairH, [0, -.17, -.32], [1, 1.7, .9]); }
+  }
+  const capOn = back => { const g = new TH.Group(); g.rotation.y = back ? Math.PI : 0; g.userData.part = 'body'; head.add(g);
+    add(g, SPH(1, 30, 14, 0, Math.PI*2, 0, Math.PI*.5), l.hatH, [0, .085, 0], [HR.x*1.07, HR.y*.9, HR.z*1.08]);
+    const brim = add(g, CYL(.21, .21, .024, 26, false, -Math.PI/2, Math.PI), l.hatH, [0, .085, .25], [1.08, 1, 1.15]); brim.rotation.x = .2;
+    add(g, SPH(.028, 10, 8), l.hatH, [0, .085 + HR.y*.9, 0]);
+    if (l.logoCap) { const p = .62, ry = HR.y*.9, rz = HR.z*1.08, n = V(0, Math.sin(p)/ry, Math.cos(p)/rz).normalize(); decal(g, .145, V(0, .085 + ry*Math.sin(p), rz*Math.cos(p)).addScaledVector(n, .006), new TH.Quaternion().setFromUnitVectors(Z, n)); } };
+  if (l.hat === 'cap') capOn(false);
+  if (l.hat === 'back') capOn(true);
+  if (l.hat === 'visor') { add(head, new TH.TorusGeometry(1, .045, seg(8), seg(40)), l.hatH, [0, .13, 0], [HR.x*1.02, HR.z*1.02, 1.2], [Math.PI/2, 0, 0]); const b = add(head, CYL(.19, .19, .02, 26, false, -Math.PI/2, Math.PI), l.hatH, [0, .13, .2], [1.05, 1, .9]); b.rotation.x = .1; if (l.logoCap) decal(head, .085, V(0, .13, .3)); }
+  if (l.hat === 'bucket') { if (l.logoCap) decal(head, .13, V(0, .2, .25), new TH.Quaternion().setFromAxisAngle(V(1, 0, 0), -.28)); add(head, CYL(.23, .29, .2, 28), l.hatH, [0, .2, 0], [1, 1, HR.z/HR.x]); add(head, CYL(.24, .24, .02, 28), l.hatH, [0, .3, 0], [1, 1, HR.z/HR.x]); add(head, CYL(.33, .42, .06, 30), l.hatH, [0, .1, 0], [1, 1, .95]); }
+  if (l.glasses !== 'none') { const fr = l.glasses === 'round' ? '#3a2a1e' : '#1b1b1b';
+    if (l.glasses === 'sport') feature(head, new TH.BoxGeometry(.32, .065, .025), '#ff8a3d', 0, 4, .02, null, 0);
+    else for (const s of [-1, 1]) { if (l.glasses === 'round') feature(head, new TH.TorusGeometry(.05, .009, seg(8), seg(20)), fr, s*19, 3, .012); else feature(head, new TH.BoxGeometry(.105, .068, .02), fr, s*19, 3, .014); }
+    if (l.glasses !== 'sport') feature(head, new TH.BoxGeometry(.05, .01, .01), fr, 0, 6, .02); }
+  // a club held in front (swings on the course)
+  const club = new TH.Group(); club.position.copy(hands); club.rotation.x = -.36; club.userData.part = 'club'; grip.add(club);
+  add(club, CYL(.016, .014, .95, 8), '#b9c0c7', [0, -.47, 0], null, null, 'club'); add(club, SPH(.07, 12, 8), '#3a3f46', [0, -.95, .05], [1.3, .55, 1.6], null, 'club');
+  const hs = { short:.93, avg:1, tall:1.07 }[l.height || 'avg'], bw = { slim:.88, avg:1, stocky:1.16 }[l.build || 'avg'];
+  body.scale.set(bw, hs, bw); head.scale.set(1/bw, 1/hs, 1/bw);
+  return { root, body, head, legs, club, grip, eyes, hs, bw };
+}
+// Merge a built golfer into one vertex-colored mesh per moving part (body, each leg, club): a few draw calls instead of dozens.
+const GV2_MAT = new TH.MeshToonMaterial({ vertexColors:true, gradientMap:GC_GRAD });
+function mergeTagged(meshes, refInv){
+  let n = 0; const items = [];
+  for (const m of meshes) { const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(new TH.Matrix4().multiplyMatrices(refInv, m.matrixWorld)); items.push([g, m.material.color]); n += g.attributes.position.count; }
+  const pos = new Float32Array(n*3), nor = new Float32Array(n*3), col = new Float32Array(n*3); let o = 0;
+  for (const [g, c] of items) { const p = g.attributes.position.array, q = g.attributes.normal.array; pos.set(p, o*3); nor.set(q, o*3); for (let i=0;i<g.attributes.position.count;i++) { col[(o + i)*3] = c.r; col[(o + i)*3 + 1] = c.g; col[(o + i)*3 + 2] = c.b; } o += g.attributes.position.count; g.dispose(); }
+  const out = new TH.BufferGeometry(); out.setAttribute('position', new TH.BufferAttribute(pos, 3)); out.setAttribute('normal', new TH.BufferAttribute(nor, 3)); out.setAttribute('color', new TH.BufferAttribute(col, 3)); out.computeBoundingSphere(); return out;
+}
+const GV2_SCALE = .27;
+function makeCourseGolfer(l){
+  const B = buildGolferGroup(l, .42, false); B.root.updateMatrixWorld(true);
+  const pick = (tag, ref) => { const list = []; ref.traverse(o => { if (o.isMesh && o.userData.part === tag) list.push(o); }); return list; };
+  const all = []; B.root.traverse(o => { if (o.isMesh) all.push(o); });
+  const out = { body:null, legs:[], club:null };
+  const inv = o => new TH.Matrix4().copy(o.matrixWorld).invert();
+  out.bodyGeo = mergeTagged(all.filter(m => m.userData.part === 'body'), inv(B.root));
+  out.armsGeo = mergeTagged(all.filter(m => m.userData.part === 'arms'), inv(B.root));
+  out.legGeo = B.legs.map((pv, i) => mergeTagged(pick(i ? 'legR' : 'legL', pv), inv(pv)));
+  out.gripGeo = mergeTagged(pick('grip', B.grip), inv(B.grip));
+  out.clubGeo = mergeTagged(pick('club', B.club), inv(B.club));
+  out.legPos = B.legs.map(pv => pv.getWorldPosition(new TH.Vector3())); out.clubPos = B.club.getWorldPosition(new TH.Vector3());
+  out.gripPos = B.grip.getWorldPosition(new TH.Vector3()); out.gripScale = B.body.scale.clone();
+  { const rel = new TH.Matrix4().copy(B.grip.matrixWorld).invert().multiply(B.club.matrixWorld), sc = new TH.Vector3(); out.clubLocal = new TH.Vector3(); out.clubQ = new TH.Quaternion(); rel.decompose(out.clubLocal, out.clubQ, sc); }
+  for (const m of all) { m.geometry.dispose(); if (m.material.dispose) m.material.dispose(); }
+  return out;
+}
+
+
+let CART_G = null;
+function cartGeo(){
+  if (CART_G) return CART_G;
+  const g = new TH.Group(), b = (geo, c, p, sc, r) => { const m = new TH.Mesh(geo, new TH.MeshBasicMaterial({ color:c })); m.position.set(...p); m.scale.set(...sc); if (r) m.rotation.set(...r); g.add(m); };
+  b(GEO.box, '#f4f4ef', [0,.13,0], [.24,.12,.4]); b(GEO.box, '#e9e2d0', [0,.25,-.1], [.22,.12,.05]); b(GEO.box, '#1f5c35', [0,.54,0], [.27,.025,.42]);
+  for (const [x,z] of [[-.11,-.17],[.11,-.17],[-.11,.17],[.11,.17]]) { b(GEO.cyl, '#2a2a2a', [x,.05,z], [.05,.03,.05], [0,0,Math.PI/2]); b(GEO.cyl, '#d8d8d2', [x,.35,z], [.008,.38,.008]); }
+  g.updateMatrixWorld(true); const meshes = []; g.traverse(o => { if (o.isMesh) meshes.push(o); });
+  CART_G = mergeTagged(meshes, new TH.Matrix4()); CART_G.userData.keep = true; return CART_G;
+}
+function makePerson(look){
+  const C = makeCourseGolfer(look), root = new TH.Group(), walker = new TH.Group(), cart = new TH.Group(), sc = .2;
+  const mesh = geo => { const m = new TH.Mesh(geo, GV2_MAT); m.castShadow = true; return m; };
+  const inner = new TH.Group(); inner.scale.setScalar(sc); walker.add(inner);
+  const upper = new TH.Group(); inner.add(upper); upper.add(mesh(C.bodyGeo)); const arms = mesh(C.armsGeo); upper.add(arms);
+  const [legL, legR] = C.legGeo.map((g, i) => { const pv = new TH.Group(); pv.position.copy(C.legPos[i]); pv.add(mesh(g)); inner.add(pv); return pv; });
+  const gripPv = new TH.Group(); gripPv.position.copy(C.gripPos); gripPv.scale.copy(C.gripScale); gripPv.add(mesh(C.gripGeo)); upper.add(gripPv); gripPv.visible = false;
+  const club = new TH.Group(); club.position.copy(C.clubLocal); club.quaternion.copy(C.clubQ); club.add(mesh(C.clubGeo)); gripPv.add(club);
+  cart.add(mesh(cartGeo()));
+  const rider = mesh(C.bodyGeo); rider.scale.setScalar(sc); rider.position.set(-.055, .0, .03); cart.add(rider);
+  const seat2 = new TH.Group(); seat2.position.set(.055, 0, .03); seat2.visible = false; cart.add(seat2);
   root.add(walker); root.add(cart); cart.visible = false; root.scale.setScalar(1.3);
   const ball = new TH.Mesh(GEO.sphere, mat('#ffffff')); ball.scale.setScalar(.032); ball.castShadow = true; ball.visible = false; scene.add(ball);
   scene.add(root);
-  return { root, walker, cart, seat2, seatFor:null, legL, legR, club, ball, px:null, py:null, phase:0, head:0 };
+  return { root, walker, cart, seat2, seatFor:null, legL, legR, club, clubQ0:C.clubQ.clone(), upper, arms, gripPv, ball, px:null, py:null, phase:0, head:0, bodyGeo:C.bodyGeo, geos:[C.bodyGeo, C.armsGeo, C.gripGeo, ...C.legGeo, C.clubGeo] };
+}
+// swingA: 0 = address, negative = backswing (about -2.1 at the top), positive = follow-through (about 1.7)
+const SW_AXIS = new TH.Vector3(0, -.4, -.9).normalize(), SW_X = new TH.Vector3(1, 0, 0), _sq = new TH.Quaternion(), _sq2 = new TH.Quaternion();
+function poseSwing(rec, opt){
+  const on = !!(opt.swing || opt.cheer); rec.arms.visible = !on; rec.gripPv.visible = on;
+  if (!on) { rec.upper.rotation.y = 0; return; }
+  if (opt.cheer) { rec.gripPv.quaternion.setFromAxisAngle(SW_X, -2.55 + Math.sin(performance.now()/90)*.25); rec.club.quaternion.copy(rec.clubQ0); rec.upper.rotation.y = 0; return; }
+  const a = -(opt.swingA || 0)*(opt.putt ? .22 : 1), back = Math.max(0, a), thru = Math.min(0, a);
+  rec.gripPv.quaternion.setFromAxisAngle(SW_AXIS, a);
+  _sq.setFromAxisAngle(SW_AXIS, opt.putt ? 0 : back*.62 + thru*.45); rec.club.quaternion.copy(_sq).multiply(rec.clubQ0);
+  rec.upper.rotation.y = opt.putt ? 0 : -a*.24;
 }
 function placePerson(rec, x, y, opt){
   const gy = heightAt(x, y);
@@ -1490,27 +1732,26 @@ function placePerson(rec, x, y, opt){
   rec.root.position.set(W2(x), gy, Z2(y)); rec.root.rotation.y = rec.head;
   rec.cart.visible = !!opt.cart; rec.walker.visible = !opt.cart;
   const sw = opt.walking ? Math.sin(rec.phase)*.55 : 0; rec.legL.rotation.x = sw; rec.legR.rotation.x = -sw;
-  rec.club.visible = !!opt.swing; rec.club.rotation.z = opt.swingA || 0;
+  poseSwing(rec, opt);
   rec.root.visible = true;
 }
 // Puts a group mate in the passenger seat of this golfer's cart.
 function setPassenger(rec, p){
   const id = p ? p.id : null; rec.seat2.visible = !!p; if (rec.seatFor === id) return; rec.seatFor = id;
   while (rec.seat2.children.length) rec.seat2.remove(rec.seat2.children[0]); if (!p) return;
-  const part = (grp, g, c, pos, sc) => { const m = new TH.Mesh(GEO[g], mat(c)); m.position.set(...pos); m.scale.set(...sc); m.castShadow = true; grp.add(m); return m; };
-  part(rec.seat2, 'cyl', p.color, [0,.25,.02], [.05,.12,.042]); part(rec.seat2, 'sphere', p.skin || SKIN[0], [0,.35,.02], [.046,.05,.046]);
-  addHat(part, rec.seat2, p.hatStyle || 'cap', p.hat || '#ffffff', .35, .02);
+  const pr = people.get(p.id); if (!pr) return;
+  const m = new TH.Mesh(pr.bodyGeo, GV2_MAT); m.scale.setScalar(.2); m.castShadow = true; rec.seat2.add(m);
 }
 function placeBall(rec, show, x, y, z){
   rec.ball.visible = show; if (!show) return;
   rec.ball.position.set(W2(x), heightAt(x, y) + .032 + z, Z2(y));
 }
-function dropPerson(id){ const r = people.get(id); if (!r) return; scene.remove(r.root); scene.remove(r.ball); people.delete(id); }
+function dropPerson(id){ const r = people.get(id); if (!r) return; scene.remove(r.root); scene.remove(r.ball); people.delete(id); for (const g of r.geos || []) g.dispose(); }
 function syncGolfers(){
   const seen = new Set(), show = S.mode !== 'play';
   for (const g of S.golfers) {
     seen.add(g.id);
-    let rec = people.get(g.id); if (!rec) { rec = makePerson(g.color, g.skin || SKIN[0], g.hat || '#ffffff', g.pants, { hat:g.hatStyle || 'cap', bottoms:g.bottoms || 'pants' }); people.set(g.id, rec); }
+    let rec = people.get(g.id); if (!rec) { rec = makePerson(golferLook(g)); people.set(g.id, rec); }
     if (!show) { rec.root.visible = false; rec.ball.visible = false; continue; }
     if (g.inCart) { rec.root.visible = false; placeBall(rec, !g.leaving && !g.toTee, g.bx, g.by, 0); continue; }
     setPassenger(rec, g.cart && g.passenger && g.passenger.inCart === g ? g.passenger : null);
@@ -1524,7 +1765,10 @@ function syncGolfers(){
     const h = S.holes[g.hole], face = g.state === 'practice' && g.pface != null ? g.pface : g.state === 'address' && h ? Math.atan2(h.pin.x+.5 - g.bx, h.pin.y+.5 - g.by) : null;
     const follow = g.state === 'flight' && g.fl && g.fl.t < .45 && g.fl.apex > 0;
     let swingA = 0; if (g.state === 'practice') swingA = g.pf && (g.pf.type === 'range' || g.pf.type === 'putting') ? Math.sin(performance.now()/260 + g.id)*1.8 : 0; else if (g.state === 'address') { const k = 1 - clamp(g.t/.5, 0, 1); swingA = k < .6 ? lerp(0, -2.1, k/.6) : lerp(-2.1, 1.7, (k-.6)/.4); } else if (follow) swingA = 1.7;
-    placePerson(rec, g.x, g.y, { cart: g.cart && g.state === 'walk', walking: g.state === 'walk', swing: g.state === 'address' || follow || (g.state === 'practice' && swingA !== 0), swingA, face: follow ? rec.head : face });
+    const hitting = (g.state === 'address' || follow) && h, putt = hitting && at(g.bx, g.by) === T.GREEN;
+    let px = g.x, py = g.y, fc = follow ? rec.head : face;
+    if (hitting) { const ux = h.pin.x + .5 - g.bx, uy = h.pin.y + .5 - g.by, d = Math.hypot(ux, uy) || 1, fx = -uy/d, fy = ux/d; px = g.bx - fx*.17; py = g.by - fy*.17; fc = Math.atan2(fx, fy); }
+    placePerson(rec, px, py, { cart: g.cart && g.state === 'walk', walking: g.state === 'walk', swing: g.state === 'address' || follow || (g.state === 'practice' && swingA !== 0), swingA, putt, cheer: g.cel > 0, face: fc });
     if (g.cel > 0) { rec.root.position.y += Math.abs(Math.sin(g.cel*11))*.2; rec.legL.rotation.x = -.5; rec.legR.rotation.x = .5; }
     if (g.fl) { const f = g.fl, t = clamp(f.t/f.T, 0, 1); placeBall(rec, true, lerp(f.fx, f.tx, t), lerp(f.fy, f.ty, t), f.apex*4*t*(1-t)*.42); }
     else placeBall(rec, !g.leaving && !g.toTee, g.bx, g.by, 0);
@@ -1532,12 +1776,13 @@ function syncGolfers(){
   for (const id of [...people.keys()]) if (id !== 'P' && !seen.has(id)) dropPerson(id);
   let pr = people.get('P');
   if (S.mode === 'play' && S.holes[P.hole]) {
-    if (!pr) { pr = makePerson(S.pro.shirt, S.pro.skin, S.pro.hatColor || '#1f5c35', S.pro.pants, { hat:S.pro.hatStyle || 'cap', bottoms:S.pro.bottoms || 'pants' }); people.set('P', pr); }
+    if (!pr) { pr = makePerson(resolveLook(lookOf(S.pro), null)); people.set('P', pr); }
     const fx = P.fl ? P.fl.fx : P.bx, fy = P.fl ? P.fl.fy : P.by, pin = pinOf();
     const pf = P.fl && P.fl.t < .45 && P.fl.apex > 0, m = P.meter, back = m.phase === 'power' ? -2.1*Math.min(1, m.v) : m.phase === 'acc' ? -2.1 : 0;
-    const sx = fx + Math.cos(P.aim - Math.PI/2)*.3, sy = fy + Math.sin(P.aim - Math.PI/2)*.3;
-    placePerson(pr, sx, sy, { swing: !P.busy || pf, swingA: pf ? 1.7 : back, face: Math.atan2(Math.cos(P.aim), Math.sin(P.aim)) });
-    if (P.fl) { const f = P.fl, t = clamp(f.t/f.T, 0, 1); placeBall(pr, true, lerp(f.fx, f.tx, t), lerp(f.fy, f.ty, t), f.apex*4*t*(1-t)*.42); }
+    const sx = fx + Math.cos(P.aim - Math.PI/2)*.17, sy = fy + Math.sin(P.aim - Math.PI/2)*.17;
+    placePerson(pr, sx, sy, { swing: !P.busy || pf, swingA: pf ? 1.7 : back, putt: onGreenP(), cheer: P.cel > 0, face: Math.atan2(-Math.sin(P.aim), Math.cos(P.aim)) });
+    if (P.cel > 0) { pr.root.position.y += Math.abs(Math.sin(P.cel*11))*.2; }
+    if (P.fl) { const f = P.fl, t = clamp(f.t/f.T, 0, 1), q = flPos(f, t); placeBall(pr, true, q.x, q.y, f.apex*4*t*(1-t)*.42); }
     else placeBall(pr, P.scores.length <= P.hole, P.bx, P.by, 0);
   } else if (pr) dropPerson('P');
 }
@@ -1617,7 +1862,7 @@ function stepAnimals(dt, now){
       else { if (a.bask) a.bask = false; for (let i=0; i<12; i++) { const x = a.x + (Math.random()-.5)*2*r, y = a.y + (Math.random()-.5)*2*r; if (onLand(a) ? landOk(x, y) : waterAt(x, y)) { a.tx = x; a.ty = y; break; } } }
     }
     const dd = Math.hypot(a.tx - a.x, a.ty - a.y), wet = !onLand(a) && waterAt(a.x, a.y), y = wet ? (a.kind === 'duck' ? -.1 + Math.sin(now/480 + a.x*3)*.008 : -.125) : heightAt(a.x, a.y) + (a.fly ? Math.sin(clamp(1 - dd/a.fly.d0, 0, 1)*Math.PI)*1.6 + .05 : 0) + (a.kind === 'rabbit' && dd > .05 ? Math.abs(Math.sin(now/90))*.06 : 0);
-    a.mesh.position.set(W2(a.x), y, Z2(a.y)); a.mesh.rotation.y = a.head;
+    a.mesh.position.set(W2(a.x), y, Z2(a.y)); animateAnimal(a, dd, y, now);
   }
 }
 
@@ -1778,7 +2023,7 @@ function nextInterval(){
   return DAY / Math.max(.25, perDay) * (.6 + Math.random()*.8);
 }
 function makeGolfer(o){
-  const h = S.holes[0];
+  const h = S.holes[0]; if (!h) return null;
   const g = { id:++gid, x:DOOR.x, y:DOOR.y, bx:h.tee.x+.5, by:h.tee.y+.5, hole:0, strokes:0, state:'walk', toTee:true, leaving:false,
     skill:.25 + Math.random()*.7, color:pick(SHIRTS), pants:pick(PANTS), skin:pick(SKIN), hat:pick(HATS), hatStyle:randHatStyle(), bottoms:randBottoms(), spend:Math.random(), patience:Math.random(), t0:S.clock || 0, ht0:S.clock || 0, sat:55, energy:100, hunger:Math.random()*20, thirst:Math.random()*20, log:[], fl:null, thought:null, quiet:0, ...o };
   S.golfers.push(g); if (h) { g.teeSet = g.teeSet || pickTeeSet(g); setGolferTee(g, h); } return g;
@@ -1813,6 +2058,7 @@ function say(g, text, force){
 }
 function goHome(g){ g.leaving = true; g.state = 'walk'; g.fl = null; }
 function finishRound(g){
+  if (!g.practice && !g.ep) { g.grade = roundGrade(clamp(g.sat, 0, 100)); S.month = S.month || {}; const gc = S.month.grades = S.month.grades || {}; gc[g.grade[0]] = (gc[g.grade[0]] || 0) + 1; }
   if (g.practice) { const m = g.mid && S.members.find(x => x.id === g.mid); if (m) m.practice = (m.practice || 0) + 1; return; }
   if (!g.ep && hasFac('restaurant') && Math.random() < .35 + .4*(g.spend ?? .5) + (g.hunger > 40 ? .2 : 0) + .1*(typeLv('restaurant') - 1)) { earnFac('food', Math.round((15 + (g.spend ?? .5)*30)*earnMul('restaurant')), g); g.sat += 5; }
   S.dayRounds = (S.dayRounds || 0) + 1;
@@ -2000,9 +2246,10 @@ function holeOut(g){
   else if (!text && !g.sawSheep && Math.random() < .35 && animals.some(a => a.kind === 'sheep' && Math.hypot(a.x - g.x, a.y - g.y) < 4)) { g.sawSheep = true; text = pick(['Watch out for the sheep!', 'Baa!', 'Sheep on the fairway again.']); g.sat += 1; }
   else if (!text && !g.sawDuck && Math.random() < .15 && animals.some(a => a.kind === 'duck' && Math.hypot(a.x - g.x, a.y - g.y) < 4)) { g.sawDuck = true; text = 'Aww, ducks!'; g.sat += .5; }
   if (h.info.notes.includes('Needs more fairway') && Math.random() < .5) text = 'Where’s the fairway?';
-  g.energy = Math.max(0, (g.energy ?? 100) - (g.cart ? 2 : 5)); g.hunger = Math.min(100, (g.hunger || 0) + 6); g.thirst = Math.min(100, (g.thirst || 0) + 7);
+  g.energy = Math.max(0, (g.energy ?? 100) - (g.cart ? 2 : 5)); g.hunger = Math.min(100, (g.hunger || 0) + 6); g.thirst = Math.min(100, (g.thirst || 0) + 7); g.bladder = Math.min(100, (g.bladder || 0) + 5);
   if (g.hunger > 75 || g.thirst > 75) { g.sat -= 1.5; if (!text && Math.random() < .4) text = g.thirst >= g.hunger ? 'I could really use a drink.' : 'I’m getting hungry.'; }
   if (g.energy < 30) { g.sat -= 1; if (!text && Math.random() < .3) text = 'I’m worn out.'; }
+  if (g.bladder > 80) { g.sat -= 1.5; if (!text && Math.random() < .45) text = pick(['Where’s the restroom?!', 'Is there a restroom out here?']); }
   if (!text && tz.say && Math.random() < .55) text = tz.say;
   const prev = h; g.hole++; g.strokes = 0;
   if (g.hole < S.holes.length) {
@@ -2118,6 +2365,7 @@ fbk(-1, 'Bunkers not raked', 'Hire a greenskeeper.', ['Nobody raked these bunker
 fbk(-1, 'Long walks, no cart paths', 'Start each hole near the last green and add cart paths.', ['Long walk to the next tee.', 'No cart path out here?', 'Wish I had a cart path here.', 'That one’s a long haul.']);
 fbk(-1, 'Slow pace of play', 'Hire a marshal and add cart paths.', ['This is taking forever.']);
 fbk(-1, 'Hungry and thirsty', 'Add a snack bar or drink stand out on the course.', ['I could really use a drink.', 'I’m getting hungry.']);
+fbk(-1, 'No restroom nearby', 'Build a restroom out on the course, between holes.', ['Where’s the restroom?!', 'Is there a restroom out here?']);
 fbk(-1, 'Tired out', 'Add benches and cart paths.', ['I’m worn out.']);
 fbk(-1, 'Pro shop prices too high', 'Lower your prices: tap the pro shop.', ['Pro shop prices are steep!']);
 fbk(1, 'Beautiful scenery', '', [...LINES.view]);
@@ -2543,7 +2791,7 @@ function removeFacility(fi){
   S.facilities.splice(fi, 1); S.money += refund; book('build', refund); spend(-refund);
   toast(`${F.name} removed. Sold for ${fmt(refund)}.`);
 }
-function arriveExtras(g){
+function arriveExtras(g){ if (!g) return;
   if (!g || g.ep) return;
   const sp = g.spend ?? .5;
   const pairDrv = g.grp && g.slot % 2 === 1 ? S.golfers.find(o => o.grp === g.grp && o.slot === g.slot - 1) : null;
@@ -2560,7 +2808,7 @@ function planDetour(g, prev, n){
   let best = null, bd = 1e9;
   for (const f of S.facilities) {
     const F = FACS[f.type]; if (F.kind !== 'need') continue;
-    const want = f.type === 'snack' ? (g.hunger > 35 || g.thirst > 35) : f.type === 'drinks' ? g.thirst > 35 : f.type === 'bench' ? g.energy < 75 : f.type === 'restroom' ? (!g.wc && Math.random() < .5) : false;
+    const want = f.type === 'snack' ? (g.hunger > 35 || g.thirst > 35) : f.type === 'drinks' ? g.thirst > 35 : f.type === 'bench' ? g.energy < 75 : f.type === 'restroom' ? (g.bladder || 0) > 50 : false;
     if (!want) continue;
     const c = facCenter(f), d = Math.min(Math.hypot(c.x - prev.pin.x - .5, c.y - prev.pin.y - .5), Math.hypot(c.x - n.tee.x - .5, c.y - n.tee.y - .5));
     if (d <= F.range + (facLvOf(f) - 1)*1.5 && d < bd) { bd = d; best = f; }
@@ -2571,9 +2819,9 @@ function useFacility(g, f){
   const sp = g.spend ?? .5;
   const mul = FAC_EARN[facLvOf(f) - 1];
   if (f.type === 'snack') { earnFac('food', Math.round((6 + sp*10)*mul), g); g.hunger = 5; g.thirst = Math.min(g.thirst, 10); g.sat += 3; say(g, 'Just what I needed.', true); }
-  else if (f.type === 'drinks') { earnFac('food', Math.round((4 + sp*3)*mul), g); g.thirst = 0; g.sat += 2; say(g, 'Ahh, a cold drink!', true); }
+  else if (f.type === 'drinks') { earnFac('food', Math.round((4 + sp*3)*mul), g); g.thirst = 0; g.bladder = Math.min(100, (g.bladder || 0) + 22); g.sat += 2; say(g, 'Ahh, a cold drink!', true); }
   else if (f.type === 'bench') { g.energy = Math.min(100, g.energy + 25*mul); g.sat += 1; say(g, 'Nice spot to rest.'); }
-  else if (f.type === 'restroom') { g.wc = true; g.sat += 3*mul; }
+  else if (f.type === 'restroom') { g.wc = true; g.bladder = 0; g.sat += 3*mul; }
 }
 function signMesh(text, bg){
   const c = document.createElement('canvas'); c.width = 256; c.height = 72; const x = c.getContext('2d');
@@ -2902,23 +3150,26 @@ function hitP(acc){
   const ang = P.aim + off*(putting ? .45 : 1.1)*lieErr + pf*gauss()*(putting ? .005 + .01*(1-sk) : (.008 + .02*Math.max(0, 1-sk))*lieErr) + (over ? gauss()*over*.7 : 0);
   const dd = Math.max(.05, clubMaxP()*Math.min(m.power, 1.1)*(1 + pf*gauss()*(putting ? .025 + .03*(1-sk) : (.02 + .03*Math.max(0, 1-sk))*lieErr)));
   let x = P.bx + Math.cos(ang)*dd, y = P.by + Math.sin(ang)*dd, holed = false;
-  if (!putting) { const d2 = Math.max(.05, dd - (elevAt(x,y) - elevAt(P.bx,P.by))*ELH); x = P.bx + Math.cos(ang)*d2; y = P.by + Math.sin(ang)*d2; const wd = windDrift(d2, A(S.pro,'cm')); x += wd.x; y += wd.y; }
+  const SH = SHOT_H[P.shape.h] || SHOT_H.normal, shaped = !putting; let bow = null;
+  if (!putting) { const d2 = Math.max(.05, dd*SH.carry - (elevAt(x,y) - elevAt(P.bx,P.by))*ELH); x = P.bx + Math.cos(ang)*d2; y = P.by + Math.sin(ang)*d2; const wd = windDrift(d2, A(S.pro,'cm')); x += wd.x*SH.wind; y += wd.y*SH.wind;
+    const C = curveOf(d2), rx = -Math.sin(ang), ry = Math.cos(ang); x += rx*C; y += ry*C; if (Math.abs(C) > .02) bow = { x: rx*C, y: ry*C }; }
   if (putting) {
     const t = clamp((p.x-P.bx)*Math.cos(ang) + (p.y-P.by)*Math.sin(ang), 0, dd);
     const cx = P.bx + Math.cos(ang)*t, cy = P.by + Math.sin(ang)*t;
     if (Math.hypot(p.x-cx, p.y-cy)*75 < 1.4 && (dd-t)*75 < 6) { holed = true; x = p.x; y = p.y; }
   } else {
-    const lt = at(x,y), roll = rollOf(lt, .15)*(wx().k === 'rain' ? .5 : 1);
+    const lt = at(x,y), roll = rollOf(lt, .15)*(wx().k === 'rain' ? .5 : 1)*SH.roll*Math.max(-.35, 1 + (P.shape.sy || 0)*(lt === T.GREEN ? 1.1 : .8));
     x += Math.cos(ang)*roll*Math.min(1, m.power); y += Math.sin(ang)*roll*Math.min(1, m.power);
   }
   const aa = Math.abs(acc), tier = aa <= sw*.18 ? ['PERFECT!', 'perf'] : aa <= sw/2 ? [over ? 'Great! Big swing!' : 'Great!', 'great'] : aa <= sw ? ['Good', 'good'] : [acc > 0 ? 'Pushed right' : 'Pulled left', 'miss'];
   if (!putting) showSwingResult(swingEasy() && tier[1] !== 'miss' ? (over ? 'Big swing!' : 'Nice swing!') : tier[0], tier[1]);
-  P.fl = { fx:P.bx, fy:P.by, tx:x, ty:y, t:0, T: putting ? .45 + dd*.2 : .5 + dd*.04, apex: putting ? 0 : Math.min(2.4, .4 + dd*.13), holed, putting };
+  P.fl = { fx:P.bx, fy:P.by, tx:x, ty:y, t:0, T: putting ? .45 + dd*.2 : .5 + dd*.04, apex: putting ? 0 : Math.min(3.4, (.4 + dd*.13)*SH.ap), holed, putting, bow };
   P.lastPow = m.power; P.lastAcc = acc; P.lastSw = sw; P.lastWord = tier[0];
   P.meter = { phase:'idle', v:0, power:0 }; P.strokes++; P.busy = true; updateHint(); updatePlayUI();
 }
 function updatePlayUI(){
   if (S.mode !== 'play' || !S.holes[P.hole]) return;
+  playExtras();
   const c = CLUBS[P.club], m = P.meter, p = pinOf();
   $('clubName').innerHTML = c.putter ? `Putter<br><small>${Math.round(Math.hypot(p.x-P.bx, p.y-P.by)*75)} ft to cup</small>` : `${c.name}<br><small>${Math.round(clubMaxP()*YD)} yds max</small>`;
   const Y = v => ((v + .15)/1.25*100).toFixed(2) + '%', H = v => (v/1.25*100).toFixed(2) + '%', sw = sweetW();
@@ -3002,6 +3253,7 @@ function autoPutt(){
 }
 function holeOutP(){
   const h = S.holes[P.hole], diff = P.strokes - h.info.par; P.scores.push(P.strokes); P.busy = true;
+  if (diff <= -1 || P.strokes === 1) P.cel = 1.6;
   recordHole(P.hole, P.strokes, S.pro.name, 'Your club pro');
   const name = P.strokes === 1 ? 'Hole in one!' : diff <= -3 ? 'Albatross!' : diff === -2 ? 'Eagle!' : diff === -1 ? 'Birdie!' : diff === 0 ? 'Par.' : diff === 1 ? 'Bogey.' : diff === 2 ? 'Double bogey.' : `${diff} over.`;
   const c = P.strokes === 1 ? 15 : diff <= -2 ? 6 : diff === -1 ? 3 : diff === 0 ? 1 : 0;
@@ -3301,7 +3553,7 @@ function practicePlan(){
 }
 function startPractice(m){
   const plan = practicePlan(); if (!plan.length) return null;
-  const g = makeGolfer({ ...memberGolfer(m), practice:plan.slice(1) });
+  const g = makeGolfer({ ...memberGolfer(m), practice:plan.slice(1) }); if (!g) return;
   const f = plan[0], c = facCenter(f); g.detour = { ...facFront(f), f };
   return g;
 }
@@ -3769,7 +4021,7 @@ const FACE_OPTS = [
 ];
 function faceEditorHtml(){
   const cur = faceParts(proFaceIn()), mood = S.pro.face && S.pro.face.mood != null ? S.pro.face.mood : 1;
-  let h = `<h3 class="sec">🎨 Your face</h3><p class="small muted">Build your pro’s sketch. It shows up everywhere your pro does.</p><div class="btns" style="margin:4px 0 6px"><button class="btn alt sm" data-face-rand="1">🎲 Surprise me</button>${S.pro.face ? '<button class="btn alt sm" data-face-reset="1">↺ Start over</button>' : ''}</div>`;
+  let h = `<h3 class="sec">🧢 Your golfer</h3><p class="small muted">How your pro looks on the course: outfit, hat, bag, body and your club logo.</p><div class="btns" style="margin:0 0 6px"><button class="btn" data-lookpro="1">🎨 Edit your look</button></div><h3 class="sec">🎨 Your face</h3><p class="small muted">Build your pro’s sketch. It shows up everywhere your pro does.</p><div class="btns" style="margin:4px 0 6px"><button class="btn alt sm" data-face-rand="1">🎲 Surprise me</button>${S.pro.face ? '<button class="btn alt sm" data-face-reset="1">↺ Start over</button>' : ''}</div>`;
   for (const [k, label, kind, opts] of FACE_OPTS) {
     const val = k === 'mood' ? mood : cur[k];
     h += `<div class="fopt"><span class="small"><b>${label}</b></span><div class="chips">` + opts.map(o => {
@@ -4225,7 +4477,7 @@ function stepBevs(dt){
       g.bevHole = g.hole; const thirsty = (g.thirst || 0) > 30 || (g.hunger || 0) > 30;
       if (!thirsty && Math.random() > .35 + .4*(g.spend ?? .5)) continue;
       earnFac('food', Math.round((5 + (g.spend ?? .5)*10)*(thirsty ? 1.3 : 1)*[1, 1.4, 1.9][bevLv() - 1]), g);
-      g.thirst = 0; g.hunger = Math.max(0, (g.hunger || 0) - (bevLv() >= 2 ? 100 : 45)); g.sat += thirsty ? 4 : 2;
+      g.thirst = 0; g.bladder = Math.min(100, (g.bladder || 0) + 18); g.hunger = Math.max(0, (g.hunger || 0) - (bevLv() >= 2 ? 100 : 45)); g.sat += thirsty ? 4 : 2;
       say(g, pick(BEV_LINES), true); c.pause = 2; if (c.for === g) { c.tx = null; c.for = null; }
     }
   }
@@ -4373,7 +4625,7 @@ function openRosterCard(id){
     `<div class="spread"><span>Events · wins · top 10s</span><b>${st.ev || 0} · ${st.w || 0} · ${st.t10 || 0}</b></div><div class="spread"><span>Scoring average (to par)</span><b>${st.ev ? ((st.tp/st.ev) > 0 ? '+' : '') + (st.tp/st.ev).toFixed(1) : '–'}</b></div>` +
     `<div class="spread"><span>Best round</span><b>${st.best != null ? toParStr(st.best) : '–'}</b></div><div class="spread"><span>Prize money</span><b>${fmt(st.money || 0)}</b></div>` +
     (st.last ? `<p class="small muted">Last time: ${st.last.place} at the ${esc(st.last.ev)} (day ${st.last.day}).</p>` : '<p class="small muted">Hasn’t played one of your events yet.</p>') +
-    (isPro ? '' : `<label class="small muted" for="rpName">Name</label><input id="rpName" class="namebox" maxlength="24" value="${esc(p.name)}"><div class="btns"><button class="btn alt sm" data-rpsave="${p.id}">Save name</button><button class="btn alt sm danger" data-rpdel="${p.id}">Remove from the tour</button></div>`);
+    (isPro ? '' : `<div class="btns" style="margin:6px 0"><button class="btn alt sm" data-lookr="${esc(String(p.id))}">🎨 Edit look</button></div><label class="small muted" for="rpName">Name</label><input id="rpName" class="namebox" maxlength="24" value="${esc(p.name)}"><div class="btns"><button class="btn alt sm" data-rpsave="${p.id}">Save name</button><button class="btn alt sm danger" data-rpdel="${p.id}">Remove from the tour</button></div>`);
   $('pcard').classList.remove('hidden');
 }
 
@@ -4684,7 +4936,7 @@ function logDay(){ S.daily = S.daily || []; S.daily.push({ d:S.day, inc:Math.rou
 function makeReport(){
   const days = (S.daily || []).slice(-28), inc = days.reduce((a, d) => a + d.inc, 0), exp = days.reduce((a, d) => a + d.exp, 0);
   const thoughts = Object.entries(S.fb || {}).map(([l, v]) => [l, v, (Object.values(FBK).find(f => f.label === l) || {}).sent]).sort((a, b) => b[1] - a[1]).slice(0, 6);
-  S.report = { from: days.length ? days[0].d : S.day, to: S.day, inc, exp, golfers: days.reduce((a, d) => a + d.g, 0), books: { ...(S.month || {}) }, days, thoughts, happy: Math.round(avgSat()), stars: S.course.stars, awards: (S.awards || []).filter(a => a.day > S.day - 28).map(a => a.icon + ' ' + a.name), miles: Object.values(store.miles || {}).filter(m => m.lv === S.level && m.day > S.day - 28).map(m => m.name) };
+  S.report = { grades: { ...((S.month && S.month.grades) || {}) }, from: days.length ? days[0].d : S.day, to: S.day, inc, exp, golfers: days.reduce((a, d) => a + d.g, 0), books: { ...(S.month || {}) }, days, thoughts, happy: Math.round(avgSat()), stars: S.course.stars, awards: (S.awards || []).filter(a => a.day > S.day - 28).map(a => a.icon + ' ' + a.name), miles: Object.values(store.miles || {}).filter(m => m.lv === S.level && m.day > S.day - 28).map(m => m.name) };
   S.month = {}; S.reportNew = true;
 }
 function reportHtml(R, live){
@@ -4695,13 +4947,14 @@ function reportHtml(R, live){
   return `<p class="small muted">${live ? 'This month so far' : `Days ${R.from}–${R.to}`} · ${R.golfers.toLocaleString('en-US')} golfers · happiness ${R.happy}/100 · ★ ${R.stars.toFixed(1)}</p>` +
     `<div class="rsum"><div><span class="small muted">Income</span><b>${fmt(R.inc)}</b></div><div><span class="small muted">Spending</span><b>${fmt(R.exp)}</b></div><div><span class="small muted">Profit</span><b style="color:${profit >= 0 ? 'var(--brand)' : 'var(--flag)'}">${profit >= 0 ? '+' : ''}${fmt(profit)}</b></div></div>` +
     (R.days.length ? `<h3 class="sec">Daily profit</h3><svg viewBox="0 0 ${R.days.length*10} 100" width="100%" height="110" preserveAspectRatio="none" role="img" aria-label="Daily profit chart"><line x1="0" y1="50" x2="${R.days.length*10}" y2="50" stroke="currentColor" stroke-opacity=".25"/>${bars}</svg>` : '') +
+    (R.grades && Object.keys(R.grades).length ? `<h3 class="sec">🅰️ How golfers graded their rounds</h3>${gradesHtml(R.grades)}` : '') +
     (rows ? `<h3 class="sec">Where the money went</h3><table><tbody>${rows}</tbody></table>` : '') +
     (R.thoughts.length ? `<h3 class="sec">💭 What golfers are saying</h3>` + R.thoughts.map(([l, v, sent]) => `<div class="spread small"><span>${sent > 0 ? '👍' : sent < 0 ? '👎' : '💬'} ${esc(l)}</span><span class="muted">${Math.round(v)}×</span></div>`).join('') : '') +
     (R.awards.length ? `<h3 class="sec">🏅 Awards</h3><p class="small">${R.awards.map(esc).join(' · ')}</p>` : '') +
     (R.miles && R.miles.length ? `<h3 class="sec">🎖️ Milestones</h3><p class="small">${R.miles.map(esc).join(' · ')}</p>` : '');
 }
 function openReport(live){
-  const R = live ? (() => { const save = { m:S.month }; const days = (S.daily || []).filter(d => d.d > S.day - ((S.day - 1) % 28) - 1); const r = { from: days.length ? days[0].d : S.day, to:S.day, inc: days.reduce((a, d) => a + d.inc, 0), exp: days.reduce((a, d) => a + d.exp, 0), golfers: days.reduce((a, d) => a + d.g, 0), books:{ ...(S.month || {}) }, days, thoughts: Object.entries(S.fb || {}).map(([l, v]) => [l, v, (Object.values(FBK).find(f => f.label === l) || {}).sent]).sort((a, b) => b[1] - a[1]).slice(0, 6), happy: Math.round(avgSat()), stars:S.course.stars, awards:[], miles:[] }; return r; })() : S.report;
+  const R = live ? (() => { const save = { m:S.month }; const days = (S.daily || []).filter(d => d.d > S.day - ((S.day - 1) % 28) - 1); const r = { from: days.length ? days[0].d : S.day, to:S.day, inc: days.reduce((a, d) => a + d.inc, 0), exp: days.reduce((a, d) => a + d.exp, 0), golfers: days.reduce((a, d) => a + d.g, 0), books:{ ...(S.month || {}) }, days, thoughts: Object.entries(S.fb || {}).map(([l, v]) => [l, v, (Object.values(FBK).find(f => f.label === l) || {}).sent]).sort((a, b) => b[1] - a[1]).slice(0, 6), happy: Math.round(avgSat()), stars:S.course.stars, awards:[], miles:[], grades: { ...((S.month && S.month.grades) || {}) } }; return r; })() : S.report;
   $('reportTitle').textContent = live ? '📊 This month so far' : '📊 Monthly report';
   $('reportBody').innerHTML = reportHtml(R, live) + (S.report && live ? '<div class="btns"><button class="btn alt sm" data-rlast="1">See last month’s report</button></div>' : '');
   $('report').classList.remove('hidden'); S.reportNew = false;
@@ -4746,6 +4999,184 @@ function milesHtml(){
   const M = store.miles || {}, n = MILES.filter(m => M[m[0]]).length;
   return `<h3 class="sec">🎖️ Milestones (${n} of ${MILES.length})</h3><div class="miles">` + MILES.map(([id, icon, name, desc, coins]) => { const m = M[id];
     return `<div class="mile${m ? ' done' : ''}"><span class="mi1">${m ? icon : '🔒'}</span><span class="mi2"><b>${name}</b><span class="small muted">${m ? `Day ${m.day} · ${esc(LEVELS[m.lv] ? (m.lv === S.level ? (S.clubName || LEVELS[m.lv].name) : LEVELS[m.lv].name) : '')}` : `${desc} · +${coins} 🪙`}</span></span></div>`; }).join('') + `</div>`;
+}
+
+// ---------- golfer creator in the game: edit any golfer's look ----------
+const LE_TABS = [
+  ['hair','💇','Hair', [['short','✂️','Short'],['spiky','⚡','Spiky'],['curly','🌀','Curly'],['long','💁','Long'],['pony','🎀','Ponytail'],['bald','🥚','Bald']], 'hairC', 'hair'],
+  ['face','🧔','Facial hair', [['none','🙂','None'],['stubble','🌑','Stubble'],['mustache','🥸','Mustache'],['goatee','🐐','Goatee'],['beard','🧔','Full beard']], null, null],
+  ['hat','🧢','Hat', [['cap','🧢','Cap'],['back','🔄','Backward'],['visor','🕶️','Visor'],['bucket','👒','Bucket'],['none','🚫','None']], 'hatC', 'cloth'],
+  ['shirt','👕','Shirt', [['polo','👕','Polo'],['stripe','🦓','Striped'],['vest','🧥','Sweater vest'],['zip','🤐','Quarter-zip']], 'shirtC', 'cloth'],
+  ['pants','👖','Bottoms', [['pants','👖','Pants'],['shorts','🩳','Shorts'],['skirt','👗','Skort']], 'pantsC', 'cloth'],
+  ['shoes','👟','Shoes', [['sneaker','👟','Sneakers'],['spikes','⛳','Spikes'],['boot','🥾','Boots']], 'shoesC', 'cloth'],
+  ['glasses','👓','Glasses', [['none','🚫','None'],['round','👓','Round'],['sun','🕶️','Sunglasses'],['sport','🥽','Sport']], null, null],
+  ['bag','🎒','Bag', [['stand','🦵','Stand bag'],['cart','🛒','Cart bag'],['tour','🏆','Tour bag'],['pencil','✏️','Pencil bag']], 'bagC', 'cloth'],
+  ['body','🧍','Body', [], null, null],
+  ['skin','🖐️','Skin', [], 'skin', 'skin'],
+  ['logo','🛡️','Club logo', [], null, null]
+];
+const LE = { target:null, look:null, tab:'hat', name:'', note:'', r:null, scene:null, cam:null, G:null, yaw:.45, drag:null, raf:0 };
+const lePal = k => k === 'hair' ? LK_HAIR : k === 'skin' ? LK_SKIN : LK_CLOTH;
+// who to edit for a golfer on the course: their member record, the pro, their tour/college record, or the guest themself
+function lookTargetOf(g){
+  if (g.mid) { const m = S.members.find(m => m.id === g.mid); if (m) return { t:m, name:m.name }; }
+  if (g.isPro || (g.ep && g.ep.isPro)) return { t:S.pro, name:S.pro.name };
+  if (g.ep) { const rp = (store.roster || []).find(p => p.name === g.ep.name); return { t:rp || g.ep, name:g.ep.name, college: !!g.ep.school }; }
+  if (!g.look) g.look = autoLook('guest' + g.id + (g.name || ''));
+  return { t:g, name:g.name || 'Guest #' + g.id };
+}
+function openLookEd(target, name, opts){
+  LE.target = target; LE.name = name; LE.look = JSON.parse(JSON.stringify(lookOf(target))); LE.note = (opts && opts.note) || '';
+  if (!LE.r) {
+    LE.r = new TH.WebGLRenderer({ canvas:$('leCanvas'), antialias:true, alpha:true }); LE.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    LE.scene = new TH.Scene(); LE.cam = new TH.PerspectiveCamera(30, 1, .1, 50);
+    LE.scene.add(new TH.HemisphereLight(0xffffff, 0x6fb85a, .65)); const d = new TH.DirectionalLight(0xfff6e8, .85); d.position.set(2, 4, 3.2); LE.scene.add(d);
+    const pad = new TH.Mesh(new TH.CylinderGeometry(1.1, 1.15, .12, 40), new TH.MeshToonMaterial({ color:0x7fd94b, gradientMap:GC_GRAD })); pad.position.y = -.06; LE.scene.add(pad);
+    const cv = $('leCanvas');
+    cv.addEventListener('pointerdown', e => { LE.drag = e.clientX; try { cv.setPointerCapture(e.pointerId); } catch(_) {} });
+    cv.addEventListener('pointermove', e => { if (LE.drag == null) return; LE.yaw += (e.clientX - LE.drag)*.012; LE.drag = e.clientX; });
+    cv.addEventListener('pointerup', () => { LE.drag = null; }); cv.addEventListener('pointercancel', () => { LE.drag = null; });
+  }
+  $('leTitle').textContent = `🎨 ${name}`; $('lookEd').classList.remove('hidden');
+  leBuild(); leRender(); leSize();
+  cancelAnimationFrame(LE.raf); const loop = now => { if ($('lookEd').classList.contains('hidden')) return; if (LE.G) { if (LE.drag == null) LE.yaw += .003; LE.G.root.rotation.y = LE.yaw; LE.G.head.rotation.z = Math.sin(now/1100)*.04; } LE.r.render(LE.scene, LE.cam); LE.raf = requestAnimationFrame(loop); };
+  LE.raf = requestAnimationFrame(loop);
+}
+function leSize(){ const cv = $('leCanvas'), w = cv.clientWidth || 300, h = cv.clientHeight || 260; LE.r.setSize(w, h, false); LE.cam.aspect = w/h; LE.cam.updateProjectionMatrix(); LE.cam.position.set(0, 1.4, w/h < .9 ? 7.4 : 6.2); LE.cam.lookAt(0, 1.18, 0); }
+function leBuild(){
+  if (LE.G) { LE.scene.remove(LE.G.root); LE.G.root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  LE.G = buildGolferGroup(resolveLook(LE.look, null), true, true); LE.scene.add(LE.G.root);
+}
+function leRender(){
+  const l = LE.look, T = LE_TABS.find(t => t[0] === LE.tab), c = clubLogo();
+  $('leTabs').innerHTML = LE_TABS.map(([k, ic, n]) => `<button class="${LE.tab === k ? 'on' : ''}" data-let="${k}" aria-label="${n}" title="${n}">${ic}</button>`).join('');
+  $('leOpts').innerHTML = T[3].map(([v, ic, n]) => `<button class="${(l[LE.tab] || (LE.tab === 'face' || LE.tab === 'glasses' ? 'none' : '')) === v ? 'on' : ''}" data-leo="${v}"><span>${ic}</span>${n}</button>`).join('');
+  const swatch = (key, pal, label) => `<div class="le-swl">${label}</div><div class="le-sw">` + pal.map((h, i) => `<button class="${(l[key] ?? -1) === i ? 'on' : ''}" style="background:${h}" data-les="${key}" data-i="${i}" aria-label="${label} ${i + 1}"></button>`).join('') + `</div>`;
+  let sw = '';
+  if (T[4]) sw += swatch(T[4], lePal(T[5]), LE.tab === 'skin' ? 'Skin tone' : LE.tab === 'shirt' ? 'Main color' : 'Color');
+  if (LE.tab === 'shirt') sw += swatch('shirtC2', LK_CLOTH, 'Second color (stripes, vest, collar)');
+  if (LE.tab === 'bag') sw += swatch('bagC2', LK_CLOTH, 'Trim and headcovers');
+  if (LE.tab === 'body') sw += `<div class="le-swl">Height</div><div class="le-row">` + [['short','Short'],['avg','Average'],['tall','Tall']].map(([v, n]) => `<button class="chip${(l.height || 'avg') === v ? ' on' : ''}" data-leb="height:${v}">${n}</button>`).join('') + `</div><div class="le-swl">Build</div><div class="le-row">` + [['slim','Slim'],['avg','Average'],['stocky','Stocky']].map(([v, n]) => `<button class="chip${(l.build || 'avg') === v ? ' on' : ''}" data-leb="build:${v}">${n}</button>`).join('') + `</div>`;
+  if (LE.tab === 'logo') {
+    $('leOpts').innerHTML = EMBLEMS.map(([v, ic, n]) => `<button class="${c.emblem === v ? 'on' : ''}" data-lee="${v}"><span>${ic}</span>${n}</button>`).join('');
+    sw += `<div class="le-swl">Initials</div><input class="namebox" id="leIni" maxlength="3" value="${esc(c.initials)}" style="max-width:110px;text-transform:uppercase" aria-label="Club initials">` +
+      `<div class="le-swl">Club color</div><div class="le-sw">` + LK_CLOTH.map((h, i) => `<button class="${c.c1 === i ? 'on' : ''}" style="background:${h}" data-lec="c1" data-i="${i}" aria-label="Club color ${i + 1}"></button>`).join('') + `</div>` +
+      `<div class="le-swl">Second club color</div><div class="le-sw">` + LK_CLOTH.map((h, i) => `<button class="${c.c2 === i ? 'on' : ''}" style="background:${h}" data-lec="c2" data-i="${i}" aria-label="Second club color ${i + 1}"></button>`).join('') + `</div>` +
+      `<div class="le-swl">${esc(LE.name)} wears it on</div><div class="le-row">` + [['logoCap','🧢 Hat'],['logoShirt','👕 Shirt'],['logoBag','🎒 Bag']].map(([k, n]) => `<button class="chip${l[k] ? ' on' : ''}" data-lew="${k}">${n}</button>`).join('') + `</div>` +
+      `<p class="small muted">The emblem and club colors are for your whole club. Members wear them in the Club Championship.</p>`;
+  }
+  $('leSws').innerHTML = (LE.note ? `<p class="small muted" style="margin:0 0 8px">${LE.note}</p>` : '') + sw;
+}
+$('leSide').addEventListener('click', e => {
+  const l = LE.look, b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.let) { LE.tab = d.let; leRender(); return; }
+  if (d.leo) l[LE.tab] = d.leo; else if (d.les) l[d.les] = +d.i; else if (d.leb) { const [k, v] = d.leb.split(':'); l[k] = v; }
+  else if (d.lew) l[d.lew] = !l[d.lew]; else if (d.lee) clubLogo().emblem = d.lee; else if (d.lec) clubLogo()[d.lec] = +d.i; else return;
+  leBuild(); leRender();
+});
+$('leSide').addEventListener('input', e => { if (e.target.id === 'leIni') { clubLogo().initials = e.target.value.toUpperCase(); leBuild(); } });
+$('leRand').addEventListener('click', () => { const keep = { logoCap:LE.look.logoCap, logoShirt:LE.look.logoShirt, logoBag:LE.look.logoBag }; LE.look = { ...autoLook(LE.name + Math.random()), ...keep }; leBuild(); leRender(); });
+$('leCancel').addEventListener('click', () => $('lookEd').classList.add('hidden'));
+$('leSave').addEventListener('click', () => {
+  LE.target.look = LE.look; for (const g of S.golfers) g.lookR = null; for (const id of [...people.keys()]) dropPerson(id);
+  $('lookEd').classList.add('hidden'); saveGame(); saveStore(); toast(`🎨 Saved ${LE.name}’s look`);
+});
+window.addEventListener('resize', () => { if (!$('lookEd').classList.contains('hidden')) leSize(); });
+document.addEventListener('click', e => {
+  const m = e.target.closest('[data-lookm]'), p = e.target.closest('[data-lookpro]'), r = e.target.closest('[data-lookr]');
+  if (m) { const mm = S.members.find(x => x.id === +m.dataset.lookm); if (mm) openLookEd(mm, mm.name); }
+  else if (p) openLookEd(S.pro, S.pro.name || 'Your pro');
+  else if (r) { const rp = (store.roster || []).find(x => String(x.id) === r.dataset.lookr); if (rp) openLookEd(rp, rp.name, rp.school ? { note:'🎓 At college events they wear their school colors over this look.' } : null); }
+});
+
+// ---------- play screen: hole card, minimap, club list ----------
+let pxKey = '', pxMini = '';
+const MINI_C = (() => { const m = {}, set = (k, c) => { if (T[k] != null) m[T[k]] = c; };
+  set('ROUGH','#4f9a3a'); set('FAIR','#8fd05f'); set('GREEN','#bff293'); set('TEE','#a6e27a'); set('SAND','#f1dfa6'); set('POT','#f1dfa6'); set('GBUNK','#f1dfa6'); set('WASTE','#d9c792');
+  set('WATER','#4ea8e8'); set('TREES','#2f7d33'); set('SHRUB','#3f8a3a'); set('HOUSE','#c0524a'); set('FLOWERS','#e85d9a'); set('ROCK','#8d877d'); set('NATIVE','#d3c08a'); set('PATH','#e1d7c2'); return m; })();
+function playExtras(){
+  const h = S.holes[P.hole]; if (!h) return;
+  renderShotPad(); $('shotBtn').classList.toggle('off', !shapeOn());
+  const p = pinOf(), mk = [P.hole, P.club, P.bx.toFixed(2), P.by.toFixed(2), P.aim.toFixed(2)].join('|');
+  if (mk !== pxMini) { pxMini = mk; drawMini(h, p); }
+  const key = [P.hole, P.club, P.bx.toFixed(2), P.by.toFixed(2), P.strokes].join('|'); if (key === pxKey) return; pxKey = key;
+  const dPin = Math.hypot(p.x - P.bx, p.y - P.by), gr = onGreenP();
+  $('pHole').innerHTML = `<b>${P.hole + 1}</b><span>Par ${h.info.par} · ${h.info.yards} yd</span><span class="pdist">${gr ? Math.round(dPin*75) + ' ft to the cup' : Math.round(dPin*YD) + ' yd to the pin'}</span>`;
+  const best = autoClub();
+  $('pClubs').innerHTML = CLUBS.map((c, i) => `<button class="pcl${i === P.club ? ' on' : ''}" data-pcl="${i}"><span>${i === best ? '★ ' : ''}${c.name}</span><b>${c.putter ? (gr ? Math.round(dPin*75) + ' ft' : '–') : Math.round(clubMaxP(i)*YD) + ' yd'}</b></button>`).join('');
+}
+function drawMini(h, p){
+  const cv = $('pMini'), x = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const tx = h.tee.x + .5, ty = h.tee.y + .5, L = Math.hypot(p.x - tx, p.y - ty) || 1, a = Math.atan2(p.y - ty, p.x - tx), k = H/(L + 7), mx = (tx + p.x)/2, my = (ty + p.y)/2;
+  x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#3f8a34'; x.fillRect(0, 0, W, H);
+  x.translate(W/2, H/2); x.rotate(-Math.PI/2 - a); x.scale(k, k); x.translate(-mx, -my);
+  const r = Math.ceil(Math.max(L/2 + 5, W/k)), x0 = Math.max(0, Math.floor(mx - r)), x1 = Math.min(COLS - 1, Math.ceil(mx + r)), y0 = Math.max(0, Math.floor(my - r)), y1 = Math.min(ROWS - 1, Math.ceil(my + r));
+  for (let yy=y0; yy<=y1; yy++) for (let xx=x0; xx<=x1; xx++) { x.fillStyle = MINI_C[G[yy*COLS + xx]] || '#4f9a3a'; x.fillRect(xx, yy, 1.04, 1.04); }
+  const dot = (px, py, rad, fill, stroke) => { x.beginPath(); x.arc(px, py, rad/k, 0, 6.283); x.fillStyle = fill; x.fill(); if (stroke) { x.lineWidth = 1.5/k; x.strokeStyle = stroke; x.stroke(); } };
+  // aim line and landing ring for the current club
+  const reach = CLUBS[P.club].putter ? Math.hypot(p.x - P.bx, p.y - P.by) : clubMaxP(), ex = P.bx + Math.cos(P.aim)*reach, ey = P.by + Math.sin(P.aim)*reach;
+  const C = CLUBS[P.club].putter ? 0 : curveOf(reach), rx = -Math.sin(P.aim)*C, ry = Math.cos(P.aim)*C;
+  x.setLineDash([4/k, 3/k]); x.lineWidth = 2/k; x.strokeStyle = '#ffd23f'; x.beginPath(); x.moveTo(P.bx, P.by);
+  for (let i=1; i<=14; i++) { const t = i/14; x.lineTo(lerp(P.bx, ex, t) + rx*t*t, lerp(P.by, ey, t) + ry*t*t); } x.stroke(); x.setLineDash([]);
+  x.beginPath(); x.arc(ex + rx, ey + ry, Math.max(.35, reach*.07), 0, 6.283); x.lineWidth = 1.6/k; x.strokeStyle = '#ffd23f'; x.stroke();
+  dot(tx, ty, 3, '#ffffff'); dot(p.x, p.y, 4.5, '#e2483d', '#ffffff'); dot(P.bx, P.by, 4, '#ffffff', '#17301f');
+  x.setTransform(1, 0, 0, 1, 0, 0);
+}
+$('pClubs').addEventListener('click', e => { const b = e.target.closest('[data-pcl]'); if (!b || P.meter.phase !== 'idle' || P.busy) return; P.club = +b.dataset.pcl; updatePlayUI(); });
+
+// ---------- shot shaping: height and spin ----------
+const SHOT_H = { high:{ name:'High', ap:1.45, carry:.95, roll:.4, wind:1.35 }, normal:{ name:'Normal', ap:1, carry:1, roll:1, wind:1 }, low:{ name:'Low', ap:.6, carry:.93, roll:1.7, wind:.55 } };
+P.shape = { h:'normal', sx:0, sy:0 };
+const shapeOn = () => !CLUBS[P.club].putter;
+// lateral bend of a shaped shot: positive = to the right of the aim (a fade), negative = left (a draw)
+const curveOf = dist => (P.shape.sx || 0)*dist*.12;
+// where a flight is at time t, including the bend
+function flPos(f, t){ const x = lerp(f.fx, f.tx, t), y = lerp(f.fy, f.ty, t); if (!f.bow) return { x, y }; const k = t*t - t; return { x: x + f.bow.x*k, y: y + f.bow.y*k }; }
+function shapeLabel(){ const s = P.shape, h = SHOT_H[s.h].name, lr = s.sx < -.15 ? 'Draw' : s.sx > .15 ? 'Fade' : '', ud = s.sy < -.15 ? 'Backspin' : s.sy > .15 ? 'Topspin' : ''; return [h === 'Normal' && (lr || ud) ? '' : h, lr, ud].filter(Boolean).join(' · ') || 'Normal'; }
+function renderShotPad(){
+  const s = P.shape;
+  $('shotBtn').innerHTML = `<i class="sb-ball"><i style="left:${50 + s.sx*38}%;top:${50 - s.sy*38}%"></i></i><span>${shapeLabel()}</span>`;
+  $('shotHs').innerHTML = Object.entries(SHOT_H).map(([k, v]) => `<button class="chip${s.h === k ? ' on' : ''}" data-shh="${k}">${k === 'high' ? '⤴️' : k === 'low' ? '➡️' : '↗️'} ${v.name}</button>`).join('');
+  $('spinDot').style.left = (50 + s.sx*40) + '%'; $('spinDot').style.top = (50 - s.sy*40) + '%';
+  $('shotTip').textContent = (s.h === 'high' ? 'High: stops quickly, rides the wind more. ' : s.h === 'low' ? 'Low: stays under the wind and runs out. ' : '') + (s.sx < -.15 ? 'Curves left. ' : s.sx > .15 ? 'Curves right. ' : '') + (s.sy < -.15 ? 'Backspin checks up on the green.' : s.sy > .15 ? 'Topspin rolls out further.' : '');
+}
+$('shotBtn').addEventListener('click', () => { if (!shapeOn()) return toast('Putts roll straight. Shot shapes are for full shots and chips.'); $('shotPad').classList.toggle('hidden'); renderShotPad(); });
+$('shotPad').addEventListener('click', e => { const b = e.target.closest('[data-shh]'); if (b) { P.shape.h = b.dataset.shh; renderShotPad(); pxMini = ''; updatePlayUI(); } if (e.target.closest('[data-shreset]')) { P.shape = { h:'normal', sx:0, sy:0 }; renderShotPad(); pxMini = ''; updatePlayUI(); } if (e.target.closest('[data-shclose]')) $('shotPad').classList.add('hidden'); });
+{ const pad = $('spinPad'); let on = false;
+  const set = e => { const r = pad.getBoundingClientRect(); let sx = ((e.clientX - r.left)/r.width - .5)/.4, sy = -((e.clientY - r.top)/r.height - .5)/.4; const m = Math.hypot(sx, sy); if (m > 1) { sx /= m; sy /= m; } if (Math.hypot(sx, sy) < .12) { sx = 0; sy = 0; } P.shape.sx = +sx.toFixed(2); P.shape.sy = +sy.toFixed(2); renderShotPad(); pxMini = ''; updatePlayUI(); };
+  pad.addEventListener('pointerdown', e => { on = true; try { pad.setPointerCapture(e.pointerId); } catch(_) {} set(e); });
+  pad.addEventListener('pointermove', e => { if (on) set(e); });
+  pad.addEventListener('pointerup', () => { on = false; }); pad.addEventListener('pointercancel', () => { on = false; }); }
+
+// ---------- letter grades ----------
+const holeGrade = q => q >= 9.3 ? 'A+' : q >= 8.5 ? 'A' : q >= 7.5 ? 'B+' : q >= 6.5 ? 'B' : q >= 5.5 ? 'C+' : q >= 4.5 ? 'C' : q >= 3.5 ? 'D' : 'F';
+const roundGrade = sat => sat >= 88 ? 'A+' : sat >= 80 ? 'A' : sat >= 72 ? 'B+' : sat >= 64 ? 'B' : sat >= 56 ? 'C+' : sat >= 48 ? 'C' : sat >= 38 ? 'D' : 'F';
+const gradeCls = g => 'gr gr-' + g[0];
+function gradesHtml(cnt){ const order = ['A','B','C','D','F'], tot = order.reduce((a, k) => a + (cnt[k] || 0), 0); if (!tot) return '';
+  return `<div class="grades">` + order.map(k => `<div class="${gradeCls(k)}"><b>${k}</b><span>${cnt[k] || 0}</span></div>`).join('') + `</div>`; }
+
+// ---------- toon animal animation ----------
+function animateAnimal(a, dd, y, now){
+  const m = a.mesh; if (m.rotation.order !== 'YXZ') m.rotation.order = 'YXZ';
+  if (a.bs == null) a.bs = m.scale.x; a.seed = a.seed ?? Math.random()*10;
+  const moved = a.lx == null ? 0 : Math.hypot(a.x - a.lx, a.y - a.ly); a.lx = a.x; a.ly = a.y; a.ph = (a.ph || 0) + moved*16;
+  const mv = moved > .0005 && !a.fly, t = now/1000 + a.seed, wet = (a.kind === 'duck' || a.kind === 'gator') && waterAt(a.x, a.y);
+  let bob = 0, roll = 0, pitch = 0, sy = 1, sway = 0;
+  switch (a.kind) {
+    case 'duck': case 'goose':
+      if (a.fly) { pitch = -.25; roll = Math.sin(t*9)*.12; }
+      else if (mv && !wet) { roll = Math.sin(a.ph)*.2; bob = Math.abs(Math.sin(a.ph))*.012; }
+      else if (wet) { roll = Math.sin(t*1.7)*.06; }
+      else pitch = Math.pow(Math.max(0, Math.sin(t*1.25)), 6)*.6;
+      break;
+    case 'rabbit': sy = mv ? 1 + Math.sin(now/45)*.2 : 1 + Math.sin(t*14)*.02; break;
+    case 'sheep': if (mv) { roll = Math.sin(a.ph)*.09; bob = Math.abs(Math.sin(a.ph))*.015; } else pitch = Math.pow(Math.max(0, Math.sin(t*.6)), 3)*.32; break;
+    case 'deer': if (mv) { bob = Math.abs(Math.sin(a.ph*.8))*.05; pitch = Math.sin(a.ph*.8)*.08; } else pitch = Math.pow(Math.max(0, Math.sin(t*.45)), 4)*.38; break;
+    case 'fox': if (mv) { bob = Math.abs(Math.sin(a.ph*1.2))*.03; roll = Math.sin(a.ph*1.2)*.05; } else { sy = .9 + Math.sin(t*2)*.01; } break;
+    case 'heron': if (a.fly) { pitch = -.2; roll = Math.sin(t*6)*.1; } else { roll = Math.sin(t*1.1)*.05; pitch = Math.pow(Math.max(0, Math.sin(t*.35)), 12)*.7; } break;
+    case 'gator': sway = mv ? Math.sin(t*3)*.12 : Math.sin(t*.8)*.03; break;
+  }
+  m.position.y = y + bob; m.rotation.set(pitch, a.head + sway, roll); m.scale.set(a.bs*(2 - sy)**.5, a.bs*sy, a.bs*(2 - sy)**.5);
 }
 
 // ---------- clubhouse location ----------
@@ -5195,7 +5626,7 @@ function renderProfile(){
   let h = `<h3 class="sec">Nationality</h3><div class="chips">` + [''].concat(COUNTRIES.map(c => c.code)).map(code =>
     `<button class="chip${code ? ' flag' : ''}${m.country === code ? ' on' : ''}" data-ctry="${code}" aria-label="${code ? CTRY[code].name : 'No country'}">${code ? flagTxt(code) : 'None'}</button>`).join('') + '</div>';
   if (pro) h += faceEditorHtml();
-  else { h += membershipHtml(m) + `<div class="btns" style="margin:12px 0 0"><button class="btn alt sm danger" data-rmmem="${m.id}">Remove from the club</button></div>`; const vp = m.vsPro || { w:0, l:0, h:0 }; h += `<div class="btns" style="margin:12px 0 0"><button class="btn" data-challenge="${m.id}">⚔️ Challenge ${esc(m.name.split(' ')[0])} to a match</button></div><p class="small muted">You play as ${esc(S.pro.name)} in match play. Their record against your pro: ${vp.w}-${vp.l}-${vp.h} (W-L-H).</p>`; }
+  else { h += membershipHtml(m) + `<div class="btns" style="margin:12px 0 0"><button class="btn alt sm" data-lookm="${m.id}">🎨 Edit look</button><button class="btn alt sm danger" data-rmmem="${m.id}">Remove from the club</button></div>`; const vp = m.vsPro || { w:0, l:0, h:0 }; h += `<div class="btns" style="margin:12px 0 0"><button class="btn" data-challenge="${m.id}">⚔️ Challenge ${esc(m.name.split(' ')[0])} to a match</button></div><p class="small muted">You play as ${esc(S.pro.name)} in match play. Their record against your pro: ${vp.w}-${vp.l}-${vp.h} (W-L-H).</p>`; }
   const cap = pro ? 1.1 : 1;
   if (!pro) { const T = TYPES[m.type];
     h += `<p class="small muted" style="margin:8px 0 0">Traits: <b>${traitTxt(m)}</b></p>`;
@@ -5304,11 +5735,12 @@ function renderScores(){
   const sub = [golferKind(g), traitTxt(g), g.country && CTRY[g.country] ? CTRY[g.country].name : '', g.mid && !g.ep ? 'Hcp ' + hcp(g.skill) : ''].filter(Boolean).join(', ');
   body.innerHTML = `<div class="gcard"><div class="ghead"><div class="gav">${g.isPro ? proFace(64) : g.mid ? memberFace(S.members.find(x => x.id === g.mid) || g, 64) : golferFace(g, 64)}</div>` +
     `<div class="ginfo"><span class="small muted">${esc(sub)}</span>${T ? `<b>${T.icon} ${T.name}</b>` : ''}<span class="gq">“${quote}”</span><span class="small">Likes: <b>${T ? T.likes : 'tough, fair holes'}</b></span></div></div>` +
-    `<div class="moods">${bar('Fun', sat)}${bar('Energy', g.energy ?? 100)}${bar('Hunger', 100 - (g.hunger || 0))}${bar('Thirst', 100 - (g.thirst || 0))}</div>` +
+    `<p class="small" style="margin:6px 0 2px">${g.leaving || g.grade ? 'Round grade' : 'Grading the round so far'}: <span class="gchip ${gradeCls(g.grade || roundGrade(clamp(sat, 0, 100)))}">${g.grade || roundGrade(clamp(sat, 0, 100))}</span></p>` +
+    `<div class="moods">${bar('Fun', sat)}${bar('Energy', g.energy ?? 100)}${bar('Fed', 100 - (g.hunger || 0))}${bar('Drinks', 100 - (g.thirst || 0))}${bar('Restroom', 100 - (g.bladder || 0))}</div>` +
     `<div class="hstrip">${cells}<div class="hc tot"><span>Tot</span><b>${c.thru ? c.tot : 0}</b></div></div>` +
     `<p class="small" style="margin:6px 0">${c.thru ? `<b>${toParStr(c.toPar)}</b> thru ${c.thru}` : 'Hasn’t finished a hole yet'}${g.mp ? '. Match: ' + esc(matchText(g.mp)) : ''}${g.spent ? '. Spent ' + fmt(g.spent) + ' here' : ''}${g.leaving ? '. Round finished, heading in.' : ''}</p>` +
     `<div class="thoughts">${(g.log || []).slice().reverse().map((t,i) => `<p class="${i ? 'muted' : ''}">${esc(t)}</p>`).join('') || '<p class="muted">Lining up the next shot…</p>'}</div></div>`;
-  btns.innerHTML = '<button class="btn" data-sc="follow">Follow on the map</button><button class="btn alt" data-sc="list">Everyone on the course</button><button class="btn alt" data-sc="close">Close</button>';
+  btns.innerHTML = '<button class="btn alt" data-sc="look">🎨 Edit look</button><button class="btn" data-sc="follow">Follow on the map</button><button class="btn alt" data-sc="list">Everyone on the course</button><button class="btn alt" data-sc="close">Close</button>';
 }
 $('scBody').addEventListener('click', e => { const fp = e.target.closest('[data-fps]'); if (fp) { store.opts = { ...(store.opts || {}), fps: !(store.opts && store.opts.fps) }; saveStore(); renderScores(); return; } const c = e.target.closest('[data-chat]'); if (!c) return; store.opts = { ...(store.opts || {}), chatter: c.dataset.chat }; saveStore(); if (c.dataset.chat !== 'all') for (const g of S.golfers) if (g.thought && (c.dataset.chat === 'off' || (c.dataset.chat === 'big' && !g.thought.big))) g.thought = null; toast({ all:'Showing every comment.', some:'Showing some comments; big moments come first.', big:'Only big moments: aces, eagles, birdies, splashes and strong reactions.', off:'Comments are off on the map. They still count in Feedback.' }[c.dataset.chat], 2600); renderScores(); });
 $('scBody').addEventListener('click', e => { const tb = e.target.closest('[data-sct]'); if (tb) { scView = { mode: tb.dataset.sct }; renderScores(); return; } const tr = e.target.closest('[data-gid]'); if (tr) { scView = { mode:'card', id:+tr.dataset.gid }; renderScores(); } });
@@ -5316,6 +5748,7 @@ $('scBtns').addEventListener('click', e => {
   const b = e.target.closest('[data-sc]'); if (!b) return; const a = b.dataset.sc;
   if (a === 'close') { $('sc').classList.add('hidden'); scView = null; }
   else if (a === 'list') { scView = { mode:'list' }; renderScores(); }
+  else if (a === 'look') { const g = S.golfers.find(g => g.id === scView.id); if (g) { const t = lookTargetOf(g); openLookEd(t.t, t.name, t.college ? { note:'🎓 At college events they wear their school colors over this look.' } : null); } }
   else if (a === 'follow') {
     S.follow = scView.id; if (cam.z < cam.fit*2.2) zoomAt(cam.fit*2.4/cam.z, SW/2, SH/2);
     $('sc').classList.add('hidden'); scView = null; toast('Following. Drag the map to stop.');
@@ -5446,7 +5879,7 @@ function openHoleEd(){
   const h = S.holes[editSel]; if (!h) { $('holeEd').classList.add('hidden'); editSel = -1; return; }
   const n = S.holes.length;
   $('holeEdTitle').textContent = `Hole ${editSel+1}: par ${h.info.par}, ${h.info.yards} yards`;
-  $('holeEdBody').innerHTML = `<p class="small muted" style="margin:0 0 8px">Design ${(h.info.q/2).toFixed(1)} ★${h.info.notes.length ? '. ' + esc(h.info.notes.join('. ')) + '.' : '.'}</p>
+  $('holeEdBody').innerHTML = `<p class="small muted" style="margin:0 0 8px">Design <span class="gchip ${gradeCls(holeGrade(h.info.q))}">${holeGrade(h.info.q)}</span> ${(h.info.q/2).toFixed(1)} ★${h.info.notes.length ? '. ' + esc(h.info.notes.join('. ')) + '.' : '.'}</p>
     <div class="edgrid">
       <button class="btn alt" data-ed="tee">⛳ Move tee</button><button class="btn alt" data-ed="pin">🚩 Move pin</button>
     </div>
@@ -6048,7 +6481,7 @@ let last = performance.now(), hudT = 0;
 function frame(now){
   const dtRaw = (now - last)/1000, dt = Math.min(.05, dtRaw), dtp = Math.min(.1, dtRaw); last = now; lastDtp = dtp; stepFps(dtRaw); stepScenery(now);
   if (S.active && S.speed > 0 && S.mode === 'build') for (let i=0; i<S.speed && S.active; i++) sim(dt);
-  if (S.active && S.mode === 'play') { stepMeter(dtp); if (P.fl) { P.fl.t += dtp; if (P.fl.t >= P.fl.T) landP(); } }
+  if (S.active && S.mode === 'play') { if (P.cel > 0) P.cel -= dtp; stepMeter(dtp); if (P.fl) { P.fl.t += dtp; if (P.fl.t >= P.fl.T) landP(); } }
   if (S.follow) {
     const g = S.golfers.find(g => g.id === S.follow);
     if (!g || S.mode !== 'build') S.follow = null;
