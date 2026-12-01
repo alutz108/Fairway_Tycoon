@@ -649,7 +649,7 @@ td.neg{color:var(--flag)}
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
-const COLS = 50, ROWS = 62, BX0 = 8, BY0 = 8, BW = 34, BH = 46, YD = 25, DAY = 400, MAXG = 60;
+const COLS = 82, ROWS = 94, BX0 = 24, BY0 = 24, BW = 34, BH = 46, YD = 25, DAY = 400, MAXG = 60;
 const T = { ROUGH:0, FAIR:1, GREEN:2, TEE:3, SAND:4, WATER:5, TREES:6, HOUSE:7, FLOWERS:8, ROCK:9, NATIVE:10, PATH:11, POT:12, WASTE:13, GBUNK:14, FCUT:15, DEEP:16, FESCUE:17, SHRUB:18 };
 const SPEC = ['', 'round', 'pine', 'palm', 'blossom', 'willow', 'autumn', 'cypress'];
 const isBunker = t => t === T.SAND || t === T.POT || t === T.GBUNK || t === T.WASTE;
@@ -687,7 +687,7 @@ const TOOLS = {
   water:   { name:'Pond',    cost:60,  paint:T.WATER, sw:'#3f86c8' },
   dogleg:  { name:'Dogleg',  cost:100, icon:'↪️' },
   bridge:  { name:'Bridge',  cost:80,  icon:'🌉', tap:true },
-  ...Object.fromEntries(Object.entries({ snack:'🌭', drinks:'🥤', bench:'🪑', restroom:'🚻', proshop:'🛍️', range:'🎯', putting:'⛳', carts:'🚗', restaurant:'🍽️', windmill:1, lighthouse:1, gazebo:1, fountain:1, statue:1, scoreboard:1, grandstand:1 }).map(([k]) => ['f_' + k, { fac:k }])),
+  ...Object.fromEntries(Object.entries({ snack:'🌭', drinks:'🥤', bench:'🪑', restroom:'🚻', proshop:'🛍️', range:'🎯', putting:'⛳', carts:'🚗', restaurant:'🍽️', tennis:'🎾', pickle:'🏓', pool:'🏊', windmill:1, lighthouse:1, gazebo:1, fountain:1, statue:1, scoreboard:1, grandstand:1 }).map(([k]) => ['f_' + k, { fac:k }])),
   raise:   { name:'Raise',   cost:40,  elev:1,  icon:'⛰️' },
   lower:   { name:'Lower',   cost:40,  elev:-1, icon:'🔻' },
   clear:   { name:'Clear',   cost:10,  paint:T.ROUGH, sw:'#5d9a45' }
@@ -730,8 +730,8 @@ const LEVELS = [
 const isPar3 = (i = S.level) => !!(LEVELS[i] && LEVELS[i].par3);
 const PAR3_MAX = 250, PAR3_FAC = ['snack','drinks','bench','restroom','putting','proshop'];
 const pick = a => a[Math.floor(Math.random()*a.length)];
-const FIRST = ['James','Maria','Derek','Aisha','Tom','Priya','Luis','Hannah','Marcus','Sofia','Kevin','Grace','Andre','Mei','Ryan','Olivia','Darnell','Elena','Sam','Nina','Jake','Fatima','Connor','Rosa','Ben','Keisha','Raj','Claire','Mateo','Tara','Owen','Lena','Trevor','Yuki','Colin','Imani'];
-const LAST = ['Walker','Okafor','Brennan','Castillo','Nguyen','Hartley','Patel','Duffy','Moreno','Kowalski','Bishop','Tanaka','Reyes','Sullivan','Adeyemi','Fischer','Murphy','Larsen','Coleman','Haas','Ortiz','Kim','Doyle','Mensah','Price','Abbott','Varga','Lindqvist','Romero','Shaw'];
+const FIRST = ['Michael','David','John','Robert','William','Chris','Matt','Mike','Steve','Brian','Jason','Jeff','Scott','Eric','Mark','Paul','Dan','Greg','Tim','Andrew','Josh','Justin','Brandon','Kyle','Adam','Nick','Tyler','Zach','Sean','Patrick','Jake','Ben','Alex','Sam','Joe','Tony','Frank','Gary','Larry','Rick','Doug','Phil','Carl','Pete','Jim','Bill','Bob','Ed','Jack','Henry','Will','Luke','Nate','Evan','Cole','Grant','Blake','Max','Owen','Dylan','Aaron','Jordan','Carlos','Miguel','Jose','Juan','Diego','Omar','Ali','Hassan','Wei','Jun','Hiro','Raj','Arjun','Vikram','Kwame','Jamal','Malik','Terrell','Sarah','Jennifer','Jessica','Ashley','Emily','Amanda','Lauren','Megan','Rachel','Nicole','Katie','Amy','Lisa','Karen','Susan','Linda','Laura','Julie','Kelly','Heather','Michelle','Stephanie','Anna','Emma','Hannah','Abby','Natalie','Chloe','Ava','Mia','Lily','Zoe','Ella','Claire','Kate','Beth','Diane','Carol','Nancy','Rebecca','Christina','Monica','Vanessa','Carmen','Gabriela','Ana','Lucia','Yuna','Mina','Aiko','Neha','Anjali','Fatima','Leila','Amara','Tiana','Jasmine','Keisha','Simone','James','Maria','Derek','Aisha','Tom','Priya','Luis','Hannah','Marcus','Sofia','Kevin','Grace','Andre','Mei','Ryan','Olivia','Darnell','Elena','Sam','Nina','Jake','Fatima','Connor','Rosa','Ben','Keisha','Raj','Claire','Mateo','Tara','Owen','Lena','Trevor','Yuki','Colin','Imani'];
+const LAST = ['Smith','Johnson','Williams','Brown','Jones','Miller','Davis','Wilson','Anderson','Taylor','Thomas','Moore','Jackson','Martin','Lee','Thompson','White','Harris','Clark','Lewis','Robinson','Young','Allen','King','Wright','Scott','Green','Baker','Adams','Nelson','Hill','Campbell','Mitchell','Roberts','Carter','Phillips','Evans','Turner','Parker','Collins','Edwards','Stewart','Morris','Rogers','Reed','Cook','Morgan','Bell','Cooper','Richardson','Cox','Howard','Ward','Peterson','Gray','James','Watson','Brooks','Kelly','Sanders','Bennett','Wood','Barnes','Ross','Henderson','Coleman','Jenkins','Perry','Powell','Long','Patterson','Hughes','Flores','Washington','Butler','Simmons','Foster','Gonzalez','Bryant','Alexander','Russell','Griffin','Diaz','Hayes','Myers','Ford','Hamilton','Graham','Wallace','Woods','Cole','West','Jordan','Owens','Fisher','Ellis','Harrison','Gibson','McDonald','Cruz','Marshall','Gomez','Murray','Freeman','Wells','Webb','Simpson','Stevens','Tucker','Porter','Hunter','Hicks','Crawford','Henry','Boyd','Mason','Kennedy','Warren','Dixon','Ramos','Burns','Gordon','Shaw','Holmes','Rice','Hunt','Black','Daniels','Palmer','Mills','Grant','Knight','Ferguson','Rose','Stone','Hawkins','Dunn','Perkins','Hudson','Spencer','Stephens','Pierce','Hansen','Wagner','Chen','Wang','Li','Zhang','Kim','Park','Singh','Shah','Lopez','Hernandez','Garcia','Rodriguez','Martinez','Sanchez','Rivera','Torres','Walker','Okafor','Brennan','Castillo','Nguyen','Hartley','Patel','Duffy','Moreno','Kowalski','Bishop','Tanaka','Reyes','Sullivan','Adeyemi','Fischer','Murphy','Larsen','Coleman','Haas','Ortiz','Kim','Doyle','Mensah','Price','Abbott','Varga','Lindqvist','Romero','Shaw'];
 const COUNTRIES = [
   ['USA','United States','🇺🇸','Tyler,Brooks,Hunter,Cody,Garrett,Austin,Wyatt,Chase,Logan,Mason','Whitaker,Crawford,Holloway,Pruitt,Barnes,Kendrick,Sutton,Hale,Merritt,Dawson'],
   ['CAN','Canada','🇨🇦','Liam,Owen,Gavin,Nolan,Declan,Ethan','Tremblay,Gagnon,Macdonald,Beaulieu,Fraser,Lavoie'],
@@ -823,15 +823,17 @@ function loadStore(){ try { const s = JSON.parse(localStorage.getItem(KEY)); if 
 let store = loadStore();
 function migrateSave(i, sv){
   if (!sv || !sv.grid || sv.grid.length === COLS*ROWS || !LEVELS[i]) return;
-  const len = sv.grid.length, OC = len === 18*26 ? 18 : len === 34*46 ? 34 : 0, OR = OC === 18 ? 26 : 46; if (!OC) return;
-  const ox = OC === 18 ? BX0 + 8 : BX0, oy = OC === 18 ? BY0 + 20 : BY0, L = LEVELS[i], g = genMap(L), e = genElev(L, g), br = new Array(COLS*ROWS).fill(0), sp = new Array(COLS*ROWS).fill(0);
-  for (let y=0; y<OR; y++) for (let x=0; x<OC; x++) { const o = y*OC + x, n = (y+oy)*COLS + (x+ox); g[n] = sv.grid[o]; e[n] = sv.elev ? sv.elev[o] : 0; br[n] = sv.bridges && typeof sv.bridges[0] !== 'object' ? sv.bridges[o] || 0 : 0; sp[n] = sv.species && sv.species.length === len ? sv.species[o] : 0; }
-  if (L.coast) for (let y=0; y<ROWS; y++) for (let x=0; x<COLS; x++) if ((L.coast.side === 'left' && x < BX0) || (L.coast.side === 'top' && y < BY0)) { g[y*COLS+x] = T.WATER; e[y*COLS+x] = 0; }
+  const len = sv.grid.length, OC = len === 18*26 ? 18 : len === 34*46 ? 34 : len === 50*62 ? 50 : 0, OR = OC === 18 ? 26 : OC === 50 ? 62 : 46; if (!OC) return;
+  const ox = OC === 18 ? BX0 + 8 : OC === 50 ? BX0 - 8 : BX0, oy = OC === 18 ? BY0 + 20 : OC === 50 ? BY0 - 8 : BY0, L = LEVELS[i], g = genMap(L), e = genElev(L, g), br = new Array(COLS*ROWS).fill(0), sp = new Array(COLS*ROWS).fill(0);
+  const oldSea = (x, y) => OC === 50 && L.coast && sv.grid[y*OC + x] === T.WATER && ((L.coast.side === 'left' && x < 13) || (L.coast.side === 'top' && y < 13));
+  for (let y=0; y<OR; y++) for (let x=0; x<OC; x++) { if (oldSea(x, y)) continue; const o = y*OC + x, n = (y+oy)*COLS + (x+ox); g[n] = sv.grid[o]; e[n] = sv.elev ? sv.elev[o] : 0; br[n] = sv.bridges && typeof sv.bridges[0] !== 'object' ? sv.bridges[o] || 0 : 0; sp[n] = sv.species && sv.species.length === len ? sv.species[o] : 0; }
   sv.species = sp;
   const sh = p => p ? { x:p.x + ox, y:p.y + oy } : null;
   sv.grid = Array.from(g); sv.elev = Array.from(e); sv.bridges = br;
   sv.holes = (sv.holes || []).map(h => ({ ...h, tee:sh(h.tee), pin:sh(h.pin), bend:sh(h.bend) }));
   sv.facilities = (sv.facilities || []).map(f => ({ ...f, x:f.x + ox, y:f.y + oy }));
+  sv.bridgeSpans = (sv.bridgeSpans || []).map(b => ({ ...b, x0:b.x0 + ox, y0:b.y0 + oy, x1:b.x1 + ox, y1:b.y1 + oy }));
+  if (sv.house) sv.house = { x:sv.house.x + ox, y:sv.house.y + oy };
 }
 for (const k of Object.keys(store.saves)) { try { migrateSave(+k, store.saves[k]); } catch (e) { console.error('Could not convert save', k, e); } }
 ensureEmpire();
@@ -859,7 +861,7 @@ function genMap(L){
   if (L.coast) {
     const top = L.coast.side === 'top', len = top ? COLS : ROWS, shore = L.coast.type === 'cliff' ? T.ROCK : T.SAND;
     for (let i=0; i<len; i++) {
-      const edge = (top ? BY0 : BX0) + 2 + Math.round(1.2*Math.sin(i*.45) + r()*.8);
+      const edge = RING_W + 2 + Math.round(1.2*Math.sin(i*.45) + r()*.8);
       const set = (k,t,ob) => top ? put(i,k,t,ob) : put(k,i,t,ob);
       for (let k=0; k<edge; k++) set(k, T.WATER, false);
       set(edge, shore, true); if (r() < .6) set(edge+1, shore, true);
@@ -885,22 +887,29 @@ function genMap(L){
   return g;
 }
 
-// ---------- land you own (buy parcels around the course) ----------
-const PARCELS = {
-  N:  { name:'North strip', x:BX0, y:0, w:BW, h:BY0 },
-  S:  { name:'South strip', x:BX0, y:BY0+BH, w:BW, h:ROWS-BY0-BH },
-  W:  { name:'West strip',  x:0, y:BY0, w:BX0, h:BH },
-  E:  { name:'East strip',  x:BX0+BW, y:BY0, w:COLS-BX0-BW, h:BH },
-  NW: { name:'Northwest corner', x:0, y:0, w:BX0, h:BY0 },
-  NE: { name:'Northeast corner', x:BX0+BW, y:0, w:COLS-BX0-BW, h:BY0 },
-  SW: { name:'Southwest corner', x:0, y:BY0+BH, w:BX0, h:ROWS-BY0-BH },
-  SE: { name:'Southeast corner', x:BX0+BW, y:BY0+BH, w:COLS-BX0-BW, h:ROWS-BY0-BH }
-};
-const parcelPrice = k => { const p = PARCELS[k]; return Math.round(p.w*p.h*55/500)*500 + (k.length === 1 ? 2000 : 0); };
+// ---------- land you own: the starting property plus 3 rings of parcels around it ----------
+const RING_W = 8, RING_N = 3, RING_NAME = ['', '', ' (ring 2)', ' (ring 3)'];
+const PARCELS = (() => {
+  const P = {}, dirs = { N:'North', S:'South', W:'West', E:'East', NW:'Northwest', NE:'Northeast', SW:'Southwest', SE:'Southeast' };
+  for (let r=1; r<=RING_N; r++) {
+    const ix0 = BX0 - RING_W*(r - 1), iy0 = BY0 - RING_W*(r - 1), ix1 = BX0 + BW + RING_W*(r - 1), iy1 = BY0 + BH + RING_W*(r - 1);
+    const ox0 = ix0 - RING_W, oy0 = iy0 - RING_W, ox1 = ix1 + RING_W, oy1 = iy1 + RING_W, sfx = r === 1 ? '' : String(r);
+    const add = (k, x0, y0, x1, y1, strip) => { P[k + sfx] = { name: dirs[k] + (strip ? ' strip' : ' corner') + RING_NAME[r], ring:r, base:k, x:x0, y:y0, w:x1 - x0, h:y1 - y0 }; };
+    add('N', ix0, oy0, ix1, iy0, 1); add('S', ix0, iy1, ix1, oy1, 1); add('W', ox0, iy0, ix0, iy1, 1); add('E', ix1, iy0, ox1, iy1, 1);
+    add('NW', ox0, oy0, ix0, iy0); add('NE', ix1, oy0, ox1, iy0); add('SW', ox0, iy1, ix0, oy1); add('SE', ix1, iy1, ox1, oy1);
+  }
+  return P;
+})();
+const RING_RATE = [0, 55, 70, 90];
+const parcelPrice = k => { const p = PARCELS[k]; return Math.round(p.w*p.h*RING_RATE[p.ring]/500)*500 + (p.base.length === 1 ? 2000*p.ring : 0); };
+// a parcel that is mostly open water (the sea on coastal courses) can't be bought
 function parcelOcean(k){
-  const c = (LEVELS[S.level] || {}).coast; if (!c) return false;
-  return c.side === 'left' ? k.includes('W') : c.side === 'top' ? k.includes('N') : false;
+  const c = (LEVELS[S.level] || {}).coast, p = PARCELS[k]; if (!c || !p) return false;
+  let w = 0; for (let y=p.y; y<p.y+p.h; y++) for (let x=p.x; x<p.x+p.w; x++) { const t = G[y*COLS + x]; if (t === T.WATER || t === T.ROCK) w++; }
+  return w > p.w*p.h*.7;
 }
+// outer rings unlock once the same parcel one ring in is owned
+const parcelReady = k => { const p = PARCELS[k]; if (!p || p.ring === 1) return true; const inner = p.base + (p.ring === 2 ? '' : String(p.ring - 1)); return (S.parcels || []).includes(inner) || parcelOcean(inner); };
 let OWN = new Uint8Array(COLS*ROWS), OWN_EDGES = [];
 const ownedAt = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS && OWN[y*COLS+x] === 1;
 function computeOwn(){
@@ -931,6 +940,9 @@ const typeLv = t => S.facilities.filter(f => f.type === t).reduce((a, f) => Math
 const earnMul = t => FAC_EARN[Math.max(1, typeLv(t)) - 1];
 const upCost = f => { const F = FACS[f.type], lv = facLvOf(f); return lv >= FAC_MAX ? 0 : Math.round(F.cost*[1.2, 2, 3, 4.5][lv - 1]/50)*50; };
 const LV_FX = {
+  tennis:'Level 2: windscreens and benches. Level 3: lights for night play. Level 4: clay court and a viewing stand. Level 5: stadium court with stands and a scoreboard.',
+  pickle:'Level 2: four courts and a fence. Level 3: a shade sail. Level 4: lights and purple courts. Level 5: a clubhouse hut and bleachers.',
+  pool:'Level 2: loungers and umbrellas. Level 3: lap lanes and a diving board. Level 4: a kids’ splash pool and slide. Level 5: cabanas, a pool bar and palms.',
   range:'More bays and targets. More golfers warm up, they pay more, and they play a little better.',
   proshop:'A bigger shop with more stock. More golfers buy, and they spend more.',
   restaurant:'More tables and a bigger menu. More golfers stay to eat, and they spend more.',
@@ -1050,7 +1062,7 @@ const camera = new TH.PerspectiveCamera(14, 1, 2, 1200);
 const hemi = new TH.HemisphereLight(0xd6ecff, 0x4a7a32, .62); scene.add(hemi);
 const sun = new TH.DirectionalLight(0xfff1dc, .9);
 sun.position.set(-14, 26, -6); sun.castShadow = true; const SMALLSCREEN = Math.min(screen.width, screen.height) < 600; sun.shadow.mapSize.set(SMALLSCREEN ? 2048 : 4096, SMALLSCREEN ? 2048 : 4096);
-Object.assign(sun.shadow.camera, { left:-58, right:58, top:58, bottom:-58, near:1, far:190 });
+Object.assign(sun.shadow.camera, { left:-60, right:60, top:60, bottom:-60, near:1, far:220 });
 sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
 scene.add(sun); scene.add(sun.target);
 const W2 = x => x - COLS/2, Z2 = y => y - ROWS/2;
@@ -1058,7 +1070,7 @@ const MATS = new Map();
 const TOON_GRAD = (() => { const d = new Uint8Array([125,125,125, 205,205,205, 255,255,255]); const t = new TH.DataTexture(d, 3, 1, TH.RGBFormat); t.minFilter = t.magFilter = TH.NearestFilter; t.needsUpdate = true; return t; })();
 function mat(c, flat){ const k = c + (flat ? 'f' : ''); if (!MATS.has(k)) MATS.set(k, !flat ? new TH.MeshToonMaterial({ color:c, gradientMap:TOON_GRAD }) : new TH.MeshPhongMaterial({ color:c, flatShading:!!flat, shininess: flat ? 4 : 14 })); return MATS.get(k); }
 const GEO = {
-  blob: new TH.SphereGeometry(1, 10, 8), blade: new TH.ConeGeometry(1, 1, 3),
+  blob: new TH.SphereGeometry(1, 8, 6), blade: new TH.ConeGeometry(1, 1, 3),
   cyl: new TH.CylinderGeometry(1, 1, 1, 8), trunk: new TH.CylinderGeometry(.75, 1, 1, 6),
   ico0: new TH.IcosahedronGeometry(1, 0), ico1: new TH.IcosahedronGeometry(1, 1),
   cone: new TH.ConeGeometry(1, 1, 7), dode: new TH.DodecahedronGeometry(1, 0),
@@ -1172,9 +1184,16 @@ function setPlayLook(on){
   if (on === playLook) return; playLook = on;
   skyDome.visible = cloudGroup.visible = on; scene.fog = on ? playFog : null;
   water.material.shininess = on ? 70 : 20; water.material.specular.set(on ? 0x6d93ba : 0x16263a); water.material.bumpScale = on ? .3 : .08;
-  Object.assign(sun.shadow.camera, on ? { left:-14, right:14, top:14, bottom:-14, near:1, far:90 } : { left:-58, right:58, top:58, bottom:-58, near:1, far:190 });
+  Object.assign(sun.shadow.camera, on ? { left:-14, right:14, top:14, bottom:-14, near:1, far:90 } : { left:-60, right:60, top:60, bottom:-60, near:1, far:220 });
   sun.shadow.camera.updateProjectionMatrix();
   if (!on) { sun.position.set(-14, 26, -6); sun.target.position.set(0, 0, 0); }
+}
+let shExt = 60;
+function stepBuildShadow(){
+  if (playLook) return;
+  const ext = Math.round(clamp(view.dist*.62, 18, 62)/2)*2;
+  if (ext !== shExt) { shExt = ext; Object.assign(sun.shadow.camera, { left:-ext, right:ext, top:ext, bottom:-ext }); sun.shadow.camera.updateProjectionMatrix(); }
+  sun.target.position.set(view.tx, 0, view.tz); sun.position.set(view.tx - 14, 26, view.tz - 6);
 }
 function stepPlayLook(){
   const on = S.mode === 'play' && !P.overview && !!S.holes[P.hole]; setPlayLook(on); if (!on) return;
@@ -1772,6 +1791,7 @@ function syncGolfers(){
     placePerson(pr, sx, sy, { swing: !P.busy || pf, swingA: pf ? 1.7 : back, putt: onGreenP(), cheer: P.cel > 0, face: Math.atan2(-Math.sin(P.aim), Math.cos(P.aim)) });
     if (P.cel > 0) { pr.root.position.y += Math.abs(Math.sin(P.cel*11))*.2; }
     if (P.fl) { const f = P.fl, t = clamp(f.t/f.T, 0, 1), q = flPos(f, t); placeBall(pr, true, q.x, q.y, f.apex*4*t*(1-t)*.42); }
+    else if (P.rl) { const r = P.rl, u = clamp(r.t/r.T, 0, 1), e = 1 - (1 - u)*(1 - u); placeBall(pr, true, lerp(r.fx, r.tx, e), lerp(r.fy, r.ty, e), 0); }
     else placeBall(pr, P.scores.length <= P.hole, P.bx, P.by, 0);
   } else if (pr) dropPerson('P');
 }
@@ -1871,7 +1891,7 @@ function updateCamera(){
   camera.lookAt(view.tx, 0, view.tz); camera.updateMatrixWorld();
 }
 function groundAt(px, py){ ndc.set(px/SW*2 - 1, -(py/SH)*2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(plane, hitV) ? hitV.clone() : null; }
-function clampCam(){ view.dist = clamp(view.dist, view.fitDist/9, view.fitDist*1.15); view.tx = clamp(view.tx, -COLS/2, COLS/2); view.tz = clamp(view.tz, -ROWS/2, ROWS/2); }
+function clampCam(){ view.dist = clamp(view.dist, view.fitDist/14, view.fitDist*1.15); view.tx = clamp(view.tx, -COLS/2, COLS/2); view.tz = clamp(view.tz, -ROWS/2, ROWS/2); }
 function toWorld(px, py){ updateCamera(); const p = groundAt(px, py); return p ? { x:p.x + COLS/2, y:p.z + ROWS/2 } : { x:-99, y:-99 }; }
 const _pv = new TH.Vector3();
 function proj(x, y, h){ _pv.set(W2(x), h, Z2(y)).project(camera); return { x:(_pv.x+1)/2*SW, y:(1-_pv.y)/2*SH }; }
@@ -1947,7 +1967,7 @@ function drawThought(x, y, text){
 function draw(now){
   if (terrainDirty) { rebuildTerrain(); terrainDirty = false; }
   if (Math.abs(view.yawT - view.yaw) > .001) view.yaw += (view.yawT - view.yaw)*.18;
-  playCamStep(); updateCamera(); stepPlayLook(); syncHoles(now); syncGolfers();
+  playCamStep(); updateCamera(); stepPlayLook(); stepBuildShadow(); syncHoles(now); syncGolfers();
   water.material.opacity = .9 + Math.sin(now/900)*.025;
   for (const sp of spinners) sp.rotation.x = now/1000*(.6 + (S.weather ? S.weather.mph : 6)/12);
   const dusk = S.mode === 'build' ? clamp((S.dayT/DAY - .72)/.28, 0, 1) : 0;
@@ -2739,6 +2759,9 @@ const FACS = {
   range:      { name:'Driving Range', icon:'🎯', w:2, h:5, cost:8000, upkeep:50, unique:true, kind:'arrive', blurb:'Golfers pay to warm up and play a little better.' },
   putting:    { name:'Putting Green', icon:'⛳', w:2, h:2, cost:3000, upkeep:30, unique:true, kind:'arrive', blurb:'Free practice green. Golfers chip and putt a bit better.' },
   carts:      { name:'Cart Barn',     icon:'🚗', w:2, h:2, cost:5000, upkeep:40, unique:true, kind:'arrive', blurb:'Rents carts to visitors, seniors especially. Carts drive the fairways and rough (never greens, tees or bunkers) and use your cart paths when they can.' },
+  tennis:     { name:'Tennis Court',   icon:'🎾', w:2, h:3, cost:7000, upkeep:35, kind:'club', blurb:'A tennis court for your members. Happier members, more people want to join, and court fees every day.' },
+  pickle:     { name:'Pickleball Courts', icon:'🏓', w:2, h:2, cost:5000, upkeep:25, kind:'club', blurb:'Pickleball courts: hugely popular. Happier members, more applications, and court fees every day.' },
+  pool:       { name:'Swimming Pool', icon:'🏊', w:3, h:3, cost:12000, upkeep:60, kind:'club', blurb:'A pool and sun deck. Members love it, families join, and day passes bring in money.' },
   restaurant: { name:'Restaurant',    icon:'🍽️', w:2, h:2, cost:9000, upkeep:90, unique:true, kind:'leave', blurb:'Golfers eat after their round and leave happier.' },
   windmill:   { name:'Windmill',      icon:'🌬️', w:2, h:2, cost:6000, upkeep:10, kind:'scenery', blurb:'A working windmill. Nearby holes look stunning and golfers love the view.' },
   lighthouse: { name:'Lighthouse',    icon:'🗼', w:1, h:1, cost:5000, upkeep:10, kind:'scenery', blurb:'A striped lighthouse. Perfect beside water or the coast.' },
@@ -2818,10 +2841,46 @@ function signMesh(text, bg){
   return new TH.Mesh(new TH.PlaneGeometry(.62, .18), new TH.MeshBasicMaterial({ map:new TH.CanvasTexture(c), side:TH.DoubleSide }));
 }
 function facModel(f){
-  const g = new TH.Group();
+  const g = new TH.Group(), lv0 = facLvOf(f);
+  const person = (x, y, z, kind, amp) => { const p = new TH.Group(), sk = pick(SKIN); const b = new TH.Mesh(GEO.cyl, mat(pick(SHIRTS))); b.scale.set(.05, kind === 'swim' ? .04 : .16, .04); b.position.y = kind === 'swim' ? 0 : .1; p.add(b); const hd = new TH.Mesh(GEO.sphere, mat(sk)); hd.scale.setScalar(.045); hd.position.y = kind === 'swim' ? .04 : .22; p.add(hd); p.position.set(x, y, z); g.add(p); FAC_ANIM.push({ m:p, kind, x, y, amp, ph:Math.random()*6, dead:0 }); };
   const add = (geo, c, p, s, r) => { const m = new TH.Mesh(GEO[geo], mat(c, geo === 'pyr')); m.position.set(...p); m.scale.set(...s); if (r) m.rotation.set(...r); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
   const sign = (t, bg, p) => { const s = signMesh(t, bg); s.position.set(...p); s.rotation.y = Math.PI/2; g.add(s); };
+  const lv = lv0;
   switch (f.type) {
+    case 'tennis': {
+      const clay = lv >= 4, surf = clay ? '#d9714a' : '#3f86d6', apron = clay ? '#c45d3a' : '#2f8a57';
+      add('box', apron, [0,.02,0], [1.85,.03,2.9]); add('box', surf, [0,.04,0], [1.3,.02,2.5]);
+      for (const x of [-.65,.65]) add('box','#ffffff',[x,.055,0],[.025,.005,2.5]); for (const z of [-1.25,1.25,-.68,.68]) add('box','#ffffff',[0,.055,z],[1.3,.005,.025]); add('box','#ffffff',[0,.055,0],[.025,.005,1.36]);
+      add('box','#f4f4ef',[0,.12,0],[1.5,.13,.012]); for (const x of [-.76,.76]) add('cyl','#2a2a2a',[x,.12,0],[.02,.24,.02]);
+      for (const [x,z,w,d] of [[0,-1.45,1.85,.02],[0,1.45,1.85,.02],[-.92,0,.02,2.9],[.92,0,.02,2.9]]) add('box', lv >= 2 ? '#1f5c35' : '#4a5a52', [x, lv >= 2 ? .17 : .12, z], [w, lv >= 2 ? .3 : .22, d]);
+      if (lv >= 2) for (const z of [-.5,.5]) add('box','#8a5a34',[.82,.07,z],[.08,.05,.3]);
+      if (lv >= 3) for (const [x,z] of [[-.9,-1.4],[.9,-1.4],[-.9,1.4],[.9,1.4]]) { add('cyl','#9aa3ad',[x,.55,z],[.02,1.1,.02]); add('box','#fff7c2',[x*.94,1.1,z*.97],[.16,.06,.06]); }
+      if (lv >= 4) for (let i=0;i<3;i++) add('box','#d8d8d2',[-1.05 - i*.12,.06 + i*.07,0],[.12,.07 + i*.14,1.6]);
+      if (lv >= 5) { for (let i=0;i<3;i++) add('box','#d8d8d2',[1.05 + i*.12,.06 + i*.07,0],[.12,.07 + i*.14,1.6]); add('box','#17301f',[0,.55,-1.6],[.8,.4,.05]); add('box','#ffd23f',[0,.55,-1.57],[.6,.1,.01]); for (const x of [-.4,.4]) add('cyl','#d8d8d2',[x,.55,-1.65],[.012,1.1,.012]); }
+      for (const z of [-1.05,1.05]) person(0, .06, z, 'court', .45);
+      break; }
+    case 'pickle': {
+      const courts = lv >= 2 ? [[-.45,-.45],[.45,-.45],[-.45,.45],[.45,.45]] : [[-.45,0],[.45,0]], cw = .72, cd = lv >= 2 ? .78 : 1.5;
+      add('box','#2f8a57',[0,.02,0],[1.9,.03,1.9]);
+      for (const [x,z] of courts) { add('box', lv >= 4 ? '#7a4fb8' : '#3f86d6', [x,.04,z], [cw,.02,cd]); add('box','#ffffff',[x,.055,z],[cw,.005,.02]); add('box','#ffffff',[x,.055,z],[.02,.005,cd]); add('box','#f4f4ef',[x,.09,z],[cw*.95,.08,.01]); }
+      if (lv >= 2) for (const [x,z,w,d] of [[0,-.95,1.9,.02],[0,.95,1.9,.02],[-.95,0,.02,1.9],[.95,0,.02,1.9]]) add('box','#1f5c35',[x,.13,z],[w,.22,d]);
+      if (lv >= 3) { for (const [x,z] of [[-.85,-.85],[.85,.85],[-.85,.85],[.85,-.85]]) add('cyl','#d8d8d2',[x,.4,z],[.015,.8,.015]); add('box','#ffffff',[0,.8,0],[1.5,.015,.6],[0,0,.06]); }
+      if (lv >= 4) for (const [x,z] of [[-.95,0],[.95,0]]) { add('cyl','#9aa3ad',[x,.6,z],[.02,1.2,.02]); add('box','#fff7c2',[x*.95,1.2,z],[.06,.06,.18]); }
+      if (lv >= 5) { add('box','#f3ead6',[0,.25,-1.15],[.8,.5,.35]); add('pyr','#2e6b3e',[0,.62,-1.15],[.6,.26,.3]); add('box','#f2bd44',[0,.38,-.97],[.35,.08,.01]); for (let i=0;i<2;i++) add('box','#d8d8d2',[0,.06 + i*.07,1.08 + i*.1],[1.4,.07 + i*.14,.1]); }
+      for (const [x,z] of courts) { person(x, .06, z - cd*.32, 'court', .22); person(x, .06, z + cd*.32, 'court', .22); }
+      break; }
+    case 'pool': {
+      add('box', lv >= 4 ? '#f6efe2' : '#e9e1cf', [0,.03,0], [2.8,.06,2.8]);
+      add('box','#ffffff',[0,.065,0],[1.95,.02,1.3]); add('box','#45bdf0',[0,.07,0],[1.85,.02,1.2]);
+      for (const x of [.84]) { add('cyl','#d8d8d2',[x,.13,-.62],[.008,.12,.008]); add('cyl','#d8d8d2',[x - .08,.13,-.62],[.008,.12,.008]); }
+      if (lv >= 2) { for (const x of [-.9,-.3,.3,.9]) { add('box','#ffffff',[x,.08,1.0],[.18,.04,.36]); add('box','#ffffff',[x,.13,1.13],[.18,.08,.06],[-.6,0,0]); } for (const x of [-.6,.6]) { add('cyl','#d8d8d2',[x,.3,1.25],[.01,.5,.01]); add('cone', lv >= 4 ? '#1f2a44' : '#e2483d', [x,.56,1.25], [.28,.1,.28]); } }
+      if (lv >= 3) { for (const z of [-.3,0,.3]) add('box','#e2483d',[0,.085,z],[1.8,.012,.012]); add('box','#f4f4ef',[-1.05,.15,0],[.35,.03,.12]); add('box','#9aa3ad',[-1.2,.08,0],[.06,.14,.1]); }
+      if (lv >= 4) { add('cyl','#ffffff',[1.0,.065,-1.0],[.3,.02,.3]); add('cyl','#7fdcf5',[1.0,.075,-1.0],[.27,.02,.27]); add('box','#ff8a3d',[1.25,.25,-.7],[.08,.5,.08]); add('box','#ffd23f',[1.12,.32,-.82],[.07,.03,.32],[.55,.7,0]); }
+      if (lv >= 5) { for (const x of [-1.1,-.6]) { add('box','#ffffff',[x,.22,-1.15],[.4,.38,.35]); add('pyr','#ffffff',[x,.5,-1.15],[.34,.18,.3]); }
+        add('box','#a5713f',[.3,.2,-1.2],[.5,.32,.2]); add('cone','#e8c86a',[.3,.55,-1.2],[.42,.22,.32]);
+        for (const [x,z] of [[1.25,1.25],[-1.25,1.25]]) { add('cyl','#8a6a46',[x,.4,z],[.03,.8,.03]); add('cone','#2f8a3e',[x,.82,z],[.3,.12,.3],[Math.PI,0,0]); } }
+      for (const z of [-.3,0,.3]) person(0, .03, z, 'swim', .75);
+      break; }
     case 'snack': add('box','#f6efe0',[0,.22,0],[.55,.44,.5]); add('box','#e2483d',[0,.5,0],[.7,.05,.66]); for (const z of [-.22,0,.22]) add('box','#ffffff',[0,.53,z],[.7,.02,.08]); add('box','#a5713f',[.3,.2,0],[.06,.06,.5]); break;
     case 'drinks': add('box','#2f6fd6',[0,.18,0],[.42,.26,.3]); add('cyl','#d8d8d2',[0,.45,0],[.012,.55,.012]); add('cone','#f2bd44',[0,.7,0],[.42,.14,.42]); for (const x of [-.12,.12]) add('cyl','#222222',[x,.05,.17],[.05,.02,.05],[Math.PI/2,0,0]); break;
     case 'bench': add('box','#8a5a34',[0,.16,0],[.5,.04,.16]); add('box','#8a5a34',[0,.27,-.07],[.5,.14,.03]); for (const x of [-.2,.2]) add('box','#4a3a2a',[x,.08,0],[.04,.16,.14]); break;
@@ -2864,8 +2923,8 @@ function facModel(f){
     case 'carts': add('box','#a33b2f',[0,.3,-.15],[1.6,.6,1.2]); add('pyr','#6b7a88',[0,.82,-.15],[1.35,.44,1.05]); add('box','#f4f4ef',[0,.25,.452],[.8,.42,.01]);
       for (const x of [-.45,.45]) { add('box','#f4f4ef',[x,.12,.75],[.24,.12,.4]); add('box','#1f5c35',[x,.42,.75],[.27,.02,.42]); } break;
   }
-  const lv = facLvOf(f);
-  if (lv > 1 && FACS[f.type].kind !== 'scenery') {
+
+  if (lv > 1 && FACS[f.type].kind !== 'scenery' && FACS[f.type].kind !== 'club') {
     const L3 = lv >= 3;
     switch (f.type) {
       case 'range':
@@ -2904,8 +2963,7 @@ function facModel(f){
         if (L3) { add('box','#dfe7ee',[-.22,.2,0],[.3,.4,.5]); add('pyr','#2e6b3e',[0,.66,0],[.62,.24,.52]); add('cyl','#2a2a2a',[.33,.35,0],[.01,.2,.01]); add('box','#fff7c2',[.33,.47,0],[.05,.05,.05]); }
         break;
     }
-    if (lv >= 4) for (const sx of [-1, 1]) { add('cyl', '#d8d8d2', [sx*.55, .45, .55], [.012, .9, .012]); add('box', lv >= 5 ? '#f2bd44' : '#1f5c35', [sx*.55 + .08, .82, .55], [.16, .1, .008]); add('sphere', '#fff7c2', [sx*.55, .92, .55], [.025, .025, .025]); }
-    if (lv >= 5) { add('box', '#f2bd44', [0, .95, .3], [.42, .12, .03]); for (const sx of [-1, 1]) { add('box', '#7a5638', [sx*.3, .05, .7], [.2, .08, .12]); add('sphere', '#e85d9a', [sx*.3, .12, .7], [.1, .05, .06]); } }
+    if (lv >= 4 && UP_LOOK[f.type]) UP_LOOK[f.type](add, lv);
     g.scale.setScalar(1 + .03*(lv - 1));
   }
   if (f.rot && canTurn(f)) g.rotation.y = f.rot*Math.PI/2;
@@ -3139,7 +3197,7 @@ function hitP(acc){
   const ang = P.aim + off*(putting ? .45 : 1.1)*lieErr + pf*gauss()*(putting ? .005 + .01*(1-sk) : (.008 + .02*Math.max(0, 1-sk))*lieErr) + (over ? gauss()*over*.7 : 0);
   const dd = Math.max(.05, clubMaxP()*Math.min(m.power, 1.1)*(1 + pf*gauss()*(putting ? .025 + .03*(1-sk) : (.02 + .03*Math.max(0, 1-sk))*lieErr)));
   let x = P.bx + Math.cos(ang)*dd, y = P.by + Math.sin(ang)*dd, holed = false;
-  const SH = SHOT_H[P.shape.h] || SHOT_H.normal, shaped = !putting; let bow = null;
+  const SH = SHOT_H[P.shape.h] || SHOT_H.normal, shaped = !putting; let bow = null, carry = null;
   if (!putting) { const d2 = Math.max(.05, dd*SH.carry - (elevAt(x,y) - elevAt(P.bx,P.by))*ELH); x = P.bx + Math.cos(ang)*d2; y = P.by + Math.sin(ang)*d2; const wd = windDrift(d2, A(S.pro,'cm')); x += wd.x*SH.wind; y += wd.y*SH.wind;
     const C = curveOf(d2), rx = -Math.sin(ang), ry = Math.cos(ang); x += rx*C; y += ry*C; if (Math.abs(C) > .02) bow = { x: rx*C, y: ry*C }; }
   if (putting) {
@@ -3147,12 +3205,14 @@ function hitP(acc){
     const cx = P.bx + Math.cos(ang)*t, cy = P.by + Math.sin(ang)*t;
     if (Math.hypot(p.x-cx, p.y-cy)*75 < 1.4 && (dd-t)*75 < 6) { holed = true; x = p.x; y = p.y; }
   } else {
+    carry = { x, y };
     const lt = at(x,y), roll = rollOf(lt, .15)*(wx().k === 'rain' ? .5 : 1)*SH.roll*Math.max(-.35, 1 + (P.shape.sy || 0)*(lt === T.GREEN ? 1.1 : .8));
     x += Math.cos(ang)*roll*Math.min(1, m.power); y += Math.sin(ang)*roll*Math.min(1, m.power);
   }
   const aa = Math.abs(acc), tier = aa <= sw*.18 ? ['PERFECT!', 'perf'] : aa <= sw/2 ? [over ? 'Great! Big swing!' : 'Great!', 'great'] : aa <= sw ? ['Good', 'good'] : [acc > 0 ? 'Pushed right' : 'Pulled left', 'miss'];
   if (!putting) showSwingResult(swingEasy() && tier[1] !== 'miss' ? (over ? 'Big swing!' : 'Nice swing!') : tier[0], tier[1]);
-  P.fl = { fx:P.bx, fy:P.by, tx:x, ty:y, t:0, T: putting ? .45 + dd*.2 : .5 + dd*.04, apex: putting ? 0 : Math.min(3.4, (.4 + dd*.13)*SH.ap), holed, putting, bow };
+  const rollTo = carry && !holed && Math.hypot(x - carry.x, y - carry.y) > .06 ? { x, y } : null;
+  P.fl = { fx:P.bx, fy:P.by, tx: rollTo ? carry.x : x, ty: rollTo ? carry.y : y, rollTo, t:0, T: putting ? .45 + dd*.2 : .5 + dd*.04, apex: putting ? 0 : Math.min(3.4, (.4 + dd*.13)*SH.ap), holed, putting, bow };
   P.lastPow = m.power; P.lastAcc = acc; P.lastSw = sw; P.lastWord = tier[0];
   P.meter = { phase:'idle', v:0, power:0 }; P.strokes++; P.busy = true; updateHint(); updatePlayUI();
 }
@@ -3214,13 +3274,23 @@ function playCamStep(){
     _wantP.set(W2(cx), Math.max(heightAt(clamp(cx, 0, COLS - .01), clamp(cy, 0, ROWS - .01)) + 1.4, bh + 1.3), Z2(cy));
     _wantL.set(W2(lerp(x, f.tx, .45)), lerp(bh, heightAt(f.tx, f.ty), .5), Z2(lerp(y, f.ty, .45)));
   }
-  const kk = 1 - Math.exp(-lastDtp*(f ? 5 : 8));
+  if (!f && P.rl) {   // follow the ball as it rolls out
+    const r = P.rl, u = clamp(r.t/r.T, 0, 1), e = 1 - (1 - u)*(1 - u), x = lerp(r.fx, r.tx, e), y = lerp(r.fy, r.ty, e), d = Math.hypot(r.tx - r.fx, r.ty - r.fy) || 1, ux = (r.tx - r.fx)/d, uy = (r.ty - r.fy)/d, cx = x - ux*3.2, cy = y - uy*3.2;
+    _wantP.set(W2(cx), heightAt(clamp(cx, 0, COLS - .01), clamp(cy, 0, ROWS - .01)) + 1.25, Z2(cy)); _wantL.set(W2(x + ux*1.4), heightAt(x, y), Z2(y + uy*1.4));
+  }
+  const kk = 1 - Math.exp(-lastDtp*(f || P.rl ? 5 : 8));
   if (!P.camInit) { camPos.copy(_wantP); camLook.copy(_wantL); P.camInit = true; }
   else { camPos.lerp(_wantP, kk); camLook.lerp(_wantL, kk); }
 }
 function landP(){
-  const f = P.fl; P.fl = null; P.lastFl = { ...f, end: performance.now() };
-  { const lt = at(f.tx, f.ty); if (!f.holed && !f.putting && lt !== T.WATER && lt >= 0) puffAt(f.tx, f.ty, [T.SAND, T.POT, T.GBUNK, T.WASTE].includes(lt) ? 'sand' : lt === T.GREEN ? 'green' : 'turf'); } const p = pinOf(), h = S.holes[P.hole];
+  const f = P.fl; P.fl = null;
+  // it landed: now it rolls out along the ground (unless it came down in the water or out of bounds)
+  if (f.rollTo && !f.rolled) { const lt0 = at(f.tx, f.ty);
+    if (lt0 >= 0 && lt0 !== T.WATER && lt0 !== T.HOUSE && lt0 !== T.ROCK) {
+      P.lastFl = { ...f, end: performance.now() }; puffAt(f.tx, f.ty, [T.SAND, T.POT, T.GBUNK, T.WASTE].includes(lt0) ? 'sand' : lt0 === T.GREEN ? 'green' : 'turf');
+      const d = Math.hypot(f.rollTo.x - f.tx, f.rollTo.y - f.ty); P.rl = { fx:f.tx, fy:f.ty, tx:f.rollTo.x, ty:f.rollTo.y, t:0, T: .45 + d*.55, f }; return; } }
+  if (!f.rolled) P.lastFl = { ...f, end: performance.now() };
+  { const lt = at(f.tx, f.ty); if (!f.rolled && !f.holed && !f.putting && lt !== T.WATER && lt >= 0) puffAt(f.tx, f.ty, [T.SAND, T.POT, T.GBUNK, T.WASTE].includes(lt) ? 'sand' : lt === T.GREEN ? 'green' : 'turf'); } const p = pinOf(), h = S.holes[P.hole];
   if (f.holed) { P.bx = p.x; P.by = p.y; return holeOutP(); }
   let x = f.tx, y = f.ty; const t = at(x,y);
   if (t < 0 || t === T.HOUSE || t === T.ROCK) { P.strokes++; toast('Out of bounds. Penalty stroke, hitting again from the same spot.'); x = f.fx; y = f.fy; }
@@ -3338,7 +3408,8 @@ function taste(g, h, diff){
   else if (g.type === 'bomber') { if (i.par === 5) { d += 3; say = 'Driver, baby!'; } else if (i.par === 3) d -= 1; }
   return { d, say };
 }
-function fairDues(){ return Math.round((30 + S.course.stars*25 + S.holes.length*3)*(houseLv() >= 2 ? 1.1 : 1)/5)*5; }
+const clubLv = () => S.facilities.reduce((a, f) => a + (FACS[f.type] && FACS[f.type].kind === 'club' ? facLvOf(f) : 0), 0);
+function fairDues(){ return Math.round((30 + S.course.stars*25 + S.holes.length*3)*(houseLv() >= 2 ? 1.1 : 1)*(1 + Math.min(.5, clubLv()*.04))/5)*5; }
 function memberCap(){ return Math.min(200, Math.max(10, S.holes.length*11)); }
 const hcp = s => Math.max(0, Math.round((1-s)*30));
 const mood = s => s >= 70 ? '😀 Happy' : s >= 45 ? '🙂 Okay' : '😠 Unhappy';
@@ -3346,7 +3417,7 @@ const skillLabel = s => s >= 1 ? 'Tour star' : s >= .85 ? 'Pro' : 'Hcp ' + hcp(s
 const toParStr = d => d === 0 ? 'E' : d > 0 ? '+' + d : '−' + (-d);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const flagTxt = code => code && CTRY[code] ? (FLAGS_OK ? CTRY[code].flag : code) : '';
-function randName(code, fun = .35){
+function randName(code, fun = .05){
   const pool = CTRY[code] || { first:FIRST, last:LAST };
   const used = new Set(S.members.map(m => m.name));
   if (S.setup) S.setup.players.forEach(p => used.add(p.name));
@@ -3378,6 +3449,10 @@ function planMembers(){
 function clubDay(){
   const msgs = [];
   logDay();
+  { const am = S.facilities.filter(f => FACS[f.type] && FACS[f.type].kind === 'club');
+    if (am.length) { let inc = 0; for (const f of am) inc += (10 + 6*facLvOf(f))*(3 + S.members.length*.2)*({ tennis:1, pickle:.9, pool:1.3 }[f.type] || 1); inc = Math.round(inc/10)*10; S.money += inc; book('club', inc);
+      const boost = Math.min(1.2, am.reduce((a, f) => a + .1 + .05*facLvOf(f), 0)); for (const m of S.members) m.sat = Math.min(100, m.sat + boost);
+      if (S.day % 7 === 0) msgs.push(`🎾 Country club: members played and swam all week (+${fmt(inc)} today).`); } }
   if (houseLv() >= 2) for (const m of S.members) m.sat = Math.min(100, m.sat + .3);
   if (houseLv() >= 3 && S.day % 7 === 0 && S.holes.length) { const amt = Math.round((1500 + S.course.stars*800)*(1 + Math.min(S.prestige, 20)*.02)/50)*50; S.money += amt; book('banquet', amt); msgs.push(`💒 ${pick(['A wedding','A corporate outing','A charity banquet','A retirement party'])} at the Banquet Hall +${fmt(amt)}.`); }
   if (houseLv() >= 4 && S.dayGolfers) { const rooms = Math.round(S.dayGolfers*.12), amt = rooms*Math.round(90 + S.course.stars*25); if (amt) { S.money += amt; book('banquet', amt); msgs.push(`🏨 ${rooms} room${rooms === 1 ? '' : 's'} booked at the Lodge +${fmt(amt)}.`); } }
@@ -3395,7 +3470,7 @@ function clubDay(){
   if (S.holes.length && S.offers.length < 3 && Math.random() < .4) { const o = newOffer(); S.offers.push(o); msgs.push(`📨 New invitation: ${o.name}.`); }
   for (const m of S.members.slice()) if (m.sat < 30 && Math.random() < .3) { S.members.splice(S.members.indexOf(m), 1); msgs.push(`${m.name} quit the club.`); }
   if (S.holes.length && S.members.length < memberCap()) {
-    const p = clamp((S.course.stars - 1)/4, 0, .8) * clamp(1.6 - .6*S.dues/fairDues(), 0, 1.4) * (1 + Math.min(S.prestige, 20)*.03);
+    const p = clamp((S.course.stars - 1)/4, 0, .8) * clamp(1.6 - .6*S.dues/fairDues(), 0, 1.4) * (1 + Math.min(S.prestige, 20)*.03) * (1 + Math.min(.6, clubLv()*.05));
     if (Math.random() < p) { const m = newMember(); msgs.push(`${m.name} joined the club.`); }
   }
   return msgs.join(' ');
@@ -4009,17 +4084,16 @@ const FACE_OPTS = [
   ['bg', 'Background', 'sw', FACE_BG]
 ];
 function faceEditorHtml(){
-  const cur = faceParts(proFaceIn()), mood = S.pro.face && S.pro.face.mood != null ? S.pro.face.mood : 1;
-  let h = `<h3 class="sec">🧢 Your golfer</h3><p class="small muted">How your pro looks on the course: outfit, hat, bag, body and your club logo.</p><div class="btns" style="margin:0 0 6px"><button class="btn" data-lookpro="1">🎨 Edit your look</button></div><h3 class="sec">🎨 Your face</h3><p class="small muted">Build your pro’s sketch. It shows up everywhere your pro does.</p><div class="btns" style="margin:4px 0 6px"><button class="btn alt sm" data-face-rand="1">🎲 Surprise me</button>${S.pro.face ? '<button class="btn alt sm" data-face-reset="1">↺ Start over</button>' : ''}</div>`;
-  for (const [k, label, kind, opts] of FACE_OPTS) {
-    const val = k === 'mood' ? mood : cur[k];
-    h += `<div class="fopt"><span class="small"><b>${label}</b></span><div class="chips">` + opts.map(o => {
-      const v = Array.isArray(o) ? o[0] : o, on = String(v) === String(val);
-      return kind === 'sw' ? `<button class="sw${on ? ' on' : ''}" data-fk="${k}" data-fv="${v}" style="background:${v}" aria-label="${label}"></button>`
-        : `<button class="chip${on ? ' on' : ''}" data-fk="${k}" data-fv="${v}">${o[1]}</button>`;
-    }).join('') + `</div></div>`;
-  }
-  return h;
+  syncProFace();
+  return `<h3 class="sec">🧢 Your golfer</h3><div style="display:flex;gap:12px;align-items:center;margin:4px 0 8px"><div style="flex:0 0 auto">${proFace(72)}</div><div><p class="small muted" style="margin:0 0 8px">Outfit, hair, face, bag, body and your club logo, all in one place. Your portrait matches your look.</p><button class="btn" data-lookpro="1">🎨 Customize your pro</button></div></div>`;
+}
+// the menu portrait copies skin, hair, facial hair and glasses from the 3D look
+function syncProFace(){
+  if (!S.pro) return; const l = lookOf(S.pro); if (!l) return;
+  const hs = { short:'short', spiky:'buzz', curly:'curly', long:'long', pony:'pony', bald:'bald' }[l.hair] || 'short';
+  const beard = { none:'none', stubble:'stubble', mustache:'stache', goatee:'goatee', beard:'beard' }[l.face || 'none'] || 'none';
+  const glasses = { none:'none', round:'round', sun:'sun', sport:'sun' }[l.glasses || 'none'] || 'none';
+  S.pro.face = { ...(S.pro.face || {}), skin: LK_SKIN[l.skin] || LK_SKIN[1], hs, hair: LK_HAIR[l.hairC] || LK_HAIR[1], beard, glasses }; S.pro.skin = S.pro.face.skin;
 }
 function setFacePart(k, raw){
   const v = raw === 'true' ? true : raw === 'false' ? false : /^-?\d+(\.\d+)?$/.test(raw) ? +raw : raw;
@@ -4919,7 +4993,7 @@ function houseExtras(add, lv){
 }
 
 // ---------- monthly report ----------
-const REPORT_CATS = [['fees','Green fees'],['dues','Member dues'],['food','Food & drink'],['shop','Pro shop'],['range','Range fees'],['carts','Cart rentals'],['events','Events'],['banquet','Banquet & lodge'],['prize','Pro winnings'],['lessons','Lesson fees'],['build','Building'],['upkeep','Upkeep'],['staff','Staff'],['land','Land']];
+const REPORT_CATS = [['fees','Green fees'],['dues','Member dues'],['food','Food & drink'],['shop','Pro shop'],['range','Range fees'],['carts','Cart rentals'],['events','Events'],['banquet','Banquet & lodge'],['club','Country club'],['prize','Pro winnings'],['lessons','Lesson fees'],['build','Building'],['upkeep','Upkeep'],['staff','Staff'],['land','Land']];
 function trackMoney(cat, amt){ if (!S.active) return; S.month = S.month || {}; S.month[cat] = (S.month[cat] || 0) + amt; if (amt > 0) S.dayInc = (S.dayInc || 0) + amt; else S.dayExp = (S.dayExp || 0) - amt; }
 function logDay(){ S.daily = S.daily || []; S.daily.push({ d:S.day, inc:Math.round(S.dayInc || 0), exp:Math.round(S.dayExp || 0), g:S.dayGolfers || 0, st:+S.course.stars.toFixed(2) }); if (S.daily.length > 56) S.daily.shift(); S.dayInc = 0; S.dayExp = 0; }
 function makeReport(){
@@ -5067,7 +5141,7 @@ $('leSide').addEventListener('input', e => { if (e.target.id === 'leIni') { club
 $('leRand').addEventListener('click', () => { const keep = { logoCap:LE.look.logoCap, logoShirt:LE.look.logoShirt, logoBag:LE.look.logoBag }; LE.look = { ...autoLook(LE.name + Math.random()), ...keep }; leBuild(); leRender(); });
 $('leCancel').addEventListener('click', () => $('lookEd').classList.add('hidden'));
 $('leSave').addEventListener('click', () => {
-  LE.target.look = LE.look; for (const g of S.golfers) g.lookR = null; for (const id of [...people.keys()]) dropPerson(id);
+  LE.target.look = LE.look; if (LE.target === S.pro) syncProFace(); for (const g of S.golfers) g.lookR = null; for (const id of [...people.keys()]) dropPerson(id);
   $('lookEd').classList.add('hidden'); saveGame(); saveStore(); toast(`🎨 Saved ${LE.name}’s look`);
 });
 window.addEventListener('resize', () => { if (!$('lookEd').classList.contains('hidden')) leSize(); });
@@ -5166,6 +5240,38 @@ function animateAnimal(a, dd, y, now){
     case 'gator': sway = mv ? Math.sin(t*3)*.12 : Math.sin(t*.8)*.03; break;
   }
   m.position.y = y + bob; m.rotation.set(pitch, a.head + sway, roll); m.scale.set(a.bs*(2 - sy)**.5, a.bs*sy, a.bs*(2 - sy)**.5);
+}
+
+// signature looks at levels 4 and 5, different for each facility
+const UP_LOOK = {
+  snack:(add, lv) => { for (const sx of [-1, 1]) { add('cyl','#8a5a34',[sx*.38,.12,.38],[.09,.02,.09]); add('cyl','#d8d8d2',[sx*.38,.25,.38],[.008,.4,.008]); add('cone', lv >= 5 ? '#f2bd44' : '#2f6fd6', [sx*.38,.46,.38], [.2,.07,.2]); }
+    if (lv >= 5) { add('box','#1f2a44',[0,.78,0],[.62,.16,.04]); for (let i=0;i<7;i++) add('sphere','#ffd76a',[-.3 + i*.1,.62,.36],[.018,.018,.018]); } },
+  drinks:(add, lv) => { add('box','#d8d8d2',[.3,.15,-.25],[.18,.3,.18]); for (const x of [-.25,0,.25]) add('cyl','#8a5a34',[x,.12,.32],[.04,.24,.04]);
+    if (lv >= 5) { for (const [x,z] of [[-.3,-.3],[.3,-.3],[-.3,.3],[.3,.3]]) add('cyl','#8a5a34',[x,.32,z],[.022,.64,.022]); add('cone','#d9b56a',[0,.76,0],[.52,.22,.52]); } },
+  bench:(add, lv) => { for (const [x,z] of [[-.4,-.25],[.4,-.25],[-.4,.25],[.4,.25]]) add('cyl','#f4f4ef',[x,.35,z],[.02,.7,.02]); for (const z of [-.25,0,.25]) add('box','#f4f4ef',[0,.7,z],[.9,.03,.05]);
+    if (lv >= 5) { for (const x of [-.45,.45]) { add('box','#b08560',[x,.1,.38],[.18,.2,.18]); add('sphere','#e85d9a',[x,.24,.38],[.1,.07,.1]); } add('cyl','#2a2a2a',[0,.45,.42],[.012,.9,.012]); add('sphere','#fff7c2',[0,.9,.42],[.05,.05,.05]); } },
+  restroom:(add, lv) => { add('box','#a8563a',[0,.03,0],[.95,.06,.95]); for (const sx of [-1, 1]) add('ico1','#3e8a3a',[sx*.42,.12,.42],[.12,.1,.12]);
+    if (lv >= 5) { add('pyr','#b87333',[0,.78,0],[.62,.22,.62]); add('cyl','#2a2a2a',[.45,.35,.45],[.012,.7,.012]); add('sphere','#fff7c2',[.45,.72,.45],[.045,.045,.045]); } },
+  proshop:(add, lv) => { add('box','#9fd3f0',[0,.32,.97],[1.3,.4,.02]); add('cyl','#d8d8d2',[.85,.7,.85],[.015,1.4,.015]); add('box', lv >= 5 ? '#f2bd44' : '#e2483d', [.97,1.28,.85], [.24,.15,.01]);
+    if (lv >= 5) { add('box','#f6f1e4',[0,1.32,-.2],[1.3,.45,1.1]); add('box','#9fd3f0',[0,1.32,.36],[1.2,.3,.02]); add('box','#1f2a44',[0,1.6,-.2],[1.4,.06,1.2]); } },
+  range:(add, lv) => { add('box', lv >= 5 ? '#1f2a44' : '#2e6b3e', [-.75,.75,0], [.55,.05,4.6]); for (const z of [-2.2,-1.1,0,1.1,2.2]) add('cyl','#d8d8d2',[-.5,.38,z],[.02,.75,.02]);
+    if (lv >= 5) { add('box','#f4f4ef',[-.75,1.15,0],[.55,.04,4.6]); for (const z of [-2.2,0,2.2]) add('cyl','#d8d8d2',[-.5,.95,z],[.02,.4,.02]); for (const [x,z] of [[.4,-1.2],[.6,.4],[.35,1.6]]) { add('cyl','#bff293',[x,.03,z],[.25,.02,.25]); add('cyl','#d8d8d2',[x,.2,z],[.008,.34,.008]); add('box','#e2483d',[x + .06,.33,z],[.12,.07,.01]); } } },
+  putting:(add, lv) => { for (const sx of [-1, 1]) { add('box','#8a5a34',[sx*1.05,.1,0],[.12,.05,.5]); add('cyl','#2a2a2a',[sx*1.05,.5,.8],[.015,1,.015]); add('box','#fff7c2',[sx*1.05,1.0,.8],[.08,.05,.08]); }
+    if (lv >= 5) { add('cyl','#ead8a0',[.55,.03,.55],[.3,.02,.22]); add('box','#17301f',[0,.55,-1.05],[.9,.35,.04]); add('box','#ffd23f',[0,.6,-1.02],[.7,.08,.01]); for (const [x,z] of [[-.4,.2],[.3,-.35]]) { add('cyl','#f4f4ef',[x,.2,z],[.006,.34,.006]); add('box','#e2483d',[x + .05,.33,z],[.1,.06,.01]); } } },
+  carts:(add, lv) => { add('box','#1f2a44',[0,1.02,0],[1.6,.03,1.6],[.12,0,0]); for (let i=0;i<4;i++) add('box','#3f6fa8',[-.6 + i*.4,1.06,0],[.36,.01,1.5],[.12,0,0]);
+    if (lv >= 5) { for (const x of [-.6,.6]) { add('box','#d8d8d2',[x,.25,1.05],[.12,.5,.12]); add('box','#4fbf5a',[x,.42,1.12],[.08,.08,.01]); } for (const x of [-.4,0,.4]) { add('box','#f4f4ef',[x,.1,-1.05],[.24,.12,.36]); add('box','#1f5c35',[x,.3,-1.05],[.27,.02,.38]); } } },
+  restaurant:(add, lv) => { add('box','#c9b08a',[0,.03,1.05],[1.8,.06,.5]); for (const x of [-.6,0,.6]) { add('cyl','#d8d8d2',[x,.28,1.05],[.01,.5,.01]); add('cone', lv >= 5 ? '#1f2a44' : '#e2483d', [x,.55,1.05], [.22,.08,.22]); add('cyl','#8a5a34',[x,.12,1.05],[.12,.02,.12]); }
+    if (lv >= 5) { add('box','#9fd3f0',[0,1.42,0],[1.6,.12,1.6]); for (let i=0;i<10;i++) add('sphere','#ffd76a',[-.75 + i*.166,1.55,.8],[.02,.02,.02]); add('cone','#2f8a3e',[.7,1.6,-.7],[.18,.3,.18]); } }
+};
+const FAC_ANIM = [];
+function stepFacAnim(now){
+  if (FAC_ANIM.length > 600) FAC_ANIM.splice(0, FAC_ANIM.length - 400);
+  const t = now/1000;
+  for (let i = FAC_ANIM.length - 1; i >= 0; i--) {
+    const a = FAC_ANIM[i]; if (!a.m.parent || !a.m.parent.parent) { if (a.dead++ > 3) FAC_ANIM.splice(i, 1); continue; }
+    if (a.kind === 'court') { a.m.position.x = a.x + Math.sin(t*1.8 + a.ph)*a.amp; a.m.position.y = a.y + Math.abs(Math.sin(t*5 + a.ph))*.03; }
+    else { a.m.position.x = a.x + Math.sin(t*.35 + a.ph)*a.amp; a.m.position.y = a.y + Math.sin(t*3 + a.ph)*.01; }
+  }
 }
 
 // ---------- clubhouse location ----------
@@ -5396,7 +5502,7 @@ function renderClub(){
       h += `<div class="chips">${ATTRS.map(([k,l]) => `<button class="chip${ls.k === k ? ' on' : ''}" data-act="lk" data-k="${k}">${l}</button>`).join('')}</div>`;
       h += `<div class="btns"><button class="btn" data-act="giveLesson" ${S.lessonsLeft > 0 ? '' : 'disabled'}>${S.lessonsLeft > 0 ? 'Give lesson' : 'No lessons left today'}</button></div>`;
     }
-    const CATS = [['loanIn','Loans received'],['fees','Green fees'],['dues','Member dues'],['food','Food & drink'],['shop','Pro shop'],['range','Range fees'],['carts','Cart rentals'],['events','Events'],['banquet','Banquet & lodge'],['prize','Pro winnings'],['build','Building'],['upkeep','Upkeep'],['lessons','Lesson fees'],['salaries','Staff salaries'],['water','Water'],['fert','Fertilizer'],['power','Electricity'],['repairs','Repairs'],['loan','Loan payments'],['transfer','Sent to other courses'],['land','Land purchases']];
+    const CATS = [['loanIn','Loans received'],['fees','Green fees'],['dues','Member dues'],['food','Food & drink'],['shop','Pro shop'],['range','Range fees'],['carts','Cart rentals'],['events','Events'],['banquet','Banquet & lodge'],['club','Country club'],['prize','Pro winnings'],['build','Building'],['upkeep','Upkeep'],['lessons','Lesson fees'],['salaries','Staff salaries'],['water','Water'],['fert','Fertilizer'],['power','Electricity'],['repairs','Repairs'],['loan','Loan payments'],['transfer','Sent to other courses'],['land','Land purchases']];
     const tw = S.books, lw = S.lastBooks || {}, sum = o => Object.values(o).reduce((a,b) => a+b, 0);
     const rows = CATS.filter(([k]) => tw[k] || lw[k]).map(([k,l]) => `<tr><td>${l}</td><td class="${(tw[k] || 0) < 0 ? 'neg' : ''}">${tw[k] ? fmt(tw[k]) : '–'}</td><td class="${(lw[k] || 0) < 0 ? 'neg' : ''}">${lw[k] ? fmt(lw[k]) : '–'}</td></tr>`).join('');
     h += `<h3 class="sec">Finances</h3>` + (rows ? `<table><thead><tr><th>Money</th><th>This week</th><th>Last week</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td><b>Net</b></td><td><b>${fmt(sum(tw))}</b></td><td><b>${fmt(sum(lw))}</b></td></tr></tfoot></table>` : '') +
@@ -5609,8 +5715,8 @@ function closeProfile(){
 }
 function renderProfile(){
   const m = curM(); if (!m) { $('prof').classList.add('hidden'); return; }
-  const pro = isProProfile();
-  $('profAvatar').innerHTML = `<span class="profface">${isProProfile() ? proFace(72) : memberFace(m, 72)}</span>` + avatarSVG(m); $('pName').value = m.name; profSub(m);
+  const pro = isProProfile(); if (pro) syncProFace();
+  $('profAvatar').innerHTML = `<span class="profface">${pro ? proFace(72) : memberFace(m, 72)}</span>`; $('pName').value = m.name; profSub(m);
   $('profRemove').classList.toggle('hidden', pro);
   let h = `<h3 class="sec">Nationality</h3><div class="chips">` + [''].concat(COUNTRIES.map(c => c.code)).map(code =>
     `<button class="chip${code ? ' flag' : ''}${m.country === code ? ' on' : ''}" data-ctry="${code}" aria-label="${code ? CTRY[code].name : 'No country'}">${code ? flagTxt(code) : 'None'}</button>`).join('') + '</div>';
@@ -5979,6 +6085,7 @@ const TRAYS = {
   bunkers: { icon:'🏖️', name:'Bunkers', parent:'build', sub:'4 styles', tools:['sand','pot','gbunk','waste'] },
   greens:  { icon:'🟢', name:'Green shapes', parent:'build', sub:'Kidney, oval…', tools:['gs_oval','gs_round','gs_kidney','gs_peanut','gs_star','gs_heart','gs_lshape'] },
   fac:     { icon:'🏛️', name:'Facilities', parent:'build', sub:'Shops, range', tools:['f_snack','f_drinks','f_bench','f_restroom','f_proshop','f_putting','f_range','f_carts','f_restaurant'] },
+  club:    { icon:'🎾', name:'Country club', parent:'build', sub:'Tennis, pool', tools:['f_tennis','f_pickle','f_pool'] },
   upg:     { icon:'⬆️', name:'Upgrades', parent:'build', sub:'Facilities, gear', tools:[] },
   land:    { icon:'🌳', name:'Landscape', cats:['rough','trees','plants','waterT','terrain','marks'], tools:['clear'] },
   rough:   { icon:'🌾', name:'Rough', parent:'land', sub:'First cut, fescue', tools:['fcut','deep','fescue'] },
@@ -6406,7 +6513,7 @@ function openLand(){
   renderLandBar(); $('landBar').classList.remove('hidden'); $('stage').classList.add('landing'); updateHint();
 }
 function closeLand(){ S.landMode = false; S.landSel = null; $('landBar').classList.add('hidden'); $('stage').classList.remove('landing'); resetView(); updateHint(); }
-function forSale(){ return Object.keys(PARCELS).filter(k => !(S.parcels || []).includes(k) && !parcelOcean(k)); }
+function forSale(){ return Object.keys(PARCELS).filter(k => !(S.parcels || []).includes(k) && !parcelOcean(k) && parcelReady(k)); }
 function renderLandBar(){
   const k = S.landSel, p = k && PARCELS[k], price = k ? parcelPrice(k) : 0;
   $('landBarTxt').innerHTML = !forSale().length ? 'You own all the land around your course.' : p
@@ -6470,13 +6577,14 @@ let last = performance.now(), hudT = 0;
 function frame(now){
   const dtRaw = (now - last)/1000, dt = Math.min(.05, dtRaw), dtp = Math.min(.1, dtRaw); last = now; lastDtp = dtp; stepFps(dtRaw); stepScenery(now);
   if (S.active && S.speed > 0 && S.mode === 'build') for (let i=0; i<S.speed && S.active; i++) sim(dt);
+  if (S.active && S.mode === 'play' && P.rl) { P.rl.t += dtp; if (P.rl.t >= P.rl.T) { const r = P.rl; P.rl = null; P.fl = { ...r.f, tx:r.tx, ty:r.ty, rollTo:null, rolled:true, bow:null }; landP(); } }
   if (S.active && S.mode === 'play') { if (P.cel > 0) P.cel -= dtp; stepMeter(dtp); if (P.fl) { P.fl.t += dtp; if (P.fl.t >= P.fl.T) landP(); } }
   if (S.follow) {
     const g = S.golfers.find(g => g.id === S.follow);
     if (!g || S.mode !== 'build') S.follow = null;
     else { view.tx += (W2(g.x) - view.tx)*.12; view.tz += (Z2(g.y) - view.tz)*.12; clampCam(); }
   }
-  if (S.active) { syncCrew(); stepBirds(dtRaw, now); }
+  if (S.active) { syncCrew(); stepBirds(dtRaw, now); stepFacAnim(now); }
   if (S.active && S.mode === 'play') { updateCrowd(dt); }
   else if (S.active) { syncBevs(); updateRopes(); updateCrowd(dt); stepBoards(dt); stepAnimals(Math.min(dt, .05)*Math.max(1, S.speed), now); stepRangeBalls(Math.min(dt, .05)*Math.max(1, S.speed)); }
   if (S.speed > 0 || S.mode === 'play' || S.follow || !S.active || now - lastInteract < 1500 || (++idleN % 4) === 0) draw(now);
