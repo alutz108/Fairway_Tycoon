@@ -3445,7 +3445,8 @@ function empireSection(){
   else {
     const to = S.sendTo && others.includes(S.sendTo) ? S.sendTo : others[0]; S.sendTo = to;
     h += `<select class="big" data-sendto="1" aria-label="Course to send money to">${others.map(i => `<option value="${i}"${i === to ? ' selected' : ''}>${esc(store.saves[i].clubName || LEVELS[i].name)} (${fmt(store.saves[i].money || 0)})</option>`).join('')}</select>`;
-    h += `<div class="chips">${[5000, 10000, 25000].map(a => `<button class="chip" data-act="send" data-amt="${a}" ${S.money < a ? 'disabled' : ''}>Send ${fmt(a)}</button>`).join('')}</div>`;
+    const all = Math.floor(Math.max(0, S.money - 5000)/1000)*1000;   // keeps $5,000 here so this course can still pay its bills
+    h += `<p class="small muted">This course has ${fmt(S.money)} to send.</p><div class="chips">${[5000, 10000, 25000, 50000, 75000, 100000].map(a => `<button class="chip" data-act="send" data-amt="${a}" ${S.money < a ? 'disabled' : ''}>Send ${fmt(a)}</button>`).join('')}<button class="chip" data-act="send" data-amt="${all}" ${all < 1000 ? 'disabled' : ''}>Send all but $5,000 (${fmt(all)})</button></div>`;
   }
   h += `<div class="btns"><button class="btn alt" data-act="empire">🏰 Open your empire</button></div>`;
   return h;
@@ -6465,11 +6466,18 @@ const feeTag = () => isTwilight() ? 'Twilight' : isWeekend() ? 'Weekend' : 'Week
 const fairBase = () => 12 + S.course.stars*10 + S.holes.length*2;
 const FEE_FAIR = { fee:1, feeWE:1.25, feeTW:.6 };
 function ensureFees(){ if (!S.feeWE) S.feeWE = Math.round(S.fee*1.3/5)*5; if (!S.feeTW) S.feeTW = Math.max(10, Math.round(S.fee*.6/5)*5); }
+const FEE_KINDS = [['fee','📅 Weekday','Monday to Friday'],['feeWE','🎉 Weekend','Sat and Sun, about 35% busier'],['feeTW','🌇 Twilight','The last part of every day']];
+const fairFee = k => Math.round(fairBase()*FEE_FAIR[k]/5)*5;
+// one row per tee time: name, fair price, and − / + buttons (attr = the data attribute the click handler looks for)
+function feeRowsHtml(attr){
+  ensureFees();
+  return FEE_KINDS.map(([k, n, d]) => { const v = S[k], f = fairFee(k), tag = v > f*1.25 ? ' <span style="color:var(--flag)">· high, fewer golfers</span>' : v < f*.75 ? ' <span style="color:var(--brand)">· a bargain</span>' : '';
+    return `<div class="mrow"><div style="flex:1;min-width:0"><b>${n}</b><span class="small muted" style="display:block;white-space:normal">${d} · fair about ${fmt(f)}${tag}</span></div><div class="group" style="flex:0 0 auto"><button ${attr}="${k}" data-d="-5" aria-label="Lower">−</button><span style="padding:0 8px;font-weight:700;min-width:52px;text-align:center">${fmt(v)}</span><button ${attr}="${k}" data-d="5" aria-label="Raise">+</button></div></div>`; }).join('') +
+    `<p class="small" style="margin-top:10px">Today is <b>${dowOf(S.day)}</b>, so golfers are paying the <b>${feeTag().toLowerCase()}</b> fee: ${fmt(feeNow())}.</p>`;
+}
 function openFees(){
   ensureFees();
-  $('feeBody').innerHTML = `<p class="small muted">Golfers pay depending on when they tee off. Weekends are busier, and twilight (late in the day) brings in golfers looking for a deal.</p>` +
-    [['fee','📅 Weekday','Monday to Friday'],['feeWE','🎉 Weekend','Saturday and Sunday, about 35% busier'],['feeTW','🌇 Twilight','The last part of every day']].map(([k, n, d]) => `<div class="mrow"><div style="flex:1"><b>${n}</b><span class="small muted" style="display:block">${d} · fair about ${fmt(Math.round(fairBase()*FEE_FAIR[k]/5)*5)}</span></div><div class="group"><button data-fee="${k}" data-d="-5" aria-label="Lower">−</button><span style="padding:0 8px;font-weight:700;min-width:52px;text-align:center">${fmt(S[k])}</span><button data-fee="${k}" data-d="5" aria-label="Raise">+</button></div></div>`).join('') +
-    `<p class="small" style="margin-top:10px">Today is <b>${dowOf(S.day)}</b>, so golfers are paying the <b>${feeTag().toLowerCase()}</b> fee: ${fmt(feeNow())}.</p>`;
+  $('feeBody').innerHTML = `<p class="small muted">Golfers pay depending on when they tee off. Weekends are busier, and twilight (late in the day) brings in golfers looking for a deal.</p>` + feeRowsHtml('data-fee');
   $('feeSheet').classList.remove('hidden');
 }
 $('feeBody').addEventListener('click', e => { const b = e.target.closest('[data-fee]'); if (!b) return; const k = b.dataset.fee; S[k] = clamp((S[k] || S.fee) + +b.dataset.d, 5, 300); openFees(); updateHUD(); });
@@ -6841,6 +6849,8 @@ function renderClub(){
       h += `<div class="chips">${ATTRS.map(([k,l]) => `<button class="chip${ls.k === k ? ' on' : ''}" data-act="lk" data-k="${k}">${l}</button>`).join('')}</div>`;
       h += `<div class="btns"><button class="btn" data-act="giveLesson" ${S.lessonsLeft > 0 ? '' : 'disabled'}>${S.lessonsLeft > 0 ? 'Give lesson' : 'No lessons left today'}</button></div>`;
     }
+    h += `<h3 class="sec">Green fees</h3><p class="small muted">Set what public golfers pay for each tee time. Members play free.</p>` + feeRowsHtml('data-feeadj') +
+      `<div class="chips" style="margin-top:6px"><button class="chip" data-act="feeFair">Set all to fair</button></div>`;
     const CATS = [['loanIn','Loans received'],['fees','Green fees'],['dues','Member dues'],['food','Food & drink'],['shop','Pro shop'],['range','Range fees'],['carts','Cart rentals'],['events','Events'],['banquet','Banquet & lodge'],['club','Country club'],['prize','Pro winnings'],['build','Building'],['upkeep','Upkeep'],['lessons','Lesson fees'],['salaries','Staff salaries'],['water','Water'],['fert','Fertilizer'],['power','Electricity'],['repairs','Repairs'],['loan','Loan payments'],['transfer','Sent to other courses'],['land','Land purchases']];
     const tw = S.books, lw = S.lastBooks || {}, sum = o => Object.values(o).reduce((a,b) => a+b, 0);
     const rows = CATS.filter(([k]) => tw[k] || lw[k]).map(([k,l]) => `<tr><td>${l}</td><td class="${(tw[k] || 0) < 0 ? 'neg' : ''}">${tw[k] ? fmt(tw[k]) : '–'}</td><td class="${(lw[k] || 0) < 0 ? 'neg' : ''}">${lw[k] ? fmt(lw[k]) : '–'}</td></tr>`).join('');
@@ -6959,6 +6969,7 @@ $('pcardBody').addEventListener('click', e => {
   if (dl) { const p = ensureRoster().find(x => x.id === dl.dataset.rpdel); if (p && confirm(`Remove ${p.name} from the tour? They won’t play in your events anymore.`)) { p.gone = true; saveStore(); $('pcard').classList.add('hidden'); toast(`${p.name} has left the tour.`); renderClub(); } }
 });
 $('clubBody').addEventListener('click', e => { if (e.target.closest('[data-courses]')) { closeClub(); openCourses(); } if (e.target.closest('[data-report]')) { openReport(!S.reportNew); renderClub(); } });
+$('clubBody').addEventListener('click', e => { const fb = e.target.closest('[data-feeadj]'); if (!fb) return; const k = fb.dataset.feeadj; ensureFees(); S[k] = clamp((S[k] || S.fee) + +fb.dataset.d, 5, 300); updateHUD(); const card = $('club').querySelector('.card'), st = card ? card.scrollTop : 0; renderClub(); if (card) card.scrollTop = st; });
 $('clubBody').addEventListener('click', e => { const ch = e.target.closest('[data-challenge]'); if (ch) { challengeMember(+ch.dataset.challenge); } });
 $('clubBody').addEventListener('click', e => { const ms = e.target.closest('[data-msort]'); if (ms) { memSort = ms.dataset.msort; renderClub(); return; } const gt = e.target.closest('[data-gotab]'); if (gt) { clubTab = gt.dataset.gotab; renderClub(); $('club').querySelector('.card').scrollTop = 0; } });
 $('clubBody').addEventListener('click', e => {
@@ -6986,6 +6997,7 @@ $('clubBody').addEventListener('click', e => {
   else if (a === 'loan') { takeLoan(+b.dataset.amt); updateHUD(); }
   else if (a === 'payLoan') { if (S.loan && S.money >= S.loan.balance) { S.money -= S.loan.balance; book('loan', -S.loan.balance); S.loan = null; toast('Loan paid off!'); updateHUD(); } }
   else if (a === 'send') { sendMoney(S.sendTo, +b.dataset.amt); updateHUD(); }
+  else if (a === 'feeFair') { for (const [k] of FEE_KINDS) S[k] = Math.max(5, fairFee(k)); toast('Green fees set to fair prices.'); updateHUD(); }
   else if (a === 'empire') { closeClub(); saveGame(); showLevels(); return; }
   else if (a === 'decline') { S.offers = S.offers.filter(o => o.id !== b.dataset.type); }
   else if (a === 'togglePro') { if (S.setup) { S.setup.withPro = !S.setup.withPro; if (!S.setup.withPro) S.setup.playPro = false; } }
