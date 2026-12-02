@@ -9,12 +9,12 @@ A SimGolf-style golf course builder and club management sim. Runs in the browser
 | `index.html` | The whole game (plus app tags and service-worker registration) |
 | `sw.js` | Service worker: offline play and updates. Bump `VERSION` every release |
 | `manifest.webmanifest` | App name, colors and icons for installing |
-| `icons/` | App icons (192, 512, maskable 512, Apple 180, favicon 32) |
+| `icons/` | App icons made from the Fairways Tycoon logo (192, 512, maskable 512, Apple 180, favicon 32, plus a 1024 master for the App Store) |
 | `vendor/three.min.js` | three.js r128, served locally (falls back to cdnjs) |
 | `vendor/three-LICENSE.txt` | three.js MIT license |
 | `VISUAL_STANDARD.md` | The art and UI rulebook every new feature follows |
 
-Current release: **v81** (`fairway-v81`). Next release: `fairway-v82`.
+Current release: **v82** (`fairway-v82`). Next release: `fairway-v83`.
 
 ## Install as an app
 
@@ -27,6 +27,8 @@ Current release: **v81** (`fairway-v81`). Next release: `fairway-v82`.
 1. Upload the new `index.html`.
 2. Bump `VERSION` in `sw.js` and upload it.
 3. Open the game once; it reloads itself onto the new version.
+
+Icon links carry `?v=NN` so phones fetch new icons when the logo changes. On iPhone, a home screen icon only refreshes after removing the app from the home screen and adding it again.
 
 ## Cloud saves (Firebase)
 
