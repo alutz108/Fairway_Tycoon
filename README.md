@@ -1,32 +1,36 @@
 # Fairways Tycoon
 
-Design golf courses, run your club, host tournaments and play your own holes.
-Works in any modern browser on phones, tablets and computers, and can be installed as an app.
+A SimGolf-style golf course builder and club management sim. Runs in the browser and installs as an app on phones and computers.
 
-## Controls
-- **Phone or tablet:** one finger builds, paints and aims; two fingers pan and pinch to zoom.
-- **Computer:** click and drag to build, paint and aim; scroll to zoom; right-click drag (or the Move tool) to pan.
+## Files
 
-## Updating the game
-1. Replace `index.html` with the new version.
-2. Open `sw.js` and change `VERSION` (for example `fairway-v1` to `fairway-v2`) so installed copies pick up the update.
+| File | What it is |
+|---|---|
+| `index.html` | The whole game (plus app tags and service-worker registration) |
+| `sw.js` | Service worker: offline play and updates. Bump `VERSION` every release |
+| `manifest.webmanifest` | App name, colors and icons for installing |
+| `icons/` | App icons (192, 512, maskable 512, Apple 180, favicon 32) |
+| `vendor/three.min.js` | three.js r128, served locally (falls back to cdnjs) |
+| `vendor/three-LICENSE.txt` | three.js MIT license |
+| `VISUAL_STANDARD.md` | The art and UI rulebook every new feature follows |
 
-Saves are stored in each browser on each device.
+Current release: **v81** (`fairway-v81`). Next release: `fairway-v82`.
 
-## 3D engine
-The game uses three.js (r128), included locally in `vendor/three.min.js` so it works offline.
-On a computer: right-click drag or Q / E to rotate, arrow keys to pan, + / − to zoom.
-On a phone: twist two fingers to rotate.
+## Install as an app
 
-## Landscape
-Turn your phone sideways: the course fills the screen and the controls move to a side panel.
+- **iPhone (Safari):** Share → Add to Home Screen.
+- **Android (Chrome):** menu → Install app (or the in-game Install button).
+- **Desktop (Chrome/Edge):** the install icon in the address bar, or the in-game Install button.
 
-## Installing
-Open the GitHub Pages link in Safari on iPhone, tap Share, then Add to Home Screen.
+## Publishing an update
+
+1. Upload the new `index.html`.
+2. Bump `VERSION` in `sw.js` and upload it.
+3. Open the game once; it reloads itself onto the new version.
 
 ## Cloud saves (Firebase)
-Sign in with email and password on the start screen (☁️ Cloud saves) to keep the same courses on every device.
-Firestore rules to publish (Firestore Database → Rules):
+
+The Firebase web config inside `index.html` is a public identifier, not a password. What protects saves is the Firestore rules. Use these:
 
 ```
 rules_version = '2';
@@ -38,3 +42,5 @@ service cloud.firestore {
   }
 }
 ```
+
+Never put passwords, service-account keys or signing credentials in this repo.
