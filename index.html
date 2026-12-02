@@ -1335,7 +1335,7 @@ function saveStore(fromCloud){ if (!fromCloud) store.savedAt = Date.now(); try {
 function saveGame(){
   store.saves[S.level] = { species:Array.from(TS), grid:Array.from(G), elev:Array.from(E), bridges:Array.from(BR), facilities:S.facilities, holes:S.holes.map(h => ({ tee:h.tee, pin:h.pin, bend:h.bend || null, plays:h.plays, strokes:h.strokes, gshape:h.gshape || null, grot:h.grot ?? null, stadium:!!h.stadium, contour:h.contour || 'flat', island:!!h.island })),
     money:S.money, earned:S.earned, day:S.day, fee:S.fee, feeWE:S.feeWE, feeTW:S.feeTW, turned:S.turned || 0, recent:S.recent, won:S.won,
-    members:S.members, mid:S.mid, dues:S.dues, prestige:S.prestige, eventLast:S.eventLast, history:S.history, clubName:S.clubName, trophy:S.trophy, clubTheme:S.clubTheme || null, matchLog:S.matchLog, matchId:S.matchId, records:S.records, typeSat:S.typeSat, pro:S.pro, offers:S.offers, offerId:S.offerId, books:S.books, lastBooks:S.lastBooks, coins:S.coins, lessonsLeft:S.lessonsLeft, staff:S.staff, staffId:S.staffId, cond:S.cond, water:S.water, fert:S.fert, gear:S.gear, houseLv:S.houseLv || 1, daily:S.daily || [], month:S.month || {}, report:S.report || null, conf:S.conf || null, awards:S.awards || [], awardBoost:S.awardBoost || 0, awardHit:S.awardHit || 0, bevLv:S.bevLv || 1, bridgeSpans:S.bridges || [], shopPrices:S.shopPrices || {}, shopSold:S.shopSold || {}, pinDaily:!!S.pinDaily, house:S.house, fb:S.fb, reviews:S.reviews, cupLast:S.cupLast, parcels:S.parcels || [], news:(S.news || []).slice(0, 40), weather:S.weather, forecast:S.forecast, loan:S.loan, stars:S.course.stars, value:propertyValue() };
+    members:S.members, mid:S.mid, dues:S.dues, prestige:S.prestige, eventLast:S.eventLast, history:S.history, clubName:S.clubName, trophy:S.trophy, clubTheme:S.clubTheme || null, matchLog:S.matchLog, matchId:S.matchId, records:S.records, typeSat:S.typeSat, pro:S.pro, offers:S.offers, offerId:S.offerId, books:S.books, lastBooks:S.lastBooks, coins:S.coins, lessonsLeft:S.lessonsLeft, staff:S.staff, staffId:S.staffId, cond:S.cond, water:S.water, fert:S.fert, gear:S.gear, houseLv:S.houseLv || 1, daily:S.daily || [], month:S.month || {}, report:S.report || null, conf:S.conf || null, awards:S.awards || [], awardBoost:S.awardBoost || 0, awardHit:S.awardHit || 0, bevLv:S.bevLv || 1, bridgeSpans:S.bridges || [], shopPrices:S.shopPrices || {}, shopSold:S.shopSold || {}, pinDaily:!!S.pinDaily, house:S.house, fb:S.fb, reviews:S.reviews, cupLast:S.cupLast, parcels:S.parcels || [], land:S.land || null, news:(S.news || []).slice(0, 40), weather:S.weather, forecast:S.forecast, loan:S.loan, stars:S.course.stars, value:propertyValue() };
   saveStore();
 }
 
@@ -1381,7 +1381,7 @@ function genMap(L){
   return g;
 }
 
-// ---------- land you own: the starting property plus 3 rings of parcels around it ----------
+// ---------- land you own: the starting property, then 2-tile strips out to the edge of the map ----------
 const RING_N = 3, RING_NAME = ['', '', ' (ring 2)', ' (ring 3)'];
 const PARCELS = (() => {
   const P = {}, dirs = { N:'North', S:'South', W:'West', E:'East', NW:'Northwest', NE:'Northeast', SW:'Southwest', SE:'Southeast' };
@@ -1404,12 +1404,37 @@ function parcelOcean(k){
 }
 // outer rings unlock once the same parcel one ring in is owned
 const parcelReady = k => { const p = PARCELS[k]; if (!p || p.ring === 1) return true; const inner = p.base + (p.ring === 2 ? '' : String(p.ring - 1)); return (S.parcels || []).includes(inner) || parcelOcean(inner); };
-let OWN = new Uint8Array(COLS*ROWS), OWN_EDGES = [];
+let OWN = new Uint8Array(COLS*ROWS), OWN_EDGES = [], OWN_N = BW*BH;
 const ownedAt = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS && OWN[y*COLS+x] === 1;
+// Land is bought in strips 2 tiles wide along any side of the land you own (S.land = the owned rectangle).
+// Old saves keep their ring parcels (S.parcels); any strip they already cover is folded into the rectangle.
+const STRIP = 2, LAND_SIDES = { N:'North', S:'South', W:'West', E:'East' };
+function stripRect(side){
+  const L = S.land; if (!L) return null;
+  if (side === 'N') return L.y0 > 0 ? { x:L.x0, y:Math.max(0, L.y0 - STRIP), w:L.x1 - L.x0, h:L.y0 - Math.max(0, L.y0 - STRIP) } : null;
+  if (side === 'S') return L.y1 < ROWS ? { x:L.x0, y:L.y1, w:L.x1 - L.x0, h:Math.min(ROWS, L.y1 + STRIP) - L.y1 } : null;
+  if (side === 'W') return L.x0 > 0 ? { x:Math.max(0, L.x0 - STRIP), y:L.y0, w:L.x0 - Math.max(0, L.x0 - STRIP), h:L.y1 - L.y0 } : null;
+  if (side === 'E') return L.x1 < COLS ? { x:L.x1, y:L.y0, w:Math.min(COLS, L.x1 + STRIP) - L.x1, h:L.y1 - L.y0 } : null;
+  return null;
+}
+function growLand(side){ const r = stripRect(side), L = S.land; if (!r) return; if (side === 'N') L.y0 = r.y; else if (side === 'S') L.y1 = r.y + r.h; else if (side === 'W') L.x0 = r.x; else L.x1 = r.x + r.w; }
+const stripTiles = r => { let n = 0, sea = 0; for (let y=r.y; y<r.y+r.h; y++) for (let x=r.x; x<r.x+r.w; x++) if (!OWN[y*COLS+x]) { const t = G[y*COLS+x]; if (t === T.WATER || t === T.ROCK) sea++; else n++; } return { n, sea }; };
+// price per tile rises the farther out you go: about $55 next to the start, about $90 at the map edge
+function stripPrice(side){
+  const r = stripRect(side); if (!r) return 0; const { n, sea } = stripTiles(r);
+  const out = side === 'N' ? BY0 - r.y : side === 'S' ? r.y + r.h - (BY0 + BH) : side === 'W' ? BX0 - r.x : r.x + r.w - (BX0 + BW);
+  const rate = 55 + 35*clamp(out/24, 0, 1); return Math.max(250, Math.round((n*rate + sea*rate*.2)/50)*50);
+}
 function computeOwn(){
-  OWN = new Uint8Array(COLS*ROWS);
+  if (!S.land) S.land = { x0:BX0, y0:BY0, x1:BX0 + BW, y1:BY0 + BH };
   const fill = (r) => { for (let y=r.y; y<r.y+r.h; y++) for (let x=r.x; x<r.x+r.w; x++) OWN[y*COLS+x] = 1; };
-  fill({ x:BX0, y:BY0, w:BW, h:BH }); for (const k of S.parcels || []) if (PARCELS[k]) fill(PARCELS[k]);
+  for (let pass = 0; pass < 60; pass++) {
+    OWN = new Uint8Array(COLS*ROWS); const L = S.land;
+    fill({ x:L.x0, y:L.y0, w:L.x1 - L.x0, h:L.y1 - L.y0 }); for (const k of S.parcels || []) if (PARCELS[k]) fill(PARCELS[k]);
+    const side = Object.keys(LAND_SIDES).find(sd => { const r = stripRect(sd); return r && !stripTiles(r).n && !stripTiles(r).sea; });
+    if (!side) break; growLand(side);
+  }
+  OWN_N = OWN.reduce((a, v) => a + v, 0);
   OWN_EDGES = [];
   for (let y=0; y<ROWS; y++) for (let x=0; x<COLS; x++) if (OWN[y*COLS+x]) {
     if (x > 0 && !OWN[y*COLS+x-1]) OWN_EDGES.push([x, y, x, y+1]);
@@ -1700,7 +1725,7 @@ function stepPlayLook(){
   const on = S.mode === 'play' && !P.overview && !!S.holes[P.hole]; setPlayLook(on); if (!on) return;
   const k = (S.weather && S.weather.k) || 'sunny';
   skyU.top.value.set(SKY_TOP[k] || SKY_TOP.sunny); skyU.hor.value.set(SKY_HOR[k] || SKY_HOR.sunny); playFog.color.set(SKY_HOR[k] || SKY_HOR.sunny); skyU.glow.value = k === 'sunny' ? 1 : k === 'windy' ? .7 : .15;
-  playFog.near = k === 'rain' ? 22 : 40; playFog.far = k === 'rain' ? 95 : 150;
+  playFog.near = k === 'rain' ? 32 : 40; playFog.far = k === 'rain' ? 125 : 150;
   skyDome.position.copy(camera.position); cloudGroup.position.set(camera.position.x, 0, camera.position.z);
   const bx = P.fl ? lerp(P.fl.fx, P.fl.tx, clamp(P.fl.t/P.fl.T, 0, 1)) : P.bx, by = P.fl ? lerp(P.fl.fy, P.fl.ty, clamp(P.fl.t/P.fl.T, 0, 1)) : P.by;
   sun.target.position.set(W2(bx), 0, Z2(by)); sun.position.set(W2(bx) - 14, 26, Z2(by) - 6);
@@ -2124,13 +2149,13 @@ function buildGolferGroup(l, det, logos, cc){
   grip.visible = det !== true;
   // bag on the back (on a pull trolley for walkers is handled by the course model)
   const bs = l.bag || 'stand', bag = new TH.Group(), R = bs === 'tour' ? .16 : bs === 'pencil' ? .085 : bs === 'cart' ? .14 : .125, Hh = bs === 'tour' ? .8 : bs === 'pencil' ? .62 : .72;
-  bag.position.set(0, 1.25, -.27 - (R - .125)); bag.rotation.set(.18, 0, -.45); bag.userData.part = 'body'; body.add(bag);
+  bag.position.set(0, 1.25, -.27 - (R - .125)); bag.rotation.set(.18, 0, -.45); bag.userData.part = 'body'; if (bs !== 'none') body.add(bag);
   add(bag, CYL(R, R*.92, Hh, 22), l.bagH, [0, 0, 0]); add(bag, CYL(R*1.08, R*1.08, .09, 22), l.bag2H, [0, Hh/2 - .02, 0]); add(bag, CYL(R*1.04, R*1.04, .06, 22), l.bag2H, [0, -Hh/2 + .05, 0]);
   if (bs !== 'pencil') add(bag, new TH.BoxGeometry(R*1.1, Hh*.45, .05), l.bag2H, [0, -.02, -R*.95]);
   if (bs === 'tour') add(bag, new TH.BoxGeometry(R*1.25, .16, .03), white, [0, .17, -R*.98]);
   [l.bag2H, l.bagH, '#2a2a2a'].forEach((c, i) => add(bag, SPH(.045, 12, 10), c, [(i - 1)*.045, Hh/2 + .1 + (i === 1 ? .03 : 0), (i % 2 ? .02 : -.02)], [1, 1.3, 1]));
   if (l.logoBag) decal(bag, bs === 'tour' ? .15 : .1, V(0, bs === 'tour' ? .17 : bs === 'pencil' ? .05 : -.02, bs === 'tour' ? -R*.98 - .018 : bs === 'pencil' ? -R - .005 : -R*.95 - .028), new TH.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI));
-  add(body, new TH.BoxGeometry(.05, .58, .02), bs === 'pencil' ? l.bag2H : l.bagH, [.02, 1.36, .185], null, [0, 0, -.62]);
+  if (bs !== 'none') add(body, new TH.BoxGeometry(.05, .58, .02), bs === 'pencil' ? l.bag2H : l.bagH, [.02, 1.36, .185], null, [0, 0, -.62]);
   // head
   const head = new TH.Group(); head.position.y = 1.98; head.userData.part = 'body'; body.add(head);
   add(head, CYL(.075, .085, .14), skin, [0, -.25, 0]); add(head, SPH(1, 32, 24), skin, [0, 0, 0], [HR.x, HR.y, HR.z]);
@@ -2516,7 +2541,7 @@ function draw(now){
   playCamStep(); updateCamera(); stepPlayLook(); stepBuildShadow(); syncHoles(now); syncGolfers();
   water.material.opacity = .9 + Math.sin(now/900)*.025;
   for (const sp of spinners) sp.rotation.x = now/1000*(.6 + (S.weather ? S.weather.mph : 6)/12);
-  const dusk = S.mode === 'build' ? clamp((S.dayT/DAY - .72)/.28, 0, 1) : 0, tod = dayLight();
+  const dusk = S.mode === 'build' ? clamp((S.dayT/DAY - .75)/.25, 0, 1)*.45 : 0, tod = dayLight();
   const wl = S.active ? WX[wx().k].light : 1, nt = tod.night, dn = tod.dawn;
   // golden hour -> night: the sun turns to cool moonlight and dims; dawn starts soft and pink
   sun.color.setRGB(lerp(1, .62, nt), lerp(lerp(.945, .72, dusk), .72, nt) - dn*.08, lerp(lerp(.86, .5, dusk), 1, nt) - dn*.04);
@@ -2574,12 +2599,12 @@ function draw(now){
   if (S.active) drawWeather(now);
 }
 // ---------- day and night ----------
-// Time of day from the day clock: soft pink dawn for the first 8%, golden hour from 72%, night from 82% (full dark at 92%).
-// Nothing is saved; it is purely how the day looks. Play mode stays in daylight.
+// Time of day from the day clock: a soft pink dawn for the first 8% and a light golden hour late in the day.
+// There is no night: golfers only play in daylight. Nothing is saved; it is purely how the day looks.
 function dayLight(){
   if (S.mode !== 'build' || !S.active) return { night:0, dawn:0 };
   const t = S.dayT/DAY, e = k => k*k*(3 - 2*k);
-  return { night: e(clamp((t - .82)/.1, 0, 1)), dawn: t < .08 ? e(1 - t/.08)*.8 : 0 };
+  return { night:0, dawn: t < .08 ? e(1 - t/.08)*.6 : 0 };
 }
 // Windows glow warm at night (every model shares the window material, so this lights them all).
 let winGlow = -1;
@@ -2741,7 +2766,9 @@ function stepGolfer(g, dt){
     }
     g.cart = false;
     const dx = tx - g.x, dy = ty - g.y, d = Math.hypot(dx, dy), step = (riding ? 4.6 : 2.6)*(staffN('marshal') ? 1.12 : 1)*(wx().k === 'rain' ? .85 : 1)*dt;
-    if (d <= step) { g.x = tx; g.y = ty;
+    const wp = d > step ? walkVia(g, tx, ty, !!(g.toTee || g.leaving || dtr)) : null;
+    if (wp) { if (mv(wp[0], wp[1], step/dt)) g.wr.shift(); return; }
+    if (d <= step) { g.x = tx; g.y = ty; g.wr = null;
       if (g.leaving) { g.done = true; finishRound(g); }
       else if (dtr && (g.practice || g.warm)) { g.state = 'practice'; g.t = g.practice ? 7 + Math.random()*6 : 5 + Math.random()*3; g.pf = dtr.f; g.detour = null; const sp = practiceSpot(g, dtr.f); if (sp) { g.x = sp.x; g.y = sp.y; g.pface = sp.face; } else g.pface = null; }
       else if (dtr) { g.detour = null; g.state = 'using'; g.uf = dtr.f; g.t = dtr.f.type === 'bench' ? 4.5 : dtr.f.type === 'restroom' ? 3.5 : 3; if (dtr.f.type === 'bench') { const c = facCenter(dtr.f); g.x = c.x; g.y = c.y + .05; } }
@@ -2930,11 +2957,11 @@ const WX = {
   sunny:  { icon:'☀️', name:'Sunny',  golf:1.2,  light:1 },
   cloudy: { icon:'⛅', name:'Cloudy', golf:1,    light:.8 },
   windy:  { icon:'💨', name:'Windy',  golf:.85,  light:.92 },
-  rain:   { icon:'🌧️', name:'Rain',   golf:.45,  light:.6 }
+  rain:   { icon:'🌧️', name:'Light rain', golf:.65, light:.82 }
 };
 function rollWeather(){
   const L = LEVELS[S.level] || {}, links = !!L.coast || /Links|Dunes/.test(L.name || '');
-  const w = L.links ? { sunny:.16, cloudy:.36, windy:.24, rain:.24 } : L.desert ? { sunny:.66, cloudy:.16, windy:.15, rain:.03 } : links ? { sunny:.34, cloudy:.24, windy:.3, rain:.12 } : { sunny:.44, cloudy:.26, windy:.17, rain:.13 };
+  const w = L.links ? { sunny:.22, cloudy:.4, windy:.26, rain:.12 } : L.desert ? { sunny:.68, cloudy:.16, windy:.15, rain:.01 } : links ? { sunny:.38, cloudy:.26, windy:.3, rain:.06 } : { sunny:.5, cloudy:.28, windy:.16, rain:.06 };
   let r = Math.random(), k = 'sunny'; for (const [kk, p] of Object.entries(w)) { if (r < p) { k = kk; break; } r -= p; }
   const mph = Math.round(k === 'windy' ? 14 + Math.random()*12 : k === 'rain' ? 5 + Math.random()*10 : k === 'cloudy' ? 3 + Math.random()*8 : Math.random()*8);
   const temp = Math.round(L.links ? 46 + Math.random()*18 : L.desert ? 78 + Math.random()*22 : k === 'rain' ? 56 + Math.random()*14 : 62 + Math.random()*24);
@@ -2964,7 +2991,7 @@ function drawWeather(now){
   const w = S.weather; if (!w) return;
   const ws = windScreen(now), big = Math.max(SW, SH), mph = w.mph || 0, still = REDUCED_MOTION;
   // cloud shadows sliding across the course
-  const nC = w.k === 'sunny' ? 2 : w.k === 'windy' ? 4 : w.k === 'cloudy' ? 6 : 7, aC = w.k === 'sunny' ? .05 : w.k === 'rain' ? .13 : .1;
+  const nC = w.k === 'sunny' ? 2 : w.k === 'windy' ? 4 : w.k === 'cloudy' ? 6 : 7, aC = w.k === 'sunny' ? .05 : w.k === 'rain' ? .09 : .08;
   const drift = still ? 0 : now*(.006 + mph*.0009);
   for (let i=0; i<nC; i++) {
     const c = CLOUDS[i], r = c.r*big, span = SW + r*2, spanY = SH + r*2;
@@ -2974,16 +3001,16 @@ function drawWeather(now){
     ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, r, r*c.q, .3, 0, Math.PI*2); ctx.fill();
   }
   if (w.k === 'rain') {
-    ctx.fillStyle = 'rgba(40,58,78,.15)'; ctx.fillRect(0, 0, SW, SH);
+    ctx.fillStyle = 'rgba(40,58,78,.05)'; ctx.fillRect(0, 0, SW, SH);
     // drops lean with the wind
-    const lean = clamp(ws.x*mph/14, -.9, .9), n = Math.round(clamp(SW*SH/2600, 60, RAIN.length));
-    ctx.strokeStyle = 'rgba(222,234,246,.62)'; ctx.lineWidth = 1.3; ctx.beginPath();
-    for (let k=0; k<n; k++) { const d = RAIN[k], len = 12*d.s, fall = still ? 0 : now/850*d.s;
+    const lean = clamp(ws.x*mph/14, -.9, .9), n = Math.round(clamp(SW*SH/7000, 24, 70));
+    ctx.strokeStyle = 'rgba(222,234,246,.38)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let k=0; k<n; k++) { const d = RAIN[k], len = 9*d.s, fall = still ? 0 : now/850*d.s;
       const y = wrap(d.y + fall, 1)*SH, x = wrap(d.x + fall*lean*.35*SH/SW, 1)*SW; ctx.moveTo(x, y); ctx.lineTo(x + lean*len, y + len); }
     ctx.stroke();
     // splash rings on the ground
-    if (!still) { ctx.strokeStyle = 'rgba(225,238,250,.55)'; ctx.lineWidth = 1;
-      for (let k=0; k<26; k++) { const t = now/520 + k*.37, cyc = Math.floor(t), ph = t - cyc;
+    if (!still) { ctx.strokeStyle = 'rgba(225,238,250,.32)'; ctx.lineWidth = 1;
+      for (let k=0; k<10; k++) { const t = now/520 + k*.37, cyc = Math.floor(t), ph = t - cyc;
         const x = hash(k*13 + cyc, 7)*SW, y = SH*.15 + hash(k*7, cyc*3 + 1)*SH*.85, r = 1.5 + ph*6;
         ctx.globalAlpha = 1 - ph; ctx.beginPath(); ctx.ellipse(x, y, r, r*.45, 0, 0, Math.PI*2); ctx.stroke(); }
       ctx.globalAlpha = 1; }
@@ -3366,7 +3393,7 @@ function ensureEmpire(){
 }
 const owns = i => store.empire.owned.includes(i);
 function propertyValue(){
-  return Math.round((Math.max(10000, LAND[S.level] ?? 30000) + (S.parcels || []).reduce((a,k) => a + parcelPrice(k)*.8, 0) + S.holes.length*1500 + S.facilities.reduce((a,f) => a + FACS[f.type].cost*.6*FAC_EARN[facLvOf(f) - 1], 0) + S.course.stars*S.holes.length*700 + S.members.length*400 + S.prestige*800)/100)*100;
+  return Math.round((Math.max(10000, LAND[S.level] ?? 30000) + Math.max(0, OWN_N - BW*BH)*55 + S.holes.length*1500 + S.facilities.reduce((a,f) => a + FACS[f.type].cost*.6*FAC_EARN[facLvOf(f) - 1], 0) + S.course.stars*S.holes.length*700 + S.members.length*400 + S.prestige*800)/100)*100;
 }
 function savedValue(i){
   const sv = store.saves[i];
@@ -3580,14 +3607,45 @@ function rangeModel(add, lv, person, f, grp){
     box('#1f2a44', 0, H2 + .03, Z, W + .4, .06, .92, [-.08,0,0]); box('#f2bd44', 0, H2 - .02, Z - .46, W + .4, .09, .03);
     for (let i = 0; i < 4; i++) box('#8a6a46', W/2 + .22, .12 + i*.24, Z + .3 - i*.2, .2, .04, .16);
     for (let i = 0; i < 12; i++) { const b = add('sphere','#ffe9a0',[-W/2 + i*(W/11), H2 - .1 - Math.sin(i/11*Math.PI)*.04, Z - .47],[.022,.022,.022]); b.castShadow = false; }
-    for (const x of bays) person(x - .09, 1.02, Z, 'sit', 0);
+    for (const x of bays) person(x - .09, 1.02, Z, 'still', 0, { ry:Math.PI/2 });
     for (const x of [-W/2 - .1, W/2 + .1]) { add('cyl','#d8d8d2',[x,H2 + .25,Z + .3],[.01,.5,.01]); box('#f2bd44', x + .07, H2 + .44, Z + .3, .14, .08, .01); }
   }
+}
+// ---------- people at the facilities: the same toon look as the golfers (no bag), built once and shared ----------
+const FOLK_GEO = [], FOLK_SC = .2;
+function folkGeo(i){
+  i = ((i % 12) + 12) % 12; if (FOLK_GEO[i]) return FOLK_GEO[i];
+  const l = autoLook('folk ' + i), swim = { ...l, hat:'none', glasses:'none' };
+  const C = makeCourseGolfer(resolveLook({ ...l, bag:'none' }, null)), Cs = makeCourseGolfer(resolveLook({ ...swim, bag:'none', shirt:'polo', shirtC:i % 2 ? 7 : 2, pants:'shorts' }, null));
+  for (const c of [C, Cs]) for (const gg of [c.bodyGeo, c.armsGeo, ...c.legGeo, c.gripGeo, c.clubGeo]) SHARED_GEO.add(gg);
+  return FOLK_GEO[i] = { C, Cs };
+}
+const FOLK_GEAR = { racket:null, paddle:null };
+function folkGear(k){
+  if (FOLK_GEAR[k]) return FOLK_GEAR[k];
+  const grp = new TH.Group(), b = (geo, c, p, sc, r) => { const m = new TH.Mesh(geo, mat(c)); m.position.set(...p); m.scale.set(...sc); if (r) m.rotation.set(...r); m.castShadow = true; grp.add(m); };
+  if (k === 'racket') { b(GEO.cyl, '#2a2a2a', [0,.2,0], [.05,.4,.05]); b(GEO.cyl, '#e2483d', [0,.58,0], [.32,.04,.24], [Math.PI/2,0,0]); b(GEO.cyl, '#f4f4ef', [0,.58,0], [.27,.05,.19], [Math.PI/2,0,0]); }
+  else { b(GEO.cyl, '#2a2a2a', [0,.16,0], [.05,.32,.05]); b(GEO.box, '#2f6fd6', [0,.48,0], [.34,.36,.05]); }
+  grp.updateMatrixWorld(true); const ms = []; grp.traverse(o => { if (o.isMesh) ms.push(o); });
+  return FOLK_GEAR[k] = { group:grp, meshes:ms };
+}
+// kind: 'court' (plays side to side), 'swim' (laps, lying in the water), 'sit' (on a chair), 'eve' (seated diner), anything else stands.
+function facFolk(kind, o, seed){
+  const F = folkGeo(seed), swim = kind === 'swim', C = swim ? F.Cs : F.C, p = new TH.Group(), inner = new TH.Group(); inner.scale.setScalar(FOLK_SC); p.add(inner);
+  const mesh = gg => { const m = new TH.Mesh(gg, GV2_MAT); m.castShadow = true; return m; };
+  inner.add(mesh(C.bodyGeo)); inner.add(mesh(C.armsGeo));
+  const legs = C.legGeo.map((gg, i) => { const pv = new TH.Group(); pv.position.copy(C.legPos.at(i)); pv.add(mesh(gg)); inner.add(pv); return pv; });
+  if (kind === 'sit' || kind === 'eve') { for (const l of legs) l.rotation.x = -1.4; inner.position.y = -.11; }
+  if (o.gear) { const G = folkGear(o.gear), hold = new TH.Group(); for (const m of G.meshes) { const c = m.clone(); hold.add(c); } hold.position.set(-.5, .95, .15); hold.rotation.set(.5, 0, .5); inner.add(hold); }
+  if (swim) { p.rotation.order = 'YXZ'; p.rotation.x = Math.PI/2; for (const l of legs) l.rotation.x = .2; }
+  p.rotation.y = swim ? Math.PI/2 : o.ry ?? (kind === 'court' ? 0 : (seed*2.39) % 6.28);
+  return p;
 }
 function facModel(f){
   const g = new TH.Group(), lv0 = facLvOf(f);
   const couple = (x, z, who, dance) => { const p = new TH.Group(), bride = who === 'bride'; const b = new TH.Mesh(bride ? GEO.cone : GEO.cyl, mat(bride ? '#ffffff' : '#1f2a44')); b.scale.set(bride ? .09 : .05, bride ? .2 : .17, bride ? .09 : .04); b.position.y = .1; p.add(b); const hd = new TH.Mesh(GEO.sphere, mat(pick(SKIN))); hd.scale.setScalar(.045); hd.position.y = .24; p.add(hd); if (bride) { const v = new TH.Mesh(GEO.sphere, mat('#f4f4ef')); v.scale.set(.05, .04, .05); v.position.set(0, .27, -.01); p.add(v); } else { const sh = new TH.Mesh(GEO.box, mat('#ffffff')); sh.scale.set(.03, .08, .01); sh.position.set(0, .15, .04); p.add(sh); } p.position.set(x, .03, z); p.rotation.y = bride ? Math.PI/2 : -Math.PI/2; g.add(p); if (dance) FAC_ANIM.push({ m:p, kind:'dance', x, y:.03, amp:0, ph:Math.random()*6, dead:0 }); };
-  const person = (x, y, z, kind, amp) => { const p = new TH.Group(), sk = pick(SKIN); const b = new TH.Mesh(GEO.cyl, mat(pick(SHIRTS))); b.scale.set(.05, kind === 'swim' ? .04 : .16, .04); b.position.y = kind === 'swim' ? 0 : .1; p.add(b); const hd = new TH.Mesh(GEO.sphere, mat(sk)); hd.scale.setScalar(.045); hd.position.y = kind === 'swim' ? .04 : .22; p.add(hd); p.position.set(x, y, z); g.add(p); FAC_ANIM.push({ m:p, kind, x, y, amp, ph:Math.random()*6, dead:0 }); };
+  const person = (x, y, z, kind, amp, o = {}) => { const p = facFolk(kind, o, f.x*7 + f.y*3 + FAC_ANIM.length); p.position.set(x, y, z); g.add(p); FAC_ANIM.push({ m:p, kind, x, y, z, amp, ph:Math.random()*6, dead:0 }); return p; };
+  const rally = (x0, z0, x1, z1, h, c) => { const b = new TH.Mesh(GEO.sphere, mat(c || '#d8f03a')); b.scale.setScalar(.028); b.castShadow = true; g.add(b); FAC_ANIM.push({ m:b, kind:'rally', x0, z0, x1, z1, h, ph:Math.random()*2, dead:0 }); };
   const add = (geo, c, p, s, r) => { const m = new TH.Mesh(GEO[geo], mat(tc(c), geo === 'pyr')); m.position.set(...p); m.scale.set(...s); if (r) m.rotation.set(...r); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
   const sign = (t, bg, p) => { const s = signMesh(t, bg); s.position.set(...p); s.rotation.y = Math.PI/2; g.add(s); };
   const lv = lv0;
@@ -3644,7 +3702,7 @@ function facModel(f){
       if (lv >= 5) { add('cyl','#d8d8d2',[-1.5,.15,.9],[.25,.08,.25]); add('cyl','#7fdcf5',[-1.5,.2,.9],[.2,.02,.2]); add('cyl','#d8d8d2',[-1.5,.32,.9],[.03,.25,.03]); }
       const rows = 2 + Math.min(3, lv), seats = [];
       if (!recep) for (let r=0;r<rows;r++) for (const side of [-1,1]) for (let c=0;c<3;c++) { const x = side*(.3 + c*.22), z = .5 - r*.3; add('box','#ffffff',[x,.06,z],[.12,.1,.1]); seats.push([x, z]); }
-      if (wed && !recep) { for (const [x,z] of seats) if (Math.random() < .85) person(x, .1, z - .02, 'sit', 0); couple(-.12, .95, 'bride'); couple(.12, .95, 'groom'); person(0, .03, 1.2, 'sit', 0); }
+      if (wed && !recep) { for (const [x,z] of seats) if (Math.random() < .85) person(x, .1, z - .02, 'sit', 0, { ry:0 }); couple(-.12, .95, 'bride'); couple(.12, .95, 'groom'); person(0, .03, 1.2, 'still', 0, { ry:Math.PI }); }
       if (recep) {
         for (const [x,z] of [[-1.2,.2],[-.5,.45],[.2,.35],[-1.0,-.2],[-.2,-.1]]) { add('cyl','#ffffff',[x,.14,z],[.2,.02,.2]); add('cyl','#d8d8d2',[x,.07,z],[.02,.14,.02]); add('sphere','#e85d9a',[x,.19,z],[.04,.04,.04]); }
         for (let i=0;i<6 + lv*2;i++) person(1.2 + (Math.random() - .5)*.8, .05, -.1 + (Math.random() - .5)*.8, 'dance', 0);
@@ -3661,7 +3719,7 @@ function facModel(f){
       if (lv >= 3) for (const [x,z] of [[-.9,-1.4],[.9,-1.4],[-.9,1.4],[.9,1.4]]) { add('cyl','#9aa3ad',[x,.55,z],[.02,1.1,.02]); add('box','#fff7c2',[x*.94,1.1,z*.97],[.16,.06,.06]); }
       if (lv >= 4) for (let i=0;i<3;i++) add('box','#d8d8d2',[-1.05 - i*.12,.06 + i*.07,0],[.12,.07 + i*.14,1.6]);
       if (lv >= 5) { for (let i=0;i<3;i++) add('box','#d8d8d2',[1.05 + i*.12,.06 + i*.07,0],[.12,.07 + i*.14,1.6]); add('box','#17301f',[0,.55,-1.6],[.8,.4,.05]); add('box','#ffd23f',[0,.55,-1.57],[.6,.1,.01]); for (const x of [-.4,.4]) add('cyl','#d8d8d2',[x,.55,-1.65],[.012,1.1,.012]); }
-      for (const z of [-1.05,1.05]) person(0, .06, z, 'court', .45);
+      for (const z of [-1.05,1.05]) person(0, .06, z, 'court', .45, { ry: z < 0 ? 0 : Math.PI, gear:'racket' }); rally(0, -.95, 0, .95, .38);
       break; }
     case 'pickle': {
       const courts = lv >= 2 ? [[-.45,-.45],[.45,-.45],[-.45,.45],[.45,.45]] : [[-.45,0],[.45,0]], cw = .72, cd = lv >= 2 ? .78 : 1.5;
@@ -3671,7 +3729,7 @@ function facModel(f){
       if (lv >= 3) { for (const [x,z] of [[-.85,-.85],[.85,.85],[-.85,.85],[.85,-.85]]) add('cyl','#d8d8d2',[x,.4,z],[.015,.8,.015]); add('box','#ffffff',[0,.8,0],[1.5,.015,.6],[0,0,.06]); }
       if (lv >= 4) for (const [x,z] of [[-.95,0],[.95,0]]) { add('cyl','#9aa3ad',[x,.6,z],[.02,1.2,.02]); add('box','#fff7c2',[x*.95,1.2,z],[.06,.06,.18]); }
       if (lv >= 5) { add('box','#f3ead6',[0,.25,-1.15],[.8,.5,.35]); add('pyr','#2e6b3e',[0,.62,-1.15],[.6,.26,.3]); add('box','#f2bd44',[0,.38,-.97],[.35,.08,.01]); for (let i=0;i<2;i++) add('box','#d8d8d2',[0,.06 + i*.07,1.08 + i*.1],[1.4,.07 + i*.14,.1]); }
-      for (const [x,z] of courts) { person(x, .06, z - cd*.32, 'court', .22); person(x, .06, z + cd*.32, 'court', .22); }
+      for (const [x,z] of courts) { person(x, .06, z - cd*.32, 'court', .12, { ry:0, gear:'paddle' }); person(x, .06, z + cd*.32, 'court', .12, { ry:Math.PI, gear:'paddle' }); rally(x, z - cd*.28, x, z + cd*.28, .18, '#f6e04a'); }
       break; }
     case 'pool': {
       add('box', lv >= 4 ? '#f6efe2' : '#e9e1cf', [0,.03,0], [2.8,.06,2.8]);
@@ -3683,7 +3741,7 @@ function facModel(f){
       if (lv >= 5) { for (const x of [-1.1,-.6]) { add('box','#ffffff',[x,.22,-1.15],[.4,.38,.35]); add('pyr','#ffffff',[x,.5,-1.15],[.34,.18,.3]); }
         add('box','#a5713f',[.3,.2,-1.2],[.5,.32,.2]); add('cone','#e8c86a',[.3,.55,-1.2],[.42,.22,.32]);
         for (const [x,z] of [[1.25,1.25],[-1.25,1.25]]) { add('cyl','#8a6a46',[x,.4,z],[.03,.8,.03]); add('cone','#2f8a3e',[x,.82,z],[.3,.12,.3],[Math.PI,0,0]); } }
-      for (const z of [-.3,0,.3]) person(0, .03, z, 'swim', .75);
+      for (const z of [-.3,0,.3]) person(0, .07, z, 'swim', .42);
       break; }
     case 'snack': add('box','#f6efe0',[0,.22,0],[.55,.44,.5]); add('box', lv >= 5 ? UPG_NAVY : lv >= 4 ? UPG_CLUB : '#e2483d', [0,.5,0], [.7,.05,.66]); for (const z of [-.22,0,.22]) add('box', lv >= 5 ? UPG_GOLD : '#ffffff', [0,.53,z], [.7,.02,.08]); add('box','#a5713f',[.3,.2,0],[.06,.06,.5]); break;
     case 'drinks': add('box','#2f6fd6',[0,.18,0],[.42,.26,.3]); add('cyl','#d8d8d2',[0,.45,0],[.012,.55,.012]); if (lv < 5) add('cone', lv >= 4 ? UPG_CLUB : '#f2bd44', [0,.7,0], [.42,.14,.42]); for (const x of [-.12,.12]) add('cyl','#222222',[x,.05,.17],[.05,.02,.05],[Math.PI/2,0,0]); break;
@@ -3694,7 +3752,7 @@ function facModel(f){
       for (const z of [-.45,.05,.55]) { add('cyl','#6b4a2f',[.72,.2,z],[.01,.36,.01]); add('cone','#ffffff',[.72,.4,z],[.22,.08,.22]); add('cyl','#8a5a34',[.72,.12,z],[.12,.02,.12]); }
       for (const z of [-.4,.4]) add('box','#ffd28a',[.452,.32,z],[.01,.2,.3]); sign('RESTAURANT','#7a2e24',[.46,.54,0]);
       // evening crowd: diners at each patio table and a string of lights over the patio (shown at night)
-      for (const z of [-.45,.05,.55]) for (const dx of [-.15,.15]) person(.72 + dx, .02, z + (dx > 0 ? .05 : -.05), 'eve', 0);
+      for (const z of [-.45,.05,.55]) for (const dx of [-.15,.15]) person(.72 + dx, .1, z + (dx > 0 ? .05 : -.05), 'eve', 0, { ry: dx > 0 ? -Math.PI/2 : Math.PI/2 });
       { const wire = add('box','#2a2f35',[.98,.62,.05],[.008,.008,1.5]); wire.castShadow = false; FAC_ANIM.push({ m:wire, kind:'evelamp', dead:0 });
         for (let k=0; k<8; k++) { const b = add('sphere','#ffe9a0',[.98,.6 - Math.sin(k/7*Math.PI)*.04,-.7 + k*.2],[.028,.028,.028]); b.castShadow = false; FAC_ANIM.push({ m:b, kind:'evelamp', dead:0 }); }
         for (const z of [-.72,.82]) { const po = add('cyl','#2a2f35',[.98,.31,z],[.012,.62,.012]); FAC_ANIM.push({ m:po, kind:'evelamp', dead:0 }); } }
@@ -5430,7 +5488,15 @@ function clearLine(x0, y0, x1, y1, walker){
   return true;
 }
 // Cheapest route on the tile grid (cart paths cost less), then straightened where the way is clear.
-function drivePath(x0, y0, x1, y1, walker){
+// A walking golfer's next waypoint: around trees, water, rocks and buildings, and along the paths when heading to a tee,
+// a facility or home. null = the way is clear, walk straight to the target.
+function walkVia(g, tx, ty, stick){
+  const k = Math.round(tx*4) + ',' + Math.round(ty*4) + (stick ? 's' : '');
+  if (g.wk !== k || !g.wr) { g.wk = k; g.wr = (!stick && clearLine(g.x, g.y, tx, ty, true)) ? [] : (drivePath(g.x, g.y, tx, ty, true, stick) || []); const z = g.wr.at(-1); if (z && Math.hypot(z[0] - tx, z[1] - ty) < .01) g.wr.pop(); }
+  while (g.wr.length && Math.hypot(g.wr[0][0] - g.x, g.wr[0][1] - g.y) < .04) g.wr.shift();
+  return g.wr.length ? g.wr[0] : null;
+}
+function drivePath(x0, y0, x1, y1, walker, stick){
   const a = nearestDrivable(x0, y0, walker), b = nearestDrivable(x1, y1, walker); if (!a || !b) return null;
   const end = drivable(Math.floor(x1), Math.floor(y1), walker) ? [x1, y1] : [b[0] + .5, b[1] + .5];
   if (clearLine(x0, y0, end[0], end[1], walker)) return [end];
@@ -5445,7 +5511,7 @@ function drivePath(x0, y0, x1, y1, walker){
     for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]) {
       const nx = x + dx, ny = y + dy; if (!drivable(nx, ny, walker)) continue;
       if (dx && dy && (!drivable(x + dx, y, walker) || !drivable(x, y + dy, walker))) continue;
-      const n = ny*COLS + nx, c = (dx && dy ? 1.414 : 1)*(G[n] === T.PATH || BR[n] ? .55 : 1), nd = dist[i] + c;
+      const n = ny*COLS + nx, c = (dx && dy ? 1.414 : 1)*(G[n] === T.PATH || BR[n] ? (stick ? .4 : .55) : 1), nd = dist[i] + c;
       if (nd < dist[n]) { dist[n] = nd; prev[n] = i; push(n); }
     }
   }
@@ -5453,7 +5519,10 @@ function drivePath(x0, y0, x1, y1, walker){
   const tiles = []; for (let i = goal; i !== -1; i = prev[i]) tiles.push([(i % COLS) + .5, Math.floor(i/COLS) + .5]); tiles.reverse();
   // straighten: skip ahead while the straight line stays clear
   const out = []; let cx = x0, cy = y0, k = 0;
-  while (k < tiles.length) { let j = tiles.length - 1; while (j > k && !clearLine(cx, cy, tiles[j][0], tiles[j][1], walker)) j--; out.push(tiles[j]); [cx, cy] = tiles[j]; k = j + 1; }
+  // with stick (walkers heading to a tee, a facility or home) stretches along a path are followed tile by tile, not cut across
+  const onPath = t => { const i = Math.floor(t[1])*COLS + Math.floor(t[0]); return G[i] === T.PATH || BR[i] === 1; };
+  const cuts = (k, j) => { if (!stick) return false; for (let q = k; q < j; q++) if (onPath(tiles[q])) return true; return false; };
+  while (k < tiles.length) { let j = tiles.length - 1; while (j > k && (!clearLine(cx, cy, tiles[j][0], tiles[j][1], walker) || cuts(k, j))) j--; out.push(tiles[j]); [cx, cy] = tiles[j]; k = j + 1; }
   if (clearLine(cx, cy, end[0], end[1], walker)) out.push(end);
   return out;
 }
@@ -6321,7 +6390,9 @@ function stepFacAnim(now){
     if (a.kind === 'car') { a.m.visible = a.idx < occ; continue; }
     if (a.kind === 'sit') continue;
     if (a.kind === 'evelamp') { a.m.visible = eve > .2; continue; }
-    if (a.kind === 'eve') { a.m.visible = eve > .25; if (a.m.visible) { a.m.rotation.y = Math.sin(t*1.4 + a.ph)*.5; a.m.position.y = a.y + Math.abs(Math.sin(t*2.6 + a.ph))*.014; } continue; }
+    if (a.kind === 'eve') { a.m.position.y = a.y + Math.abs(Math.sin(t*2.6 + a.ph))*.008; continue; }   // diners chatting at the patio tables
+    if (a.kind === 'swim') { const u = t*.35 + a.ph; a.m.position.x = a.x + Math.sin(u)*a.amp; a.m.position.y = a.y + Math.sin(t*4 + a.ph)*.008; a.m.rotation.y = Math.cos(u) >= 0 ? Math.PI/2 : -Math.PI/2; continue; }
+    if (a.kind === 'rally') { const u = (t*.9 + a.ph) % 2, k = u < 1 ? u : 2 - u, f = u % 1; a.m.position.set(lerp(a.x0, a.x1, k) + Math.sin(t*1.7 + a.ph)*.1, .1 + a.h*4*f*(1 - f), lerp(a.z0, a.z1, k)); continue; }
     if (a.kind === 'dance') { a.m.position.y = a.y + Math.abs(Math.sin(t*6 + a.ph))*.05; a.m.rotation.y = Math.sin(t*2 + a.ph)*.8; continue; }
     if (a.kind === 'court') { a.m.position.x = a.x + Math.sin(t*1.8 + a.ph)*a.amp; a.m.position.y = a.y + Math.abs(Math.sin(t*5 + a.ph))*.03; }
     else { a.m.position.x = a.x + Math.sin(t*.35 + a.ph)*a.amp; a.m.position.y = a.y + Math.sin(t*3 + a.ph)*.01; }
@@ -7585,11 +7656,11 @@ function startLevel(i, cont){
     TS = sv.species && sv.species.length === COLS*ROWS ? Uint8Array.from(sv.species) : new Uint8Array(COLS*ROWS); G = Uint8Array.from(sv.grid); E = sv.elev ? Int8Array.from(sv.elev) : new Int8Array(COLS*ROWS); const spansOld = Array.isArray(sv.bridges) && sv.bridges.length && typeof sv.bridges[0] === 'object'; BR = sv.bridges && !spansOld && sv.bridges.length === COLS*ROWS ? Uint8Array.from(sv.bridges) : new Uint8Array(COLS*ROWS); S.facilities = (sv.facilities || []).filter(f => FACS[f.type]); S.holes = sv.holes.map(h => ({ tee:h.tee, pin:h.pin, bend:h.bend || null, plays:h.plays||0, strokes:h.strokes||0, gshape:h.gshape || null, grot:h.grot ?? null, stadium:!!h.stadium, contour:h.contour || 'flat', island:!!h.island }));
     S.money = sv.money; S.earned = sv.earned; S.day = sv.day; S.fee = sv.fee; S.feeWE = sv.feeWE || 0; S.feeTW = sv.feeTW || 0; S.turned = sv.turned || 0; S.recent = sv.recent || []; S.won = !!sv.won;
     S.clubName = sv.clubName || L.name + ' Golf Club'; S.trophy = sv.trophy || 'Founders Cup'; S.clubTheme = sv.clubTheme && THEMES[sv.clubTheme] ? sv.clubTheme : null;
-    S.members = (sv.members || []).map(fixMember); S.mid = sv.mid || 0; S.matchLog = sv.matchLog || []; S.records = sv.records || { rounds:{}, holes:[], aces:[] }; S.matchId = sv.matchId || 0; S.typeSat = sv.typeSat || {}; S.pro = fixPro(sv.pro); S.offers = sv.offers || []; S.offerId = sv.offerId || 0; S.books = sv.books || {}; S.lastBooks = sv.lastBooks || {}; S.coins = sv.coins || 0; S.staffId = sv.staffId || 0; S.cond = sv.cond || { turf:85, greens:85, bunkers:85, equip:100 }; S.water = sv.water || 'normal'; S.fert = !!sv.fert; S.loan = sv.loan || null; S.gear = sv.gear || {}; S.houseLv = sv.houseLv || 1; S.daily = sv.daily || []; S.month = sv.month || {}; S.report = sv.report || null; S.conf = sv.conf || null; S.awards = sv.awards || []; S.awardBoost = sv.awardBoost || 0; S.awardHit = sv.awardHit || 0; S.bevLv = sv.bevLv || 1; S.bridges = Array.isArray(sv.bridgeSpans) ? sv.bridgeSpans : (Array.isArray(sv.bridges) && sv.bridges.length && typeof sv.bridges[0] === 'object') ? sv.bridges : []; for (const b of S.bridges) for (const [bx, by] of bridgeTiles(b)) if (G[by*COLS + bx] === T.WATER) BR[by*COLS + bx] = 1; S.shopPrices = sv.shopPrices || {}; S.shopSold = sv.shopSold || {}; S.pinDaily = !!sv.pinDaily; S.house = sv.house || { x:CHX, y:CHY }; S.fb = sv.fb || {}; S.reviews = sv.reviews || []; S.cupLast = sv.cupLast || {}; S.parcels = sv.parcels || []; S.news = sv.news || []; S.weather = sv.weather || null; S.forecast = sv.forecast || null; S.staff = sv.staff || []; if (!sv.staff) { hireStaff('grounds'); hireStaff('greens'); } S.lessonsLeft = sv.lessonsLeft ?? LESSONS_PER_DAY; S.lessonSetup = null; if (!sv.offers) S.offers.push(makeOffer('amateur')); S.dues = sv.dues || 50; S.prestige = sv.prestige || 0; S.eventLast = sv.eventLast || {}; S.history = sv.history || [];
+    S.members = (sv.members || []).map(fixMember); S.mid = sv.mid || 0; S.matchLog = sv.matchLog || []; S.records = sv.records || { rounds:{}, holes:[], aces:[] }; S.matchId = sv.matchId || 0; S.typeSat = sv.typeSat || {}; S.pro = fixPro(sv.pro); S.offers = sv.offers || []; S.offerId = sv.offerId || 0; S.books = sv.books || {}; S.lastBooks = sv.lastBooks || {}; S.coins = sv.coins || 0; S.staffId = sv.staffId || 0; S.cond = sv.cond || { turf:85, greens:85, bunkers:85, equip:100 }; S.water = sv.water || 'normal'; S.fert = !!sv.fert; S.loan = sv.loan || null; S.gear = sv.gear || {}; S.houseLv = sv.houseLv || 1; S.daily = sv.daily || []; S.month = sv.month || {}; S.report = sv.report || null; S.conf = sv.conf || null; S.awards = sv.awards || []; S.awardBoost = sv.awardBoost || 0; S.awardHit = sv.awardHit || 0; S.bevLv = sv.bevLv || 1; S.bridges = Array.isArray(sv.bridgeSpans) ? sv.bridgeSpans : (Array.isArray(sv.bridges) && sv.bridges.length && typeof sv.bridges[0] === 'object') ? sv.bridges : []; for (const b of S.bridges) for (const [bx, by] of bridgeTiles(b)) if (G[by*COLS + bx] === T.WATER) BR[by*COLS + bx] = 1; S.shopPrices = sv.shopPrices || {}; S.shopSold = sv.shopSold || {}; S.pinDaily = !!sv.pinDaily; S.house = sv.house || { x:CHX, y:CHY }; S.fb = sv.fb || {}; S.reviews = sv.reviews || []; S.cupLast = sv.cupLast || {}; S.parcels = sv.parcels || []; S.land = sv.land || null; S.news = sv.news || []; S.weather = sv.weather || null; S.forecast = sv.forecast || null; S.staff = sv.staff || []; if (!sv.staff) { hireStaff('grounds'); hireStaff('greens'); } S.lessonsLeft = sv.lessonsLeft ?? LESSONS_PER_DAY; S.lessonSetup = null; if (!sv.offers) S.offers.push(makeOffer('amateur')); S.dues = sv.dues || 50; S.prestige = sv.prestige || 0; S.eventLast = sv.eventLast || {}; S.history = sv.history || [];
   } else {
     TS = new Uint8Array(COLS*ROWS); G = genMap(L); E = genElev(L, G); BR = new Uint8Array(COLS*ROWS); S.facilities = []; S.holes = []; S.money = L.cash; S.earned = 0; S.day = 1; S.fee = L.fee; S.recent = []; S.won = false;
     S.clubName = L.name + ' Golf Club'; S.trophy = 'Founders Cup'; S.clubTheme = null;
-    S.members = []; S.mid = 0; S.matchLog = []; S.matchId = 0; S.records = { rounds:{}, holes:[], aces:[] }; S.typeSat = {}; S.pro = fixPro(); S.offers = []; S.offerId = 0; S.books = {}; S.lastBooks = {}; S.coins = 0; S.lessonsLeft = LESSONS_PER_DAY; S.lessonSetup = null; S.offers.push(makeOffer('amateur')); S.staff = []; S.staffId = 0; S.cond = { turf:85, greens:85, bunkers:85, equip:100 }; S.water = 'normal'; S.fert = false; hireStaff('grounds'); hireStaff('greens'); S.loan = null; S.gear = {}; S.houseLv = 1; S.daily = []; S.month = {}; S.report = null; S.conf = null; S.awards = []; S.awardBoost = 0; S.awardHit = 0; S.bevLv = 1; S.bridges = []; S.shopPrices = {}; S.shopSold = {}; S.pinDaily = false; S.house = { x:CHX, y:CHY }; S.fb = {}; S.reviews = []; S.cupLast = {}; S.parcels = []; S.news = []; S.weather = { k:'sunny', mph:4, dir:1, temp:72 }; S.forecast = null; S.dues = 50; S.prestige = 0; S.eventLast = {}; S.history = [];
+    S.members = []; S.mid = 0; S.matchLog = []; S.matchId = 0; S.records = { rounds:{}, holes:[], aces:[] }; S.typeSat = {}; S.pro = fixPro(); S.offers = []; S.offerId = 0; S.books = {}; S.lastBooks = {}; S.coins = 0; S.lessonsLeft = LESSONS_PER_DAY; S.lessonSetup = null; S.offers.push(makeOffer('amateur')); S.staff = []; S.staffId = 0; S.cond = { turf:85, greens:85, bunkers:85, equip:100 }; S.water = 'normal'; S.fert = false; hireStaff('grounds'); hireStaff('greens'); S.loan = null; S.gear = {}; S.houseLv = 1; S.daily = []; S.month = {}; S.report = null; S.conf = null; S.awards = []; S.awardBoost = 0; S.awardHit = 0; S.bevLv = 1; S.bridges = []; S.shopPrices = {}; S.shopSold = {}; S.pinDaily = false; S.house = { x:CHX, y:CHY }; S.fb = {}; S.reviews = []; S.cupLast = {}; S.parcels = []; S.land = null; S.news = []; S.weather = { k:'sunny', mph:4, dir:1, temp:72 }; S.forecast = null; S.dues = 50; S.prestige = 0; S.eventLast = {}; S.history = [];
     delete store.saves[i]; saveStore();
   }
   S.mode = 'build'; P.fl = null; P.drag = null; hist = []; future = []; curAct = null; S.event = null; S.setup = null; S.matches = []; S.matchSetup = null; S.follow = null; $('prof').classList.add('hidden'); scView = null; $('sc').classList.add('hidden'); $('round').classList.add('hidden'); $('club').classList.add('hidden'); $('evDone').classList.add('hidden');
@@ -7835,37 +7906,40 @@ function startFlow(){
 $('signinBody').addEventListener('input', e => { if (e.target.id === 'sEmail') cloud.email = e.target.value; else if (e.target.id === 'sPass') cloud.pass = e.target.value; });
 $('signinBody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'sPass') { const b = $('signinBody').querySelector('[data-cact=signIn]'); if (b) b.click(); } });
 
-// Buying land on the map: parcels for sale are highlighted with their name and price; tap one to pick it.
+// Buying land on the map: the 2-tile strip on each side is highlighted with its price; tap a side to pick it, Buy again to keep growing.
 function openLand(){
   S.landMode = true; S.landSel = null; S.tray = null; S.tool = 'move'; S.pendingTee = null; S.follow = null; buildTools();
   view.tx = 0; view.tz = 0; view.dist = view.fitDist*.95; clampCam();
   renderLandBar(); $('landBar').classList.remove('hidden'); $('stage').classList.add('landing'); updateHint();
 }
 function closeLand(){ S.landMode = false; S.landSel = null; $('landBar').classList.add('hidden'); $('stage').classList.remove('landing'); resetView(); updateHint(); }
-function forSale(){ return Object.keys(PARCELS).filter(k => !(S.parcels || []).includes(k) && !parcelOcean(k) && parcelReady(k)); }
+function forSale(){ return Object.keys(LAND_SIDES).filter(sd => stripRect(sd)); }
 function renderLandBar(){
-  const k = S.landSel, p = k && PARCELS[k], price = k ? parcelPrice(k) : 0;
-  $('landBarTxt').innerHTML = !forSale().length ? 'You own all the land around your course.' : p
-    ? `<b>${p.name}</b> · ${p.w}×${p.h} tiles · <b>${fmt(price)}</b>${S.money < price ? ' <span style="color:#ff8a7a">(not enough cash)</span>' : ''}`
-    : 'Tap a <b>highlighted</b> area to see what it costs. Your course is inside the gold line.';
-  $('landBuy').disabled = !p || S.money < price; $('landBuy').textContent = p ? `Buy for ${fmt(price)}` : 'Buy';
+  const k = S.landSel, r = k && stripRect(k), price = r ? stripPrice(k) : 0;
+  $('landBarTxt').innerHTML = !forSale().length ? 'You own the whole map. Every tile is yours to build on.' : r
+    ? `<b>${LAND_SIDES[k]} strip</b> · ${r.w}×${r.h} tiles · <b>${fmt(price)}</b>${S.money < price ? ' <span style="color:#ff8a7a">(not enough cash)</span>' : ''}`
+    : `Tap any side of your land to add a strip ${STRIP} tiles wide. You own ${Math.round(OWN_N/(COLS*ROWS)*100)}% of the map.`;
+  $('landBuy').disabled = !r || S.money < price; $('landBuy').textContent = r ? `Buy for ${fmt(price)}` : 'Buy';
 }
+// a tap anywhere outside your land picks the side it is on (a big target, easy on a phone)
 function landTap(x, y){
-  const k = forSale().find(k => { const p = PARCELS[k]; return x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h; });
-  S.landSel = k || null; renderLandBar();
-  if (!k) toast(ownedAt(x, y) ? 'That’s already your land.' : 'That land isn’t for sale.');
+  const L = S.land; let k = null;
+  if (!ownedAt(x, y)) { const dx = x < L.x0 ? L.x0 - x : x >= L.x1 ? x - L.x1 + 1 : 0, dy = y < L.y0 ? L.y0 - y : y >= L.y1 ? y - L.y1 + 1 : 0;
+    k = dy >= dx ? (y < L.y0 ? 'N' : y >= L.y1 ? 'S' : null) : (x < L.x0 ? 'W' : 'E'); if (k && !stripRect(k)) k = null; }
+  S.landSel = k; renderLandBar();
+  if (!k) toast(ownedAt(x, y) ? 'That’s already your land. Tap outside the gold line.' : 'That land isn’t for sale.');
 }
 function drawLand(now){
   const pulse = .5 + .5*Math.sin(now/300);
   for (const k of forSale()) {
-    const p = PARCELS[k], sel = k === S.landSel, pts = [];
+    const p = stripRect(k), sel = k === S.landSel, pts = [];
     const edge = (x0, y0, x1, y1) => { const n = Math.max(2, Math.ceil(Math.hypot(x1-x0, y1-y0)/2)); for (let i=0; i<n; i++) { const x = lerp(x0, x1, i/n), y = lerp(y0, y1, i/n); pts.push(proj(x, y, heightAt(clamp(x, 0, COLS-.01), clamp(y, 0, ROWS-.01)) + .05)); } };
     edge(p.x, p.y, p.x + p.w, p.y); edge(p.x + p.w, p.y, p.x + p.w, p.y + p.h); edge(p.x + p.w, p.y + p.h, p.x, p.y + p.h); edge(p.x, p.y + p.h, p.x, p.y);
     ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath();
-    ctx.fillStyle = sel ? `rgba(255,210,63,${.35 + .2*pulse})` : 'rgba(255,210,63,.16)'; ctx.fill();
-    ctx.strokeStyle = sel ? '#ffd23f' : 'rgba(255,210,63,.8)'; ctx.lineWidth = sel ? 3 : 1.5; ctx.stroke();
+    ctx.fillStyle = sel ? `rgba(255,210,63,${.4 + .25*pulse})` : 'rgba(255,210,63,.22)'; ctx.fill();
+    ctx.strokeStyle = sel ? '#ffd23f' : 'rgba(255,210,63,.85)'; ctx.lineWidth = sel ? 3 : 1.5; ctx.stroke();
     const cx = p.x + p.w/2, cy = p.y + p.h/2, c = proj(cx, cy, heightAt(cx, cy) + .1);
-    const t1 = p.name.replace(' strip', '').replace(' corner', ''), t2 = fmt(parcelPrice(k));
+    const t1 = `${LAND_SIDES[k]} +${STRIP}`, t2 = fmt(stripPrice(k));
     ctx.font = '700 12px Rubik, system-ui, sans-serif'; const w = Math.max(ctx.measureText(t1).width, ctx.measureText(t2).width) + 16;
     rr(ctx, c.x - w/2, c.y - 19, w, 38, 10); ctx.fillStyle = sel ? '#ffd23f' : 'rgba(16,30,20,.86)'; ctx.fill();
     ctx.fillStyle = sel ? '#17301f' : '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t1, c.x, c.y - 7);
@@ -7873,10 +7947,10 @@ function drawLand(now){
   }
 }
 $('landBuy').addEventListener('click', () => {
-  const k = S.landSel; if (!k) return; const price = parcelPrice(k);
+  const k = S.landSel; if (!k || !stripRect(k)) return; const price = stripPrice(k);
   if (S.money < price) return toast(`That land costs ${fmt(price)}.`);
-  S.money -= price; book('land', -price); S.parcels = [...(S.parcels || []), k]; computeOwn(); terrainDirty = true; recompute(); saveGame();
-  toast(`You bought the ${PARCELS[k].name}! It’s ready to build on.`, 3500); S.landSel = null; renderLandBar(); updateHUD();
+  S.money -= price; book('land', -price); growLand(k); computeOwn(); terrainDirty = true; recompute(); saveGame();
+  toast(`You bought the ${LAND_SIDES[k]} strip! It’s ready to build on.`, 2500); if (!stripRect(k)) S.landSel = null; renderLandBar(); updateHUD();
 });
 $('landDone').addEventListener('click', closeLand);
 
