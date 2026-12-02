@@ -1459,7 +1459,7 @@ function openFacEd(fi){
   facSel = fi; const lv = facLvOf(f), cost = upCost(f);
   $('facEdTitle').textContent = `${F.icon} ${F.name}, level ${lv}`;
   $('facEdBody').innerHTML = (canTurn(f) ? `<div class="btns" style="margin:0 0 8px"><button class="btn alt sm" data-frot="1">↻ Turn it</button><span class="small muted" style="align-self:center">Golfers use the front door.</span></div>` : '') + `<div class="moods"><div class="spread" style="margin:0"><span>Earnings and effects</span><b>×${FAC_EARN[lv-1]}</b></div><div class="spread" style="margin:0"><span>Upkeep a day</span><b>${fmt(F.upkeep*FAC_UPK[lv-1])}</b></div></div>` +
-    (lv < FAC_MAX ? `<h3 class="sec">Level ${lv+1}${lv + 1 >= 4 ? (lv + 1 === 5 ? ' · Signature' : ' · Premium') : ''}</h3><p class="small">${lv + 1 >= 4 ? (lv + 1 === 5 ? 'The best in the region: golden signage, flower beds and VIP service. The biggest earnings boost.' : 'Premium finishes, flags and lighting. Earnings and effects take another big step up.') : LV_FX[f.type] || ''}</p><p class="small muted">Earnings and effects ×${FAC_EARN[lv]}, upkeep ${fmt(F.upkeep*FAC_UPK[lv])} a day.</p><div class="btns"><button class="btn" data-fu="1" ${S.money < cost ? 'disabled' : ''}>Upgrade for ${fmt(cost)}</button></div>`
+    (lv < FAC_MAX ? `<h3 class="sec">Level ${lv+1}${lv + 1 >= 4 ? (lv + 1 === 5 ? ' · Signature' : ' · Premium') : ''}</h3><p class="small">${lv + 1 >= 4 ? (lv + 1 === 5 ? 'The best in the region: golden signage, flower beds and VIP service. The biggest earnings boost.' : 'Premium finishes, flags and lighting. Earnings and effects take another big step up.') : LV_FX[f.type] || ''}</p>${UPG_TXT[f.type] ? `<p class="small"><b>New look:</b> ${UPG_TXT[f.type][lv - 1]}</p>` : ''}<p class="small muted">Earnings and effects ×${FAC_EARN[lv]}, upkeep ${fmt(F.upkeep*FAC_UPK[lv])} a day.</p><div class="btns"><button class="btn" data-fu="1" ${S.money < cost ? 'disabled' : ''}>Upgrade for ${fmt(cost)}</button></div>`
       : `<p class="small" style="color:var(--brand);font-weight:700;margin-top:10px">Fully upgraded ✓</p>`) + (f.type === 'proshop' ? shopPricingHtml() : '');
   $('facEd').classList.remove('hidden');
 }
@@ -3522,6 +3522,68 @@ function signMesh(text, bg){
   x.fillStyle = bg; x.fillRect(0, 0, 256, 72); x.fillStyle = '#fff'; x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 38);
   return new TH.Mesh(new TH.PlaneGeometry(.62, .18), new TH.MeshBasicMaterial({ map:new TH.CanvasTexture(c), side:TH.DoubleSide }));
 }
+// Driving range, all five levels. Golfers hit from the bays at the +z end toward the targets at the -z end.
+// Each level adds something you can see: 1 mats, 2 more bays and a striped range, 3 covered bays, 4 bay building and nets, 5 two-deck bays.
+const RANGE_TEE_Z = 1.95;
+const RANGE_BAYS = lv => lv >= 2 ? [-.84,-.5,-.17,.17,.5,.84] : [-.6,-.2,.2,.6];
+function rangeModel(add, lv, person, f, grp){
+  const Z = RANGE_TEE_Z, bays = RANGE_BAYS(lv), W = lv >= 2 ? 2.0 : 1.6, spec = f.spec, gold = lv >= 5;
+  const box = (c, x, y, z, w, h, d, r) => add('box', c, [x, y, z], [w, h, d], r);
+  // range surface: mowing stripes from level 2
+  if (lv >= 2) for (let i = 0; i < 6; i++) box(i % 2 ? '#7fcf5a' : '#93dc6a', 0, .012, 1.35 - i*.62, 1.9, .008, .62);
+  // targets: colored greens with flags; bigger, ringed and lit as you upgrade
+  const TG = [[0,.85,'#e2483d',.26],[-.35,-.25,'#f2bd44',.3],[.3,-1.35,'#2f6fd6',.34]];
+  if (lv >= 2) TG.push([.45,-.55,'#8e44ad',.22]); if (lv >= 3) TG.push([-.45,-1.95,'#1abc9c',.3]);
+  for (const [x, z, c, r0] of TG) { const r = r0*(lv >= 3 ? 1.2 : 1);
+    if (lv >= 4) add('cyl', gold ? '#f2bd44' : '#f4f4ef', [x,.03,z], [r + .07,.02,r + .07]);
+    add('cyl', '#b6ec7c', [x,.045,z], [r,.02,r]); add('cyl', c, [x,.06,z], [r*.45,.012,r*.45]);
+    add('cyl','#f4f4ef',[x,.22,z],[.008,.36,.008]); add('box', c, [x + .06,.36,z], [.12,.07,.01]);
+    if (lv >= 2) { box('#f4f4ef', x - r - .1, .12, z, .02, .16, .02); box('#ffffff', x - r - .1, .22, z, .1, .07, .015); } }
+  // far end: net posts, then a full net, then tall lit nets
+  const NH = lv >= 4 ? 1.35 : lv >= 2 ? 1.0 : .8;
+  for (const x of [-.95, .95]) add('cyl','#9aa3ad',[x,NH/2,-2.35],[.018,NH,.018]);
+  if (lv >= 2) { for (const y of [NH*.33, NH*.66, NH]) box('#3a4a40', 0, y, -2.35, 1.9, .012, .012); for (const x of [-.48, 0, .48]) box('#3a4a40', x, NH/2, -2.35, .01, NH, .01); }
+  // side nets along both edges of the range from level 4
+  if (lv >= 4) for (const x of [-1.02, 1.02]) { for (const z of [-1.5, -.6, .3, 1.15]) add('cyl','#9aa3ad',[x,.6,z],[.014,1.2,.014]); box('#3a4a40', x, 1.2, -.6, .012, .012, 3.5); box('#3a4a40', x, .75, -.6, .012, .012, 3.5); }
+  // level 3+: light towers behind the targets
+  if (lv >= 3) for (const x of [-1.0, 1.0]) { add('cyl','#9aa3ad',[x,.95,-2.2],[.022,1.9,.022]); box('#fff7c2', x*.96, 1.9, -2.16, .2, .1, .08); }
+  // tee line: a hitting deck, one mat per bay with a ball and a bucket
+  box('#7a6a52', 0, .035, Z, W + .2, .05, .62);
+  if (spec === 'grass') { box('#5cbf3a', 0, .07, Z, W + .1, .03, .5); for (const x of bays) for (const dz of [-.12, .02, .14]) box('#7a5a34', x - .05 + dz*.3, .088, Z + dz, .07, .004, .03); }
+  else for (const x of bays) box(lv >= 4 ? '#2f7a3a' : '#3f8a3a', x, .07, Z, .28, .02, .34);
+  for (const x of bays) { add('sphere','#ffffff',[x + .08,.1,Z],[.025,.025,.025]); add('cyl', gold ? '#1f2a44' : '#e2483d', [x - .02,.1,Z + .19], [.045,.06,.045]); add('sphere','#ffffff',[x - .02,.14,Z + .19],[.035,.02,.035]); }
+  // level 2: bay dividers and a ball dispenser behind the line
+  if (lv >= 2) { for (let i = 0; i < bays.length - 1; i++) box('#a5713f', (bays[i] + bays[i + 1])/2, .13, Z, .025, .18, .3); box('#2f6fd6', .92, .22, Z + .44, .2, .4, .16); box('#f4f4ef', .92, .32, Z + .36, .12, .08, .01); }
+  // tech specialty: a ball-tracking screen in every bay
+  if (spec === 'tech') for (const x of bays) { add('cyl','#2a2a2a',[x + .02,.18,Z + .27],[.012,.32,.012]); box('#1b1b1b', x + .02, .36, Z + .27, .2, .13, .02); box('#3fa9f5', x + .02, .36, Z + .258, .17, .1, .005); }
+  // level 3: covered bays, a roof over the hitting line on front and back posts
+  if (lv >= 3) {
+    const H = .95, posts = [-W/2 - .05, ...(lv >= 4 ? [-.33, .33] : []), W/2 + .05];
+    for (const x of posts) for (const z of [Z - .34, Z + .34]) add('cyl', lv >= 4 ? '#f4f4ef' : '#d8d8d2', [x,H/2,z], [.025,H,.025]);
+    box(lv >= 4 ? '#1f5c35' : '#2e6b3e', 0, H + .03, Z, W + .3, .05, .86, [-.08,0,0]);
+    box('#f4f4ef', 0, H - .02, Z - .43, W + .3, .08, .03);
+    for (const x of bays) { const l = box('#fff7c2', x, H - .04, Z, .1, .02, .1); l.castShadow = false; }
+  }
+  // level 4: a real bay building, back wall with a sign facing the entrance, and a ball picker driving the range
+  if (lv >= 4) {
+    box('#f3ead6', 0, .24, Z + .4, W + .3, .48, .06); box('#8a6a46', 0, .5, Z + .4, W + .34, .04, .1);
+    const sg = signMesh('DRIVING RANGE', gold ? '#1f2a44' : '#1f5c35'); sg.scale.set(1.5, 1.5, 1); sg.position.set(0, .26, Z + .44); grp.add(sg);
+    if (!gold) for (const x of [-W/2 - .02, W/2 + .02]) box('#e2483d', x, .82, Z - .43, .03, .14, .02);
+    for (const p of [[0,.05,0,'#f2bd44',[.16,.09,.12]],[0,.16,0,'#9aa3ad',[.12,.08,.1]],[0,.05,.09,'#9aa3ad',[.2,.03,.08]]]) {
+      const m = add('box', p[3], [p[0], p[1], -.7 + p[2]], p[4]); FAC_ANIM.push({ m, kind:'drift', x:0, y:p[1], amp:.65, ph:f.x*.7, dead:0 }); }
+  }
+  // level 5 signature: a second deck of bays with a glass rail, a navy and gold roof and string lights
+  if (gold) {
+    const H2 = 1.85; box('#d8d8d2', 0, .99, Z, W + .3, .06, .86);
+    for (const x of [-W/2 - .05, -.33, .33, W/2 + .05]) for (const z of [Z - .34, Z + .34]) add('cyl','#f4f4ef',[x,1.0 + (H2 - 1.0)/2,z],[.025,H2 - 1.0,.025]);
+    box('#9fd3f0', 0, 1.13, Z - .4, W + .2, .16, .015); box('#f4f4ef', 0, 1.22, Z - .4, W + .25, .02, .03);
+    box('#1f2a44', 0, H2 + .03, Z, W + .4, .06, .92, [-.08,0,0]); box('#f2bd44', 0, H2 - .02, Z - .46, W + .4, .09, .03);
+    for (let i = 0; i < 4; i++) box('#8a6a46', W/2 + .22, .12 + i*.24, Z + .3 - i*.2, .2, .04, .16);
+    for (let i = 0; i < 12; i++) { const b = add('sphere','#ffe9a0',[-W/2 + i*(W/11), H2 - .1 - Math.sin(i/11*Math.PI)*.04, Z - .47],[.022,.022,.022]); b.castShadow = false; }
+    for (const x of bays) person(x - .09, 1.02, Z, 'sit', 0);
+    for (const x of [-W/2 - .1, W/2 + .1]) { add('cyl','#d8d8d2',[x,H2 + .25,Z + .3],[.01,.5,.01]); box('#f2bd44', x + .07, H2 + .44, Z + .3, .14, .08, .01); }
+  }
+}
 function facModel(f){
   const g = new TH.Group(), lv0 = facLvOf(f);
   const couple = (x, z, who, dance) => { const p = new TH.Group(), bride = who === 'bride'; const b = new TH.Mesh(bride ? GEO.cone : GEO.cyl, mat(bride ? '#ffffff' : '#1f2a44')); b.scale.set(bride ? .09 : .05, bride ? .2 : .17, bride ? .09 : .04); b.position.y = .1; p.add(b); const hd = new TH.Mesh(GEO.sphere, mat(pick(SKIN))); hd.scale.setScalar(.045); hd.position.y = .24; p.add(hd); if (bride) { const v = new TH.Mesh(GEO.sphere, mat('#f4f4ef')); v.scale.set(.05, .04, .05); v.position.set(0, .27, -.01); p.add(v); } else { const sh = new TH.Mesh(GEO.box, mat('#ffffff')); sh.scale.set(.03, .08, .01); sh.position.set(0, .15, .04); p.add(sh); } p.position.set(x, .03, z); p.rotation.y = bride ? Math.PI/2 : -Math.PI/2; g.add(p); if (dance) FAC_ANIM.push({ m:p, kind:'dance', x, y:.03, amp:0, ph:Math.random()*6, dead:0 }); };
@@ -3623,12 +3685,12 @@ function facModel(f){
         for (const [x,z] of [[1.25,1.25],[-1.25,1.25]]) { add('cyl','#8a6a46',[x,.4,z],[.03,.8,.03]); add('cone','#2f8a3e',[x,.82,z],[.3,.12,.3],[Math.PI,0,0]); } }
       for (const z of [-.3,0,.3]) person(0, .03, z, 'swim', .75);
       break; }
-    case 'snack': add('box','#f6efe0',[0,.22,0],[.55,.44,.5]); add('box','#e2483d',[0,.5,0],[.7,.05,.66]); for (const z of [-.22,0,.22]) add('box','#ffffff',[0,.53,z],[.7,.02,.08]); add('box','#a5713f',[.3,.2,0],[.06,.06,.5]); break;
-    case 'drinks': add('box','#2f6fd6',[0,.18,0],[.42,.26,.3]); add('cyl','#d8d8d2',[0,.45,0],[.012,.55,.012]); add('cone','#f2bd44',[0,.7,0],[.42,.14,.42]); for (const x of [-.12,.12]) add('cyl','#222222',[x,.05,.17],[.05,.02,.05],[Math.PI/2,0,0]); break;
+    case 'snack': add('box','#f6efe0',[0,.22,0],[.55,.44,.5]); add('box', lv >= 5 ? UPG_NAVY : lv >= 4 ? UPG_CLUB : '#e2483d', [0,.5,0], [.7,.05,.66]); for (const z of [-.22,0,.22]) add('box', lv >= 5 ? UPG_GOLD : '#ffffff', [0,.53,z], [.7,.02,.08]); add('box','#a5713f',[.3,.2,0],[.06,.06,.5]); break;
+    case 'drinks': add('box','#2f6fd6',[0,.18,0],[.42,.26,.3]); add('cyl','#d8d8d2',[0,.45,0],[.012,.55,.012]); if (lv < 5) add('cone', lv >= 4 ? UPG_CLUB : '#f2bd44', [0,.7,0], [.42,.14,.42]); for (const x of [-.12,.12]) add('cyl','#222222',[x,.05,.17],[.05,.02,.05],[Math.PI/2,0,0]); break;
     case 'bench': add('box','#8a5a34',[0,.16,0],[.5,.04,.16]); add('box','#8a5a34',[0,.27,-.07],[.5,.14,.03]); for (const x of [-.2,.2]) add('box','#4a3a2a',[x,.08,0],[.04,.16,.14]); break;
-    case 'restroom': add('box','#dfe7ee',[0,.24,0],[.6,.48,.5]); add('pyr','#6b7a88',[0,.6,0],[.5,.24,.42]); add('box','#2f6fd6',[.301,.18,0],[.01,.3,.14]); break;
-    case 'proshop': add('box','#f6f1e4',[0,.32,0],[1.5,.64,1.4]); add('pyr','#2e6b3e',[0,.86,0],[1.25,.44,1.15]); for (const z of [-.4,.4]) add('box','#9fd3f0',[.752,.36,z],[.01,.26,.36]); add('box','#2e6b3e',[.8,.55,0],[.12,.03,1.2]); add('box','#6b4a2f',[.752,.24,0],[.01,.46,.24]); sign('PRO SHOP','#1f5c35',[.77,.74,0]); break;
-    case 'restaurant': add('box','#c98a5e',[-.15,.3,0],[1.2,.6,1.5]); add('pyr','#5a3a2e',[-.15,.8,0],[1.0,.42,1.25]); add('box','#b98b5c',[.7,.04,0],[.5,.06,1.5]);
+    case 'restroom': add('box','#dfe7ee',[0,.24,0],[.6,.48,.5]); add('pyr', lv >= 5 ? '#b87333' : lv >= 3 ? '#2e6b3e' : '#6b7a88', [0,.6,0], [.5,.24,.42]); add('box','#2f6fd6',[.301,.18,0],[.01,.3,.14]); break;
+    case 'proshop': add('box','#f6f1e4',[0,.32,0],[1.5,.64,1.4]); add('pyr', lv >= 5 ? UPG_NAVY : '#2e6b3e', [0,.86,0], [1.25,.44,1.15]); for (const z of [-.4,.4]) add('box','#9fd3f0',[.752,.36,z],[.01,.26,.36]); if (lv < 2) add('box','#2e6b3e',[.8,.55,0],[.12,.03,1.2]); add('box','#6b4a2f',[.752,.24,0],[.01,.46,.24]); sign('PRO SHOP', lv >= 5 ? UPG_NAVY : '#1f5c35', [.775,.74,0]); break;
+    case 'restaurant': add('box','#c98a5e',[-.15,.3,0],[1.2,.6,1.5]); add('pyr', lv >= 5 ? '#2f3a46' : '#5a3a2e', [-.15,.8,0], [1.0,.42,1.25]); add('box','#b98b5c',[.7,.04,0],[.5,.06,1.5]);
       for (const z of [-.45,.05,.55]) { add('cyl','#6b4a2f',[.72,.2,z],[.01,.36,.01]); add('cone','#ffffff',[.72,.4,z],[.22,.08,.22]); add('cyl','#8a5a34',[.72,.12,z],[.12,.02,.12]); }
       for (const z of [-.4,.4]) add('box','#ffd28a',[.452,.32,z],[.01,.2,.3]); sign('RESTAURANT','#7a2e24',[.46,.54,0]);
       // evening crowd: diners at each patio table and a string of lights over the patio (shown at night)
@@ -3638,9 +3700,7 @@ function facModel(f){
         for (const z of [-.72,.82]) { const po = add('cyl','#2a2f35',[.98,.31,z],[.012,.62,.012]); FAC_ANIM.push({ m:po, kind:'evelamp', dead:0 }); } }
       break;
     case 'putting': add('box','#a3e05a',[0,.03,0],[1.8,.05,1.8]); for (const [x,z,c] of [[-.5,-.4,'#e2483d'],[.4,-.2,'#f2bd44'],[-.1,.5,'#2f6fd6']]) { add('cyl','#141c16',[x,.06,z],[.05,.01,.05]); add('cyl','#f4f4ef',[x,.22,z],[.008,.32,.008]); add('box',c,[x+.06,.34,z],[.12,.07,.01]); } break;
-    case 'range': add('box','#7a6a52',[0,.04,1.95],[1.8,.06,.5]); for (const x of [-.6,-.2,.2,.6]) { add('box','#5a9a3a',[x,.08,1.95],[.25,.02,.3]); add('sphere','#ffffff',[x,.11,1.85],[.025,.025,.025]); }
-      for (const [z,c] of [[.9,'#e2483d'],[-.2,'#f2bd44'],[-1.4,'#2f6fd6']]) { add('cyl',c,[0,.05,z],[.3,.02,.3]); add('cyl','#f4f4ef',[0,.25,z],[.008,.4,.008]); }
-      for (const x of [-.95,.95]) add('cyl','#9aa3ad',[x,.6,-2.3],[.015,1.2,.015]); break;
+    case 'range': rangeModel(add, lv, person, f, g); break;
     case 'scoreboard': makeScoreboard(g, add); break;
     case 'grandstand': makeGrandstand(g, add, f); break;
     case 'windmill': {
@@ -3669,55 +3729,17 @@ function facModel(f){
       add('box','#b9b2a6',[0,.18,0],[.36,.36,.36]); add('box','#a8a194',[0,.38,0],[.42,.05,.42]);
       add('cyl','#8a6a3a',[0,.6,0],[.07,.36,.07]); add('sphere','#8a6a3a',[0,.84,0],[.07,.08,.07]);
       add('cyl','#8a6a3a',[.09,.66,0],[.02,.22,.02],[0,0,-.9]); add('cyl','#9aa3ad',[.2,.6,0],[.01,.3,.01],[0,0,.4]); break; }
-    case 'carts': add('box','#a33b2f',[0,.3,-.15],[1.6,.6,1.2]); add('pyr','#6b7a88',[0,.82,-.15],[1.35,.44,1.05]); add('box','#f4f4ef',[0,.25,.452],[.8,.42,.01]);
+    case 'carts': add('box','#a33b2f',[0,.3,-.15],[1.6,.6,1.2]); add('pyr', lv >= 4 ? UPG_CLUB : '#6b7a88', [0,.82,-.15], [1.35,.44,1.05]); add('box','#f4f4ef',[0,.25,.452],[.8,.42,.01]);
       for (const x of [-.45,.45]) { add('box','#f4f4ef',[x,.12,.75],[.24,.12,.4]); add('box','#1f5c35',[x,.42,.75],[.27,.02,.42]); } break;
   }
 
   if (lv > 1 && FACS[f.type].kind !== 'scenery' && FACS[f.type].kind !== 'club') {
-    const L3 = lv >= 3;
-    switch (f.type) {
-      case 'range':
-        for (const x of [-.95, .95]) { add('box','#5a9a3a',[x,.08,1.95],[.25,.02,.3]); add('sphere','#ffffff',[x,.11,1.85],[.025,.025,.025]); }
-        add('box','#7a6a52',[0,.035,1.95],[2.2,.05,.52]); add('box','#2f6fd6',[1.05,.2,2.3],[.16,.36,.16]);
-        if (L3) { for (const x of [-1.05, 1.05]) add('cyl','#d8d8d2',[x,.32,1.75],[.02,.62,.02]); add('box','#f4f4ef',[0,.64,1.95],[2.3,.04,.62]); add('box','#1f5c35',[0,.68,1.95],[2.3,.03,.5]);
-          for (const x of [-1.1, 1.1]) { add('cyl','#9aa3ad',[x,.9,-2.2],[.02,1.8,.02]); add('box','#fff7c2',[x,1.82,-2.16],[.14,.08,.08]); } add('cyl','#e84393',[.5,.05,-.8],[.22,.02,.22]); }
-        break;
-      case 'proshop':
-        add('box','#2e6b3e',[.86,.48,0],[.22,.03,1.25],[0,0,-.35]); add('box','#ffffff',[.92,.08,.45],[.12,.12,.18]); add('box','#e2483d',[.92,.08,-.45],[.12,.12,.18]);
-        if (L3) { add('box','#f6f1e4',[-.15,1.05,0],[1.0,.42,1.0]); add('pyr','#2e6b3e',[-.15,1.42,0],[.85,.32,.85]); for (const z of [-.25,.25]) add('box','#9fd3f0',[.352,1.05,z],[.01,.2,.22]); }
-        break;
-      case 'restaurant':
-        for (const z of [-.85, .85]) { add('cyl','#6b4a2f',[.72,.2,z],[.01,.36,.01]); add('cone','#e2483d',[.72,.4,z],[.22,.08,.22]); add('cyl','#8a5a34',[.72,.12,z],[.12,.02,.12]); }
-        if (L3) { add('box','#c98a5e',[-.25,1.0,0],[.9,.4,1.2]); add('pyr','#5a3a2e',[-.25,1.38,0],[.8,.32,1.05]); add('box','#f4f4ef',[.25,.82,0],[.1,.12,1.2]); for (const z of [-.3,.3]) add('box','#ffd28a',[.202,1.0,z],[.01,.18,.26]); }
-        break;
-      case 'snack': case 'drinks':
-        add('cyl','#8a5a34',[.36,.12,.36],[.1,.02,.1]); add('cyl','#d8d8d2',[.36,.25,.36],[.008,.4,.008]); add('cone', f.type === 'snack' ? '#f2bd44' : '#2f6fd6',[.36,.46,.36],[.24,.08,.24]);
-        if (f.type === 'drinks') add('box','#e2483d',[-.28,.13,.3],[.2,.22,.18]);
-        if (L3) { add('cyl','#8a5a34',[-.36,.12,-.36],[.1,.02,.1]); add('cyl','#d8d8d2',[-.36,.25,-.36],[.008,.4,.008]); add('cone','#e2483d',[-.36,.46,-.36],[.24,.08,.24]); add('box','#ffffff',[0,.62,0],[.5,.06,.06]); }
-        break;
-      case 'putting':
-        for (const [x,z,c] of [[.6,.55,'#1abc9c'],[-.65,-.6,'#e84393']]) { add('cyl','#141c16',[x,.06,z],[.05,.01,.05]); add('cyl','#f4f4ef',[x,.2,z],[.006,.28,.006]); add('box',c,[x+.06,.3,z],[.1,.06,.01]); }
-        if (L3) { for (const [x,z] of [[-.95,0],[.95,0]]) { add('box','#8a5a34',[x,.12,z],[.12,.04,.4]); } for (const [x,z] of [[-.95,-.95],[.95,.95]]) { add('cyl','#9aa3ad',[x,.5,z],[.015,1,.015]); add('box','#fff7c2',[x,1.0,z],[.1,.06,.06]); } }
-        break;
-      case 'carts':
-        for (const x of [-.85, .85]) { add('box','#f4f4ef',[x,.12,.8],[.24,.12,.4]); add('box','#1f5c35',[x,.42,.8],[.27,.02,.42]); }
-        if (L3) { add('box','#a33b2f',[0,.3,-.95],[1.8,.6,.3]); add('box','#f4f4ef',[.55,.25,.452],[.5,.42,.01]); add('box','#f2bd44',[0,.72,-.05],[.5,.1,.02]); }
-        break;
-      case 'bench':
-        add('cyl','#d8d8d2',[.2,.3,-.12],[.008,.6,.008]); add('cone','#2e7d4f',[.2,.6,-.12],[.32,.1,.32]);
-        if (L3) { for (const [x,z] of [[-.3,-.3],[.3,-.3],[-.3,.3],[.3,.3]]) add('cyl','#ffffff',[x,.35,z],[.02,.7,.02]); for (const z of [-.2,0,.2]) add('box','#ffffff',[0,.72,z],[.7,.03,.05]); add('ico1','#e84393',[.35,.08,.35],[.1,.08,.1]); }
-        break;
-      case 'restroom':
-        for (const z of [-.3, .3]) { add('box','#8a5a34',[.36,.06,z],[.12,.12,.12]); add('ico1','#e84393',[.36,.16,z],[.08,.06,.08]); }
-        if (L3) { add('box','#dfe7ee',[-.22,.2,0],[.3,.4,.5]); add('pyr','#2e6b3e',[0,.66,0],[.62,.24,.52]); add('cyl','#2a2a2a',[.33,.35,0],[.01,.2,.01]); add('box','#fff7c2',[.33,.47,0],[.05,.05,.05]); }
-        break;
-    }
-    if (lv >= 4 && UP_LOOK[f.type]) UP_LOOK[f.type](add, lv);
+    if (UPG[f.type]) UPG[f.type](add, lv, person);
     if (f.spec && SPEC_LOOK[f.spec]) SPEC_LOOK[f.spec](add);
-    g.scale.setScalar(1 + .03*(lv - 1));
+    if (f.type !== 'range') g.scale.setScalar(1 + .03*(lv - 1));
   }
   if ((f.wear || 0) >= 55 && FACS[f.type].kind !== 'scenery') { const hw = FACS[f.type].w/2, hh = FACS[f.type].h/2; for (const [x,z] of [[-hw*.85,-hh*.85],[hw*.85,hh*.8],[-hw*.8,hh*.85],[hw*.8,-hh*.85]]) add('ico1','#5a7a2a',[x,.06,z],[.1,.14,.1]); add('box','#5d5346',[hw*.3,.04,hh*.4],[.45,.006,.04],[0,.6,0]); add('box','#5d5346',[-hw*.25,.04,-hh*.3],[.35,.006,.03],[0,-.4,0]); }
-  if (f.rot && canTurn(f)) g.rotation.y = f.rot*Math.PI/2;
+  if (canTurn(f)) g.rotation.y = ((f.rot || 0) - (FRONT_X[f.type] ? 1 : 0))*Math.PI/2;
   const c = facCenter(f); g.position.set(W2(c.x), heightAt(c.x, c.y), Z2(c.y)); return g;
 }
 
@@ -4558,7 +4580,8 @@ function stepRangeBalls(dt){
     g.rbT = (g.rbT ?? Math.random()*2) - dt; if (g.rbT > 0) continue; g.rbT = 2.2 + Math.random()*1.2;
     let b = rangeBalls.find(b => !b.on);
     if (!b) { if (rangeBalls.length >= 16) continue; const m = new TH.Mesh(GEO.sphere, mat('#ffffff')); m.scale.setScalar(.03); scene.add(m); b = { m }; rangeBalls.push(b); }
-    const f = g.pf; Object.assign(b, { on:true, t:0, T:1.4 + Math.random()*.4, fx:g.x + .12, fy:g.y - .15, tx:f.x + .4 + Math.random()*1.2, ty:f.y + .3 + Math.random()*2.6, apex:.9 + Math.random()*.4 });
+    const f = g.pf, c = facCenter(f), s = f.rot === 2 ? -1 : 1, lv = facLvOf(f), far = Math.random();
+    Object.assign(b, { on:true, t:0, T:1.3 + far*.5, fx:g.pball ? g.pball.x : g.x + .12, fy:g.pball ? g.pball.y : g.y - .15, tx:c.x + (Math.random() - .5)*(lv >= 2 ? 1.5 : 1.1), ty:c.y + s*(1.1 - far*3.4), apex:.9 + far*.6 });
   }
   for (const b of rangeBalls) {
     if (!b.on) { b.m.visible = false; continue; }
@@ -4570,7 +4593,10 @@ function stepRangeBalls(dt){
 // Where a golfer stands to practice: a bay at the range, a spot on the putting green.
 function practiceSpot(g, f){
   const others = S.golfers.filter(o => o !== g && o.state === 'practice' && o.pf === f).length, i = others % 4;
-  if (f.type === 'range') return { x: f.x + 1 + [-.6, -.2, .2, .6][i], y: f.y + 4.3, face: Math.PI };
+  if (f.type === 'range') { // stand side-on at a bay, ball teed up beside you, hitting toward the targets
+    const bays = RANGE_BAYS(facLvOf(f)), c = facCenter(f), s = f.rot === 2 ? -1 : 1, bx = bays[S.golfers.filter(o => o !== g && o.state === 'practice' && o.pf === f).length % bays.length];
+    g.pball = { x: c.x + s*(bx + .08), y: c.y + s*RANGE_TEE_Z };
+    return { x: g.pball.x - s*.17, y: g.pball.y, face: s > 0 ? Math.PI/2 : -Math.PI/2 }; }
   if (f.type === 'putting') return { x: f.x + .5 + (i % 2), y: f.y + .55 + Math.floor(i/2)*.9, face: Math.random()*6.28 };
   return null;
 }
@@ -6197,26 +6223,92 @@ function animateAnimal(a, dd, y, now){
   m.position.y = y + bob; m.rotation.set(pitch, a.head + sway, roll); m.scale.set(a.bs*(2 - sy)**.5, a.bs*sy, a.bs*(2 - sy)**.5);
 }
 
-// signature looks at levels 4 and 5, different for each facility
-const UP_LOOK = {
-  snack:(add, lv) => { for (const sx of [-1, 1]) { add('cyl','#8a5a34',[sx*.38,.12,.38],[.09,.02,.09]); add('cyl','#d8d8d2',[sx*.38,.25,.38],[.008,.4,.008]); add('cone', lv >= 5 ? '#f2bd44' : '#2f6fd6', [sx*.38,.46,.38], [.2,.07,.2]); }
-    if (lv >= 5) { add('box','#1f2a44',[0,.78,0],[.62,.16,.04]); for (let i=0;i<7;i++) add('sphere','#ffd76a',[-.3 + i*.1,.62,.36],[.018,.018,.018]); } },
-  drinks:(add, lv) => { add('box','#d8d8d2',[.3,.15,-.25],[.18,.3,.18]); for (const x of [-.25,0,.25]) add('cyl','#8a5a34',[x,.12,.32],[.04,.24,.04]);
-    if (lv >= 5) { for (const [x,z] of [[-.3,-.3],[.3,-.3],[-.3,.3],[.3,.3]]) add('cyl','#8a5a34',[x,.32,z],[.022,.64,.022]); add('cone','#d9b56a',[0,.76,0],[.52,.22,.52]); } },
-  bench:(add, lv) => { for (const [x,z] of [[-.4,-.25],[.4,-.25],[-.4,.25],[.4,.25]]) add('cyl','#f4f4ef',[x,.35,z],[.02,.7,.02]); for (const z of [-.25,0,.25]) add('box','#f4f4ef',[0,.7,z],[.9,.03,.05]);
-    if (lv >= 5) { for (const x of [-.45,.45]) { add('box','#b08560',[x,.1,.38],[.18,.2,.18]); add('sphere','#e85d9a',[x,.24,.38],[.1,.07,.1]); } add('cyl','#2a2a2a',[0,.45,.42],[.012,.9,.012]); add('sphere','#fff7c2',[0,.9,.42],[.05,.05,.05]); } },
-  restroom:(add, lv) => { add('box','#a8563a',[0,.03,0],[.95,.06,.95]); for (const sx of [-1, 1]) add('ico1','#3e8a3a',[sx*.42,.12,.42],[.12,.1,.12]);
-    if (lv >= 5) { add('pyr','#b87333',[0,.78,0],[.62,.22,.62]); add('cyl','#2a2a2a',[.45,.35,.45],[.012,.7,.012]); add('sphere','#fff7c2',[.45,.72,.45],[.045,.045,.045]); } },
-  proshop:(add, lv) => { add('box','#9fd3f0',[0,.32,.97],[1.3,.4,.02]); add('cyl','#d8d8d2',[.85,.7,.85],[.015,1.4,.015]); add('box', lv >= 5 ? '#f2bd44' : '#e2483d', [.97,1.28,.85], [.24,.15,.01]);
-    if (lv >= 5) { add('box','#f6f1e4',[0,1.32,-.2],[1.3,.45,1.1]); add('box','#9fd3f0',[0,1.32,.36],[1.2,.3,.02]); add('box','#1f2a44',[0,1.6,-.2],[1.4,.06,1.2]); } },
-  range:(add, lv) => { add('box', lv >= 5 ? '#1f2a44' : '#2e6b3e', [-.75,.75,0], [.55,.05,4.6]); for (const z of [-2.2,-1.1,0,1.1,2.2]) add('cyl','#d8d8d2',[-.5,.38,z],[.02,.75,.02]);
-    if (lv >= 5) { add('box','#f4f4ef',[-.75,1.15,0],[.55,.04,4.6]); for (const z of [-2.2,0,2.2]) add('cyl','#d8d8d2',[-.5,.95,z],[.02,.4,.02]); for (const [x,z] of [[.4,-1.2],[.6,.4],[.35,1.6]]) { add('cyl','#bff293',[x,.03,z],[.25,.02,.25]); add('cyl','#d8d8d2',[x,.2,z],[.008,.34,.008]); add('box','#e2483d',[x + .06,.33,z],[.12,.07,.01]); } } },
-  putting:(add, lv) => { for (const sx of [-1, 1]) { add('box','#8a5a34',[sx*1.05,.1,0],[.12,.05,.5]); add('cyl','#2a2a2a',[sx*1.05,.5,.8],[.015,1,.015]); add('box','#fff7c2',[sx*1.05,1.0,.8],[.08,.05,.08]); }
-    if (lv >= 5) { add('cyl','#ead8a0',[.55,.03,.55],[.3,.02,.22]); add('box','#17301f',[0,.55,-1.05],[.9,.35,.04]); add('box','#ffd23f',[0,.6,-1.02],[.7,.08,.01]); for (const [x,z] of [[-.4,.2],[.3,-.35]]) { add('cyl','#f4f4ef',[x,.2,z],[.006,.34,.006]); add('box','#e2483d',[x + .05,.33,z],[.1,.06,.01]); } } },
-  carts:(add, lv) => { add('box','#1f2a44',[0,1.02,0],[1.6,.03,1.6],[.12,0,0]); for (let i=0;i<4;i++) add('box','#3f6fa8',[-.6 + i*.4,1.06,0],[.36,.01,1.5],[.12,0,0]);
-    if (lv >= 5) { for (const x of [-.6,.6]) { add('box','#d8d8d2',[x,.25,1.05],[.12,.5,.12]); add('box','#4fbf5a',[x,.42,1.12],[.08,.08,.01]); } for (const x of [-.4,0,.4]) { add('box','#f4f4ef',[x,.1,-1.05],[.24,.12,.36]); add('box','#1f5c35',[x,.3,-1.05],[.27,.02,.38]); } } },
-  restaurant:(add, lv) => { add('box','#c9b08a',[0,.03,1.05],[1.8,.06,.5]); for (const x of [-.6,0,.6]) { add('cyl','#d8d8d2',[x,.28,1.05],[.01,.5,.01]); add('cone', lv >= 5 ? '#1f2a44' : '#e2483d', [x,.55,1.05], [.22,.08,.22]); add('cyl','#8a5a34',[x,.12,1.05],[.12,.02,.12]); }
-    if (lv >= 5) { add('box','#9fd3f0',[0,1.42,0],[1.6,.12,1.6]); for (let i=0;i<10;i++) add('sphere','#ffd76a',[-.75 + i*.166,1.55,.8],[.02,.02,.02]); add('cone','#2f8a3e',[.7,1.6,-.7],[.18,.3,.18]); } }
+// ---------- facility upgrade looks ----------
+// Every level adds something you can see from the normal camera. The pattern is the same for each facility:
+// 2 = more of the basics, 3 = a bigger building or a second feature, 4 = Premium (club green, paving, lamps, flag),
+// 5 = Signature (navy and gold, flower beds, gold sign, lights). Buildings face +x (their front door), carts face +z.
+const FRONT_X = { snack:1, restroom:1, proshop:1, restaurant:1, halfway:0 }; // models whose front door is on +x
+const UPG_GOLD = '#f2bd44', UPG_NAVY = '#1f2a44', UPG_CLUB = '#1f5c35', UPG_PAVE = '#d9cbb0';
+const upgUmbrella = (add, x, z, c, r = .24) => { add('cyl','#8a5a34',[x,.12,z],[.1,.02,.1]); add('cyl','#d8d8d2',[x,.27,z],[.008,.42,.008]); add('cone', c, [x,.48,z], [r,.08,r]); };
+const upgLamp = (add, x, z, h = .7) => { add('cyl','#2a2f35',[x,h/2,z],[.012,h,.012]); const b = add('sphere','#fff7c2',[x,h + .02,z],[.045,.045,.045]); b.castShadow = false; };
+const upgPlanter = (add, x, z, c = '#e85d9a') => { add('box','#b08560',[x,.07,z],[.16,.14,.16]); add('ico1', c, [x,.17,z], [.09,.07,.09]); };
+const upgFlag = (add, x, z, c, h = 1.2) => { add('cyl','#d8d8d2',[x,h/2,z],[.012,h,.012]); add('box', c, [x,h - .08,z + .09], [.01,.1,.17]); };
+const upgLights = (add, x0, z0, x1, z1, y, n) => { for (let i = 0; i < n; i++) { const k = i/(n - 1), b = add('sphere','#ffe9a0',[x0 + (x1 - x0)*k, y - Math.sin(k*Math.PI)*.04, z0 + (z1 - z0)*k],[.02,.02,.02]); b.castShadow = false; } };
+// what each level adds to the model, shown on the upgrade card (index 0 = level 2)
+const UPG_TXT = {
+  range:['six bays with dividers, a striped range and more targets','a roof over the bays and light towers','a bay building with a sign, side nets and a ball picker','a second deck of bays, navy and gold roof, string lights'],
+  snack:['a patio table and a menu board','a giant hot dog on the roof and a second table','a club-green roof, paved patio and a lamp','navy and gold roof, flowers and string lights'],
+  drinks:['a cooler and a shaded table','an ice tub of drinks and pennant flags','a paved patio with bar stools','a thatched beverage hut'],
+  bench:['shade and a trash can','a white pergola and flowers','vines, paving and a lamp','gold plaque, flowers and a birdbath'],
+  restroom:['flower boxes by the door','a green roof, wash basin and lamp','a brick patio, hedges and a skylight','a copper roof with gold trim'],
+  proshop:['an awning and sale displays out front','a second floor','a paved entrance, topiaries and a flag','navy roof, gold sign, lamps and flower bed'],
+  putting:['two more cups','benches on both sides','a fringe collar, bunker, ball station and lights','a leaderboard and flower border'],
+  carts:['two more carts','a carport over the cart line','solar panels and a paved apron','charging posts, gold sign and a flag'],
+  restaurant:['two more patio tables','a second-floor dining room','a hedge row and a canvas patio awning','red carpet, gold rope, gold sign and lamps']
+};
+const UPG = {
+  snack:(add, lv) => {
+    upgUmbrella(add, .42, .36, lv >= 5 ? UPG_GOLD : lv >= 4 ? UPG_CLUB : '#f2bd44');                                   // 2: a table out front
+    add('box', UPG_NAVY, [.44,.1,-.34], [.04,.2,.16], [0,0,-.2]); add('box','#ffffff',[.465,.12,-.34],[.005,.12,.12],[0,0,-.2]); // 2: menu board
+    if (lv >= 3) { add('cyl','#e8b26a',[0,.64,0],[.08,.44,.08],[Math.PI/2,0,0]); add('cyl','#c0532f',[0,.69,0],[.05,.52,.05],[Math.PI/2,0,0]); add('box','#ffd23f',[0,.735,0],[.02,.01,.36]); // 3: giant hot dog on the roof
+      add('cyl','#d8d8d2',[0,.56,0],[.02,.1,.02]); upgUmbrella(add, -.36, .42, lv >= 5 ? UPG_GOLD : lv >= 4 ? UPG_CLUB : '#2f6fd6', .2); }
+    if (lv >= 4) { add('box', UPG_PAVE, [.05,.012,0], [1.05,.02,1.05]); upgLamp(add, .48, -.06, .62); }                    // 4: paved patio and a lamp
+    if (lv >= 5) { for (const x of [-.355,.355]) add('box', UPG_GOLD, [x,.5,0], [.02,.07,.68]); add('ico1', UPG_GOLD, [0,.82,0], [.06,.06,.06]); upgPlanter(add, -.4, -.4); upgPlanter(add, .4, -.08, '#f2bd44'); upgLights(add, .36,-.33,.36,.33,.5,6); }
+  },
+  drinks:(add, lv) => {
+    add('box','#e2483d',[-.36,.11,.34],[.18,.2,.16]); add('box','#ffffff',[-.36,.215,.34],[.19,.02,.17]);                // 2: cooler
+    upgUmbrella(add, .36, -.36, lv >= 5 ? UPG_GOLD : lv >= 4 ? UPG_CLUB : '#2f6fd6', .2);
+    if (lv >= 3) { add('box','#a5713f',[-.3,.12,-.3],[.26,.24,.2]); add('box','#7fdcf5',[-.3,.25,-.3],[.24,.03,.18]);      // 3: ice tub of bottles and a pennant string
+      for (let i = 0; i < 5; i++) add('cyl', ['#4fbf5a','#e2483d','#f2bd44','#2f6fd6','#ffffff'][i], [-.4 + i*.05,.3,-.3], [.018,.08,.018]);
+      for (let i = 0; i < 6; i++) add('cone', ['#e2483d','#f2bd44','#2f6fd6'][i % 3], [.42,.66 - Math.sin(i/5*Math.PI)*.05,-.4 + i*.16], [.03,.06,.03], [Math.PI,0,0]); add('cyl','#d8d8d2',[.42,.35,-.48],[.008,.7,.008]); add('cyl','#d8d8d2',[.42,.35,.42],[.008,.7,.008]); }
+    if (lv >= 4) { add('box', UPG_PAVE, [0,.012,0], [1.05,.02,1.05]); for (const z of [.08,.3]) { add('cyl','#d8d8d2',[.3,.12,z],[.012,.24,.012]); add('cyl', UPG_CLUB, [.3,.25,z], [.07,.02,.07]); } } // 4: patio and bar stools
+    if (lv >= 5) { for (const [x,z] of [[-.46,-.46],[.46,-.46],[-.46,.46],[.46,.46]]) add('cyl','#8a5a34',[x,.45,z],[.024,.9,.024]); // 5: a thatched beverage hut over everything
+      add('cone','#d9b56a',[0,1.0,0],[.72,.26,.72]); add('cone','#c79a4a',[0,.9,0],[.76,.05,.76]); add('box', UPG_NAVY, [.5,.82,0], [.02,.1,.4]); add('box', UPG_GOLD, [.51,.82,0], [.01,.05,.3]); upgPlanter(add, .46, .2, '#f2bd44'); }
+  },
+  bench:(add, lv) => {
+    add('cyl','#4a5a52',[-.36,.1,.24],[.06,.2,.06]); add('cyl','#2a2f35',[-.36,.2,.24],[.065,.01,.065]);                   // 2: trash can
+    if (lv < 3) { add('cyl','#d8d8d2',[.2,.3,-.18],[.008,.6,.008]); add('cone','#2e7d4f',[.2,.6,-.18],[.32,.1,.32]); }   // 2: shade umbrella
+    if (lv >= 3) { for (const [x,z] of [[-.34,-.28],[.34,-.28],[-.34,.2],[.34,.2]]) add('cyl','#ffffff',[x,.36,z],[.02,.72,.02]); // 3: a pergola over the bench
+      for (const z of [-.28,.2]) add('box','#ffffff',[0,.72,z],[.78,.03,.04]); for (let i = 0; i < 5; i++) add('box','#ffffff',[-.3 + i*.15,.75,-.04],[.03,.025,.6]); upgPlanter(add, .38, .34); }
+    if (lv >= 4) { add('box', UPG_PAVE, [0,.012,0], [1.0,.02,.9]); for (let i = 0; i < 4; i++) add('ico1','#3e8a3a',[-.3 + i*.2,.79,-.04 + (i % 2)*.12],[.11,.06,.13]); upgLamp(add, .42, -.38, .66); } // 4: vines, paving, lamp
+    if (lv >= 5) { upgPlanter(add, -.38, -.38, '#f2bd44'); add('box', UPG_GOLD, [0,.04,.27], [.24,.06,.02]); add('cyl','#cfc8bb',[.4,.12,.1],[.1,.24,.1]); add('cyl','#7fdcf5',[.4,.245,.1],[.09,.01,.09]); } // 5: flowers, plaque, birdbath
+  },
+  restroom:(add, lv) => {
+    for (const z of [-.3, .3]) upgPlanter(add, .4, z);                                                                     // 2: flower boxes by the door
+    if (lv >= 3) { add('box','#ffffff',[.1,.14,-.4],[.24,.04,.12]); add('cyl','#d8d8d2',[.1,.07,-.4],[.03,.14,.03]); add('box','#9fd3f0',[.1,.28,-.44],[.18,.14,.01]); upgLamp(add, .42, .08, .6); } // 3: wash basin and lamp
+    if (lv >= 4) { add('box','#a8563a',[0,.012,0],[1.0,.02,.95]); for (const sx of [-1, 1]) add('ico1','#3e8a3a',[-.42,.12,sx*.4],[.12,.1,.12]); add('box','#9fd3f0',[0,.66,0],[.18,.02,.18]); } // 4: brick patio, hedges, skylight
+    if (lv >= 5) { add('box', UPG_GOLD, [.305,.4,0], [.01,.06,.16]); add('box', UPG_GOLD, [0,.485,0], [.62,.02,.52]); upgPlanter(add, -.4, 0, '#f2bd44'); }  // 5: gold trim and door plate
+  },
+  proshop:(add, lv) => {
+    add('box', lv >= 5 ? UPG_NAVY : lv >= 4 ? UPG_CLUB : '#2e6b3e', [.88,.5,0], [.26,.03,1.3], [0,0,-.35]);            // 2: front awning
+    add('box','#ffffff',[.98,.1,.5],[.14,.2,.2]); add('box','#e2483d',[.98,.1,-.5],[.14,.2,.2]);                            // 2: sale displays
+    for (const z of [.44,.56]) add('cyl','#1f2a44',[.98,.27,z],[.02,.16,.02]);
+    if (lv >= 3) { add('box','#f6f1e4',[-.15,1.05,0],[1.0,.42,1.0]); add('pyr', lv >= 5 ? UPG_NAVY : '#2e6b3e', [-.15,1.42,0], [.85,.32,.85]); for (const z of [-.25,.25]) add('box','#9fd3f0',[.352,1.05,z],[.01,.2,.22]); } // 3: second floor
+    if (lv >= 4) { add('box', UPG_PAVE, [.95,.012,0], [.35,.02,1.7]); for (const z of [-.25,.25]) { add('cyl','#b08560',[.92,.08,z],[.07,.14,.07]); add('sphere','#2f8a3e',[.92,.28,z],[.1,.14,.1]); } upgFlag(add, .95, .78, lv >= 5 ? UPG_GOLD : '#e2483d'); } // 4: paved entrance, topiaries, flag
+    if (lv >= 5) { add('box', UPG_GOLD, [.77,.74,0], [.01,.24,.72]); add('box', UPG_GOLD, [0,.66,0], [1.54,.03,1.44]); for (const z of [-.62,.62]) upgLamp(add, 1.0, z, .7); for (const z of [-.45,-.3,.3,.45]) add('ico1', z > 0 ? '#e85d9a' : UPG_GOLD, [.82,.06,z], [.07,.05,.07]); } // 5: gold sign plate, trim, lamps, flower bed
+  },
+  putting:(add, lv) => {
+    for (const [x,z,c] of [[.6,.55,'#1abc9c'],[-.65,-.6,'#e84393']]) { add('cyl','#141c16',[x,.06,z],[.05,.01,.05]); add('cyl','#f4f4ef',[x,.2,z],[.006,.28,.006]); add('box',c,[x+.06,.3,z],[.1,.06,.01]); } // 2: two more cups
+    if (lv >= 3) for (const [x,z] of [[-.95,0],[.95,0]]) { add('box','#8a5a34',[x,.12,z],[.12,.04,.45]); for (const dz of [-.18,.18]) add('box','#4a3a2a',[x,.06,z + dz],[.1,.1,.03]); } // 3: benches on both sides
+    if (lv >= 4) { add('box','#6fbf4a',[0,.02,0],[2.0,.03,2.0]); add('cyl','#ead8a0',[.7,.035,-.7],[.26,.02,.2]); add('box','#2a2f35',[-.75,.12,.8],[.18,.2,.1]); for (let i = 0; i < 5; i++) add('sphere','#ffffff',[-.83 + i*.04,.23,.8],[.02,.02,.02]); // 4: fringe collar, bunker, ball station, lights
+      for (const [x,z] of [[-.95,-.95],[.95,.95]]) { add('cyl','#9aa3ad',[x,.5,z],[.015,1,.015]); add('box','#fff7c2',[x,1.0,z],[.1,.06,.06]); } }
+    if (lv >= 5) { for (const x of [-.4,.4]) add('cyl','#2a2f35',[x,.3,-1.0],[.015,.6,.015]); add('box', UPG_NAVY, [0,.55,-1.0], [.9,.3,.04]); add('box', UPG_GOLD, [0,.6,-.975], [.7,.07,.01]); // 5: leaderboard on posts, flower border
+      for (let i = 0; i < 8; i++) add('ico1', i % 2 ? '#e85d9a' : UPG_GOLD, [-.9 + i*.26,.06,1.0], [.07,.05,.07]); }
+  },
+  carts:(add, lv) => {
+    for (const x of [-.85, .85]) { add('box','#f4f4ef',[x,.12,.8],[.24,.12,.4]); add('box','#1f5c35',[x,.42,.8],[.27,.02,.42]); }   // 2: two more carts
+    if (lv >= 3) { for (const x of [-.98, .98]) add('cyl','#d8d8d2',[x,.3,.98],[.02,.6,.02]); add('box', lv >= 5 ? UPG_NAVY : '#6b7a88', [0,.6,.78], [2.05,.04,.5], [-.12,0,0]); } // 3: a carport over the line of carts
+    if (lv >= 4) { for (let i = 0; i < 4; i++) add('box','#3f6fa8',[-.75 + i*.5,.635,.78],[.44,.01,.42],[-.12,0,0]); add('box','#1f2a44',[0,.62,.78],[2.0,.01,.46],[-.12,0,0]); // 4: solar panels on the carport, paved apron
+      add('box','#5a5f66',[0,.012,.78],[2.1,.02,.5]); }
+    if (lv >= 5) { for (const x of [-.55,.55]) { add('box','#d8d8d2',[x,.2,1.04],[.1,.4,.08]); add('box','#4fbf5a',[x,.3,1.085],[.07,.07,.01]); } add('box', UPG_GOLD, [0,.5,.455], [.9,.1,.02]); add('box', UPG_NAVY, [0,.5,.46], [.7,.06,.01]); upgFlag(add, -.95, -.85, UPG_GOLD, 1.3); } // 5: chargers, gold sign, flag
+  },
+  restaurant:(add, lv) => {
+    for (const z of [-.85, .85]) upgUmbrella(add, .72, z, lv >= 5 ? UPG_NAVY : '#e2483d', .22);                             // 2: two more patio tables
+    if (lv >= 3) { add('box','#c98a5e',[-.25,1.0,0],[.9,.4,1.2]); add('pyr', lv >= 5 ? '#2f3a46' : '#5a3a2e', [-.25,1.38,0], [.8,.32,1.05]); add('box','#f4f4ef',[.25,.82,0],[.1,.12,1.2]); for (const z of [-.3,.3]) add('box','#ffd28a',[.202,1.0,z],[.01,.18,.26]); } // 3: second floor dining room
+    if (lv >= 4) { for (let i = 0; i < 7; i++) add('ico1','#3e8a3a',[1.0,.1,-.9 + i*.3],[.09,.1,.13]); add('box', UPG_CLUB, [.64,.68,0], [.5,.02,2.0], [0,0,-.12]); for (const z of [-.98,.98]) add('cyl','#d8d8d2',[.88,.34,z],[.015,.68,.015]); } // 4: hedge row and a canvas awning over the patio
+    if (lv >= 5) { add('box','#a8291f',[1.05,.01,0],[.4,.01,.3]); for (const z of [-.24,.24]) { add('cyl', UPG_GOLD, [1.12,.15,z], [.012,.3,.012]); } add('box', UPG_GOLD, [1.12,.3,0], [.01,.01,.48]); // 5: red carpet, gold rope, gold sign and lamps
+      add('box', UPG_GOLD, [.465,.54,0], [.01,.24,.7]); for (const z of [-.7,.7]) upgLamp(add, 1.08, z, .62); }
+  }
 };
 const FAC_ANIM = [];
 function stepFacAnim(now){
@@ -6275,12 +6367,12 @@ const specOf = t => { const f = S.facilities.find(f => f.type === t && f.spec); 
 const specEarn = t => SPEC_EARN[specOf(t)] || 1;
 const specName = k => { for (const L of Object.values(SPECS)) for (const [id, n] of L) if (id === k) return n; return ''; };
 const SPEC_LOOK = {
-  steak:add => { add('box','#4a2a1e',[0,.85,1.0],[.9,.18,.04]); add('box','#e2483d',[0,.62,1.0],[1.6,.04,.25],[.3,0,0]); add('box','#f2bd44',[0,.85,1.03],[.6,.06,.01]); },
-  sports:add => { add('box','#1b1b1b',[.6,.75,1.0],[.5,.3,.03]); add('box','#3fa9f5',[.6,.75,1.02],[.44,.24,.01]); add('box','#4fbf5a',[-.4,.88,1.0],[.6,.1,.02]); },
-  tech:add => { for (const z of [-1.8,-.9,0,.9,1.8]) add('box','#3fa9f5',[-.95,.3,z],[.02,.25,.5]); },
-  grass:add => { add('box','#5cbf3a',[-.6,.05,0],[.5,.02,4.6]); for (const z of [-1.5,-.5,.5,1.5]) add('box','#7a5a34',[-.6,.065,z],[.12,.005,.06]); },
-  lux:add => { add('box','#1b1b1b',[0,.55,1.0],[1.4,.05,.25],[.3,0,0]); add('box','#d4af37',[0,.72,1.0],[.8,.12,.03]); },
-  outlet:add => { for (const x of [-.5,.5]) add('box','#e2483d',[x,.45,1.0],[.4,.18,.02]); add('box','#f2bd44',[0,.8,1.0],[1.0,.1,.02]); }
+  steak:add => { add('box','#4a2a1e',[.47,.78,0],[.04,.16,.8]); add('box','#f2bd44',[.495,.78,0],[.01,.06,.55]); add('box','#7a1f1a',[.58,.5,0],[.26,.03,1.35],[0,0,-.3]); },
+  sports:add => { add('box','#1b1b1b',[.47,.4,.55],[.03,.24,.36]); add('box','#3fa9f5',[.49,.4,.55],[.01,.19,.3]); add('box','#4fbf5a',[.47,.78,0],[.03,.12,.9]); add('box','#ffffff',[.49,.78,0],[.01,.04,.6]); },
+  tech:() => {},
+  grass:() => {},
+  lux:add => { add('box','#1b1b1b',[.9,.5,0],[.3,.035,1.34],[0,0,-.35]); add('box','#d4af37',[.765,.74,0],[.01,.26,.76]); for (const z of [-.18,.18]) add('box','#d4af37',[.78,.1,z],[.04,.2,.04]); },
+  outlet:add => { for (const z of [-.4,.4]) add('box','#e2483d',[.765,.36,z],[.01,.2,.3]); add('box','#f2bd44',[.78,.56,0],[.01,.06,1.2]); for (const z of [-.75,.75]) add('box','#f2bd44',[.95,.15,z],[.2,.3,.02]); }
 };
 // wear: facilities age, earn less, and look tired until renovated
 const facCond = f => { const w = f.wear || 0; return w > 40 ? Math.max(.5, 1 - (w - 40)/120) : 1; };
