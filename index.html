@@ -879,6 +879,25 @@ h3.sec .gi{width:26px;height:26px}
 .onrow.clubcard{flex-wrap:wrap}.onrow.clubcard .unisvg{flex:0 0 auto}.onrow.clubcard .ot b{white-space:normal}
 .onrow.clubcard .ob.aib{flex-wrap:wrap}
 
+#range3{position:fixed;inset:0;z-index:40;background:#bfe3f5;touch-action:none;-webkit-user-select:none;user-select:none}
+#rg3cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#rgHud{position:absolute;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:6px;align-items:flex-start;pointer-events:none}
+#rgHud>div{background:rgba(14,34,22,.84);color:#fff;border-radius:12px;padding:7px 12px;font-size:14px}
+.rgh2{display:flex;gap:12px;align-items:center}
+.rgpts{font-size:22px;font-weight:800;color:#ffd23f}.rgpts small{font-size:12px;color:#fff;opacity:.8;margin-left:2px}
+.rgwind{font-weight:700}
+.rgmsg{font-weight:700}
+#rgBar{position:absolute;left:0;right:0;bottom:0;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(0deg,rgba(14,34,22,.88),rgba(14,34,22,.55) 70%,transparent)}
+#rgMeter{width:100%;height:52px;display:block}
+.rgbtns{display:flex;gap:10px;margin-top:6px}.rgbtns .btn{flex:0 0 auto}.rgbtns #rgSwing{flex:1;font-size:18px;min-height:54px}
+#rgSheet{position:absolute;left:0;right:0;bottom:0;max-height:70vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));max-width:620px;margin:0 auto}
+@media (min-width:700px){#rgSheet{bottom:16px;border-radius:20px}}
+.rgfocus .btn.on{outline:3px solid var(--g-gold,#e8b93a)}
+.rglv{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px}
+.rgmed{font-size:15px}
+body.inrange #tools,body.inrange .hud{visibility:hidden}
+@media (max-height:500px){#rgMeter{height:38px}.rgbtns #rgSwing{min-height:44px;font-size:16px}.rgbtns .btn{min-height:44px}#rgBar{padding-top:4px}
+#rgSheet{max-height:94vh;bottom:6px;border-radius:20px;padding:12px 14px}.rgfocus{grid-template-columns:repeat(5,1fr)}.rgfocus .btn small{display:none}.rghelp{display:none}#rgSheet h2{font-size:20px}}
 .ccrow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 4px}
 .ccond{background:var(--chip);border-radius:10px;padding:7px 6px;text-align:center;display:flex;flex-direction:column;gap:2px}
 .ccond span{font-size:11px;opacity:.7;font-weight:600}
@@ -1012,13 +1031,12 @@ button.mline{cursor:pointer}
   <div class="btns"><button class="btn" id="clubClose">Back to the course</button></div>
 </div></div>
 
-<div id="rangeOv" class="overlay hidden"><div class="card rangecard">
-  <div class="spread" style="margin:0 0 6px"><h2 style="margin:0">🎯 Range practice</h2><span id="rgInfo" class="small muted"></span></div>
-  <div id="rgPick"></div>
-  <canvas id="rgCv" class="rangecv hidden"></canvas>
-  <div id="rgMsg" class="small" style="min-height:20px;margin:6px 0 0"></div>
-  <div class="btns"><button class="btn hidden" id="rgSwing">Hold to swing</button><button class="btn alt" id="rgClose">Done</button></div>
-</div></div>
+<div id="range3" class="hidden">
+  <canvas id="rg3cv"></canvas>
+  <div id="rgHud" class="hidden"></div>
+  <div id="rgBar" class="hidden"><canvas id="rgMeter"></canvas><div class="rgbtns"><button class="btn alt" id="rgDone">Stop</button><button class="btn" id="rgSwing">Hold to swing</button></div></div>
+  <div id="rgSheet" class="card hidden"></div>
+</div>
 
 <div id="prof" class="overlay hidden"><div class="card">
   <div class="phead"><div id="profAvatar"></div><div class="pinfo"><input id="pName" maxlength="24" aria-label="Member name" autocomplete="off" autocapitalize="words"><div id="pSub" class="small muted"></div></div></div>
@@ -5428,112 +5446,244 @@ function attentionHtml(){
   return `<div class="attn"><h3 class="sec" style="margin-top:0">🔴 Needs your attention</h3>` + items.map(a => `<div class="attnrow"><span>${a.icon} ${esc(a.text)}</span><button class="btn alt sm" data-gotab="${a.tab}">${a.btn}</button></div>`).join('') + `</div>`;
 }
 
-// ---------- range practice (v101) ----------
-// Your pro hits 10 balls at range targets. Hold to build power, release, then tap when the needle crosses the middle.
-// Every ball earns XP in that skill, more for good ones. 1 session a day (2 with a level 3+ range).
+// ---------- range practice (v105: 3D driving range) ----------
+// You stand on the range in 3D and hit 10 balls at target greens. Hold to build power, let go, then tap when the
+// needle is in the green. Each focus has three levels (Bronze, Silver, Gold): smaller targets and more wind as you
+// go up. Score the points the level asks for to pass it and earn a medal, coins and bonus XP. Every ball still
+// earns XP in that skill. Sessions a day: 2, or 3 with a level 3+ range.
 const RG_FOCUS = [
-  { k:'dr', name:'Driver', max:265, tg:[200, 225, 250, 275], unit:'yds' },
-  { k:'ir', name:'Irons', max:180, tg:[120, 140, 160, 180], unit:'yds' },
-  { k:'ch', name:'Wedges', max:105, tg:[40, 60, 80, 100], unit:'yds' },
-  { k:'sd', name:'Bunker', max:42, tg:[12, 20, 28, 36], unit:'yds', sand:true },
+  { k:'dr', name:'Driver', max:265, tg:[200, 225, 250, 275], unit:'yds', roll:.07, ap:28 },
+  { k:'ir', name:'Irons', max:180, tg:[120, 140, 160, 180], unit:'yds', roll:.03, ap:30 },
+  { k:'ch', name:'Wedges', max:105, tg:[40, 60, 80, 100], unit:'yds', roll:.012, ap:24 },
+  { k:'sd', name:'Bunker', max:42, tg:[12, 20, 28, 36], unit:'yds', sand:true, roll:.008, ap:9 },
   { k:'pt', name:'Putting', max:36, tg:[5, 10, 18, 28], unit:'ft', putt:true, need:'putting' }
 ];
-let RG = null;
-const rgLeft = () => { const p = S.pro; if (p.rgDay !== S.day) return 1 + (typeLv('range') >= 3 ? 1 : 0); return Math.max(0, 1 + (typeLv('range') >= 3 ? 1 : 0) - (p.rgN || 0)); };
+const RG_LV = [
+  { name:'Bronze', icon:'🥉', need:12, k:1.35, wind:0, coins:4, xp:8 },
+  { name:'Silver', icon:'🥈', need:16, k:1, wind:7, coins:8, xp:14 },
+  { name:'Gold', icon:'🥇', need:20, k:.72, wind:13, coins:15, xp:22 }
+];
+let RG = null, RG3 = null, rgSel = 'dr';
+const rgOpen = () => !!RG3 && RG3.open;
+const rgPerDay = () => 2 + (typeLv('range') >= 3 ? 1 : 0);
+const rgLeft = () => { const p = S.pro; return p.rgDay !== S.day ? rgPerDay() : Math.max(0, rgPerDay() - (p.rgN || 0)); };
+const rgLvOf = k => ((S.pro.rgLv || {})[k] || 0);   // levels passed (0-3)
+function rgSprite(txt, col, bg){
+  const c = document.createElement('canvas'); c.width = 256; c.height = 96; const x = c.getContext('2d');
+  x.fillStyle = bg || 'rgba(14,34,22,.82)'; x.beginPath(); x.roundRect ? x.roundRect(8, 8, 240, 80, 22) : x.rect(8, 8, 240, 80); x.fill();
+  x.fillStyle = col || '#fff'; x.font = '700 50px Rubik, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 128, 50);
+  const t = new TH.CanvasTexture(c); t.anisotropy = 4; const s = new TH.Sprite(new TH.SpriteMaterial({ map:t, depthWrite:false })); s.scale.set(2.6, .975, 1); return s;
+}
+function rgPerson(look){   // the swinging golfer model, built like makePerson but for the range scene
+  const C = makeCourseGolfer(look), root = new TH.Group(), inner = new TH.Group(); inner.scale.setScalar(1); root.add(inner);
+  const mesh = geo => new TH.Mesh(geo, GV2_MAT);
+  const upper = new TH.Group(); inner.add(upper); upper.add(mesh(C.bodyGeo)); const arms = mesh(C.armsGeo); upper.add(arms);
+  const [legL, legR] = C.legGeo.map((g, i) => { const pv = new TH.Group(); pv.position.copy(C.legPos[i]); pv.add(mesh(g)); inner.add(pv); return pv; });
+  const gripPv = new TH.Group(); gripPv.position.copy(C.gripPos); gripPv.scale.copy(C.gripScale); gripPv.add(mesh(C.gripGeo)); upper.add(gripPv); gripPv.visible = false;
+  const club = new TH.Group(); club.position.copy(C.clubLocal); club.quaternion.copy(C.clubQ); club.add(mesh(C.clubGeo)); gripPv.add(club);
+  return { root, walker:inner, legL, legR, club, clubQ0:C.clubQ.clone(), upper, arms, gripPv, geos:[C.bodyGeo, C.armsGeo, C.gripGeo, ...C.legGeo, C.clubGeo] };
+}
+function rg3Init(){
+  if (RG3) return;
+  const cv = $('rg3cv'), r = new TH.WebGLRenderer({ canvas:cv, antialias:true }); r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  const sc = new TH.Scene(), cam = new TH.PerspectiveCamera(40, 1, .05, 900);
+  sc.background = new TH.Color(0xbfe3f5); sc.fog = new TH.Fog(0xcfe8f2, 230, 620);
+  sc.add(new TH.HemisphereLight(0xeaf6ff, 0x5c8f3c, .75)); const sun = new TH.DirectionalLight(0xfff3dc, .8); sun.position.set(-40, 80, 30); sc.add(sun);
+  const tg = (c) => new TH.MeshToonMaterial({ color:c, gradientMap:GC_GRAD });
+  // mown stripes across the range
+  const sc2 = document.createElement('canvas'); sc2.width = 2; sc2.height = 2; const x2 = sc2.getContext('2d'); x2.fillStyle = '#6cb04b'; x2.fillRect(0, 0, 2, 1); x2.fillStyle = '#62a344'; x2.fillRect(0, 1, 2, 1);
+  const stripe = new TH.CanvasTexture(sc2); stripe.magFilter = TH.NearestFilter; stripe.wrapS = stripe.wrapT = TH.RepeatWrapping; stripe.repeat.set(1, 420/24);
+  const ground = new TH.Mesh(new TH.PlaneGeometry(240, 420), new TH.MeshLambertMaterial({ map:stripe })); ground.rotation.x = -Math.PI/2; ground.position.set(0, 0, -190); sc.add(ground);
+  const rough = new TH.Mesh(new TH.PlaneGeometry(1600, 1600), new TH.MeshLambertMaterial({ color:0x4f8f37 })); rough.rotation.x = -Math.PI/2; rough.position.set(0, -.05, -300); sc.add(rough);
+  // hitting area: tee line, mats and bay dividers
+  const tee = new TH.Mesh(new TH.BoxGeometry(40, .1, 6), tg(0x7cc25a)); tee.position.set(0, .03, 1.5); sc.add(tee);
+  const matM = new TH.Mesh(new TH.BoxGeometry(2.2, .06, 2.6), tg(0x2f6b35)); matM.position.set(-.5, .1, .2); sc.add(matM); const mats = new TH.Group(); sc.add(mats); mats.add(matM);
+  for (const xx of [-4.5, 3.5, -12.5, 11.5]) { const d = new TH.Mesh(new TH.BoxGeometry(.12, 1.1, 2.4), tg(0xf1e7cf)); d.position.set(xx, .6, .6); sc.add(d); const m2 = new TH.Mesh(new TH.BoxGeometry(2.2, .06, 2.6), tg(0x2f6b35)); m2.position.set(xx + 4, .1, .2); mats.add(m2); mats.add(d); }
+  const sand = new TH.Mesh(new TH.CylinderGeometry(7, 7.4, .08, 40), tg(0xe8d6a0)); sand.position.set(0, .04, -2); sc.add(sand);
+  const pgreen = new TH.Mesh(new TH.CylinderGeometry(16, 16.5, .08, 48), tg(0x86d65e)); pgreen.position.set(0, .04, -7); sc.add(pgreen);
+  // trees along the sides and the back, distance boards
+  const trunk = tg(0x7a5636), leafs = [tg(0x3f8a3a), tg(0x4e9b3f), tg(0x2f7a3a)], tgeo = new TH.CylinderGeometry(.5, .7, 5, 7), cgeo = new TH.ConeGeometry(4.2, 11, 8), bgeo = new TH.IcosahedronGeometry(4.6, 0);
+  const rnd = rng(77);
+  const tree = (x, z, s) => { const g = new TH.Group(); const t = new TH.Mesh(tgeo, trunk); t.position.y = 2.5; g.add(t); const top = new TH.Mesh(rnd() < .5 ? cgeo : bgeo, leafs[(rnd()*3) | 0]); top.position.y = rnd() < .5 ? 9 : 7.5; g.add(top); g.position.set(x, 0, z); g.scale.setScalar(s); sc.add(g); };
+  for (let z = -10; z > -400; z -= 14) { tree(-62 - rnd()*14, z, .8 + rnd()*.5); tree(62 + rnd()*14, z, .8 + rnd()*.5); }
+  for (let x = -70; x <= 70; x += 12) tree(x + rnd()*6, -372 - rnd()*16, 1 + rnd()*.6);
+  const boards = new TH.Group(); sc.add(boards);
+  // targets, landed balls, the ball and its shadow
+  const targets = new TH.Group(); sc.add(targets); const marks = new TH.Group(); sc.add(marks);
+  const ball = new TH.Mesh(new TH.SphereGeometry(1, 14, 10), new TH.MeshLambertMaterial({ color:0xffffff })); sc.add(ball);
+  const shadow = new TH.Mesh(new TH.CircleGeometry(1, 16), new TH.MeshBasicMaterial({ color:0x000000, transparent:true, opacity:.25, depthWrite:false })); shadow.rotation.x = -Math.PI/2; sc.add(shadow);
+  const trailG = new TH.BufferGeometry(); trailG.setAttribute('position', new TH.Float32BufferAttribute(new Float32Array(3*90), 3)); const trail = new TH.Line(trailG, new TH.LineBasicMaterial({ color:0xffffff, transparent:true, opacity:.75 })); trail.frustumCulled = false; sc.add(trail);
+  RG3 = { r, sc, cam, mats, tee, targets, marks, ball, shadow, trail, sand, pgreen, boards, open:false, look:new TH.Vector3(0, 0, -60), pos:new TH.Vector3(), person:null, raf:0, last:0, tg };
+  const cvs = [cv, $('rgSwing')];
+  for (const el of cvs) { el.addEventListener('pointerdown', e => { e.preventDefault(); rgDown(); }); el.addEventListener('pointerup', e => { e.preventDefault(); rgUp(); }); el.addEventListener('pointercancel', () => rgUp()); }
+  addEventListener('keydown', e => { if (e.code === 'Space' && RG && rgOpen()) { e.preventDefault(); if (!e.repeat) rgDown(); } });
+  addEventListener('keyup', e => { if (e.code === 'Space' && RG && rgOpen()) { e.preventDefault(); rgUp(); } });
+  addEventListener('resize', () => { if (rgOpen()) rg3Size(); });
+}
+function rg3Size(){ const cv = $('rg3cv'), w = cv.clientWidth || innerWidth, h = cv.clientHeight || innerHeight; RG3.r.setSize(w, h, false); RG3.cam.aspect = w/h; RG3.cam.updateProjectionMatrix(); }
+// Yards in the scene; putting distances are feet, so they are divided by 3.
+const rgYd = (f, d) => f.putt ? d/3 : d;
+function rg3Stage(f, lv){
+  const G = RG3, L = RG_LV[lv || 0];
+  G.sand.visible = !!f.sand; G.pgreen.visible = !!f.putt; G.mats.visible = G.tee.visible = !f.putt && !f.sand;
+  while (G.targets.children.length) G.targets.remove(G.targets.children[0]);
+  while (G.marks.children.length) G.marks.remove(G.marks.children[0]);
+  while (G.boards.children.length) G.boards.remove(G.boards.children[0]);
+  G.tgt = {};
+  G.tpos = {};
+  for (const d of f.tg) { const ti = f.tg.indexOf(d), z = -rgYd(f, d), xo = f.putt ? [-.7, .55, -.35, .8][ti] : [-16, 11, -6, 17][ti]*(d/f.tg[3]), g = new TH.Group(), k = f.putt ? 1 : 1 + d/90; G.tpos[d] = { x:xo, z };
+    if (f.putt) { const cup = new TH.Mesh(new TH.CircleGeometry(.12, 20), new TH.MeshBasicMaterial({ color:0x111111 })); cup.rotation.x = -Math.PI/2; cup.position.y = .09; g.add(cup);
+      const ring = new TH.Mesh(new TH.RingGeometry(.55*L.k, .6*L.k, 32), new TH.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:.5 })); ring.rotation.x = -Math.PI/2; ring.position.y = .09; g.add(ring); }
+    else { const rr = rgRad(f, d, lv); const edge = new TH.Mesh(new TH.CylinderGeometry(rr*1.06, rr*1.1, .1, 40), G.tg(0xffffff)); edge.position.y = .05; g.add(edge);
+      const gr = new TH.Mesh(new TH.CylinderGeometry(rr, rr, .14, 40), G.tg(0x9be36f)); gr.position.y = .07; g.add(gr);
+      const bull = new TH.Mesh(new TH.CylinderGeometry(rr*.35, rr*.35, .16, 32), G.tg(0xc4f29c)); bull.position.y = .08; g.add(bull); }
+    const pole = new TH.Mesh(new TH.CylinderGeometry(.03*k, .03*k, (f.putt ? 1.6 : 3.2)*k, 6), G.tg(0xf4f4f4)); pole.position.y = (f.putt ? .8 : 1.6)*k; g.add(pole);
+    const flagM = new TH.MeshBasicMaterial({ color:0xe2483d, side:TH.DoubleSide }), fg = new TH.BufferGeometry(); fg.setAttribute('position', new TH.Float32BufferAttribute([0, 0, 0, 1.1*k*(f.putt ? .5 : 1), -.3*k*(f.putt ? .5 : 1), 0, 0, -.6*k*(f.putt ? .5 : 1), 0], 3));
+    const flag = new TH.Mesh(fg, flagM); flag.position.y = (f.putt ? 1.6 : 3.2)*k; g.add(flag);
+    const lab = rgSprite(String(d) + (f.putt ? ' ft' : '')); lab.scale.multiplyScalar(f.putt ? .3 : k*1.2); if (f.putt) lab.position.set(.5, .32, .15); else lab.position.set(0, (4.4 + ti*1.25)*k, 0); g.add(lab);
+    g.position.set(xo, 0, z); G.targets.add(g); G.tgt[d] = { g, flagM }; }
+  if (!f.putt) for (let d = 50; d <= f.tg[f.tg.length - 1] + 25; d += 50) for (const sx of [-1, 1]) { const b = rgSprite(String(d), '#17301f', 'rgba(255,255,255,.92)'); b.scale.multiplyScalar(1 + d/80); b.position.set(sx*(26 + d*.1), 1.4 + d/90, -d); G.boards.add(b); }
+  if (G.person) { RG3.sc.remove(G.person.root); G.person.geos.forEach(g => g.dispose()); }
+  G.person = rgPerson(resolveLook(lookOf(S.pro), null)); G.person.root.scale.setScalar(.85); G.person.root.position.set(-.654*.85*.85, f.putt || f.sand ? .08 : .13, 0); G.person.root.rotation.y = Math.PI/2; RG3.sc.add(G.person.root);
+  G.f = f; G.camT = 0;
+}
+const rgW = (along, lat, th) => ({ x: along*Math.sin(th) + lat*Math.cos(th), z: -(along*Math.cos(th) - lat*Math.sin(th)) });
+const rgRad = (f, d, lv) => Math.max(f.sand ? 2.2 : 4, d*.06)*RG_LV[lv || 0].k;
 function openRange(){
   if (S.visit || S.visitGhost) return toast('You can only practice at your own club.');
-  $('prof').classList.add('hidden'); $('club').classList.add('hidden'); $('rangeOv').classList.remove('hidden'); RG = null; rangePick();
+  if (!hasFac('range')) return toast('Build a Driving Range first (Build → Facilities). Then your pro can practice there.', 3200);
+  $('prof').classList.add('hidden'); $('club').classList.add('hidden');
+  rg3Init(); RG3.open = true; RG = null; $('range3').classList.remove('hidden'); document.body.classList.add('inrange'); rg3Size();
+  const f = RG_FOCUS.find(x => x.k === rgSel) || RG_FOCUS[0]; rg3Stage(f, Math.min(2, rgLvOf(f.k))); rangePick();
+  cancelAnimationFrame(RG3.raf); RG3.last = performance.now(); RG3.raf = requestAnimationFrame(rangeLoop);
 }
+function closeRange(){ if (!RG3) return; RG3.open = false; cancelAnimationFrame(RG3.raf); $('range3').classList.add('hidden'); document.body.classList.remove('inrange'); if (RG && RG.ball && RG.phase !== 'done') saveGame(); RG = null; }
 function rangePick(){
-  const has = hasFac('range'), left = rgLeft();
-  $('rgCv').classList.add('hidden'); $('rgSwing').classList.add('hidden'); $('rgMsg').textContent = ''; $('rgInfo').textContent = has ? `${left} session${left === 1 ? '' : 's'} left today` : '';
-  let h = `<p class="small muted" style="margin:0 0 8px">${esc(S.pro.name)} hits 10 balls at targets. Hold to build power and let go at the right distance, then tap when the needle hits the middle. Every ball earns XP, more for good ones.</p>`;
-  if (!has) h += `<p class="small"><b>Build a Driving Range first</b> (Build → Facilities). A level 3 range lets your pro practice twice a day.</p>`;
-  else if (!left) h += `<p class="small"><b>Done for today.</b> Come back tomorrow.${typeLv('range') < 3 ? ' A level 3 range allows two sessions a day.' : ''}</p>`;
-  else h += `<div class="rgfocus">${RG_FOCUS.map(f => { const ok = !f.need || hasFac(f.need), v = S.pro.at[f.k], xp = (S.pro.xp || {})[f.k] || 0; return `<button class="btn alt" data-rgf="${f.k}" ${ok ? '' : 'disabled'}><b>${f.name}</b><small>${ok ? `${Math.round(v*100)} · XP ${Math.round(xp)}/${xpNeed(v)}` : 'Needs a putting green'}</small></button>`; }).join('')}</div>`;
-  $('rgPick').innerHTML = h;
+  const left = rgLeft(), f = RG_FOCUS.find(x => x.k === rgSel) || RG_FOCUS[0];
+  $('rgHud').classList.add('hidden'); $('rgBar').classList.add('hidden'); $('rgSheet').classList.remove('hidden');
+  let h = `<div class="spread" style="margin:0 0 6px"><h2 style="margin:0">🎯 The range</h2><span class="small muted">${left} session${left === 1 ? '' : 's'} left today</span></div>`;
+  h += `<div class="rgfocus">${RG_FOCUS.map(x => { const ok = !x.need || hasFac(x.need), lv = rgLvOf(x.k), v = S.pro.at[x.k], xp = (S.pro.xp || {})[x.k] || 0;
+    return `<button class="btn alt${x.k === rgSel ? ' on' : ''}" data-rgf="${x.k}" ${ok ? '' : 'disabled'}><b>${x.name} <span class="rgmed">${lv ? RG_LV[lv - 1].icon : ''}</span></b><small>${ok ? `${Math.round(v*100)} · XP ${Math.round(xp)}/${xpNeed(v)}` : 'Needs a putting green'}</small></button>`; }).join('')}</div>`;
+  const lv = rgLvOf(f.k), cur = Math.min(2, lv), L = RG_LV[cur], best = ((S.pro.rgBest || {})[f.k] || {})[cur];
+  h += `<div class="rglv">${RG_LV.map((x, i) => `<button class="chip${i === (RG3.lvPick ?? cur) ? ' on' : ''}" data-rglv="${i}" ${i > lv ? 'disabled' : ''}>${i > lv ? '🔒' : x.icon} ${x.name}</button>`).join('')}</div>`;
+  const pl = RG_LV[RG3.lvPick ?? cur];
+  h += `<p class="small" style="margin:6px 0 2px"><b>Goal:</b> ${pl.need} of 30 points in 10 balls${pl.wind ? `, wind up to ${pl.wind} mph` : ', no wind'}${pl.k < 1 ? ', small targets' : pl.k > 1 ? ', big targets' : ''}. Pass for ${pl.icon} +🪙${pl.coins} and +${pl.xp} XP.${best != null ? ` Best: ${best}.` : ''}</p>`;
+  h += `<p class="small muted rghelp" style="margin:0 0 4px">Hold to build power and let go at the white line, then tap when the needle is in the green. 3 points in the middle of a target, 2 on it, 1 close.</p>`;
+  h += `<div class="btns"><button class="btn" data-rgstart="1" ${left ? '' : 'disabled'}>${left ? 'Start · 10 balls' : 'Done for today'}</button><button class="btn alt" data-rgclose="1">Leave the range</button></div>`;
+  $('rgSheet').innerHTML = h;
 }
-$('rgPick').addEventListener('click', e => { const b = e.target.closest('[data-rgf]'); if (!b || b.disabled) return; rangeStart(RG_FOCUS.find(f => f.k === b.dataset.rgf)); });
-function rangeStart(f){
-  const p = S.pro; if (p.rgDay !== S.day) { p.rgDay = S.day; p.rgN = 0; } p.rgN++; saveGame();
-  const sk = p.at[f.k], mx = Math.round(f.max*(.86 + .18*Math.min(1.1, p.at.dr*(f.k === 'dr' ? 1 : 0) + sk*(f.k === 'dr' ? 0 : 1))));
-  RG = { f, sk, mx, ball:0, n:10, phase:'idle', v:0, dir:1, marks:[], pts:0, xp:0, tgt: pick(f.tg), fly:null, last:performance.now() };
-  $('rgPick').innerHTML = ''; $('rgCv').classList.remove('hidden'); $('rgSwing').classList.remove('hidden'); $('rgSwing').textContent = 'Hold to swing'; $('rgInfo').textContent = `${f.name} · ball 1 of 10`;
-  $('rgMsg').textContent = `Target: ${RG.tgt} ${f.unit}. Full power carries about ${mx} ${f.unit}.`; requestAnimationFrame(rangeLoop);
+function rangeStart(f, lvI){
+  f = f || RG_FOCUS.find(x => x.k === rgSel); const lv = lvI ?? RG3.lvPick ?? Math.min(2, rgLvOf(f.k)), p = S.pro; if (p.rgDay !== S.day) { p.rgDay = S.day; p.rgN = 0; } p.rgN++; saveGame();
+  const sk = p.at[f.k], mx = Math.round(f.max*(.86 + .18*Math.min(1.1, f.k === 'dr' ? p.at.dr : sk))), L = RG_LV[lv];
+  const wmph = L.wind ? Math.round(L.wind*(.5 + Math.random()*.5)) : 0, wa = Math.random()*Math.PI*2;
+  RG = { f, lv, L, sk, mx, ball:0, n:10, phase:'idle', v:0, dir:1, pts:0, xp:0, tgt: pick(f.tg), fly:null, wind:{ mph:f.putt ? 0 : wmph, x:Math.cos(wa), z:Math.sin(wa) }, last:performance.now(), swing:0 };
+  rg3Stage(f, lv); RG3.lvPick = null;
+  $('rgSheet').classList.add('hidden'); $('rgHud').classList.remove('hidden'); $('rgBar').classList.remove('hidden'); rgHud(`Target: ${RG.tgt} ${f.unit}`);
 }
+function rgHud(msg){
+  const R = RG; if (!R) return; const w = R.wind, arrow = !w.mph ? '' : ['⬆️', '↗️', '➡️', '↘️', '⬇️', '↙️', '⬅️', '↖️'][((Math.round((Math.atan2(w.x, -w.z))/(Math.PI/4)) % 8) + 8) % 8];
+  $('rgHud').innerHTML = `<div class="rgh1"><b>${R.f.name}</b> · ${R.L.icon} ${R.L.name} · Ball ${Math.min(R.ball + 1, 10)}/10</div><div class="rgh2"><span class="rgpts">${R.pts}<small>/${R.L.need} pts</small></span>${w.mph ? `<span class="rgwind">${arrow} ${w.mph} mph</span>` : ''}</div>${msg ? `<div class="rgmsg">${msg}</div>` : ''}`;
+}
+$('rgSheet').addEventListener('click', e => {
+  const b = e.target.closest('[data-rgf]'); if (b && !b.disabled) { rgSel = b.dataset.rgf; RG3.lvPick = null; const f = RG_FOCUS.find(x => x.k === rgSel); rg3Stage(f, Math.min(2, rgLvOf(f.k))); rangePick(); return; }
+  const l = e.target.closest('[data-rglv]'); if (l && !l.disabled) { RG3.lvPick = +l.dataset.rglv; rg3Stage(RG_FOCUS.find(x => x.k === rgSel), RG3.lvPick); rangePick(); return; }
+  if (e.target.closest('[data-rgstart]')) { if (rgLeft()) rangeStart(); return; }
+  if (e.target.closest('[data-rgclose]')) { closeRange(); return; }
+  if (e.target.closest('[data-rgback]')) { RG = null; rangePick(); return; }
+});
+$('rgDone').addEventListener('click', () => { if (RG && RG.phase !== 'done' && RG.ball) { RG.phase = 'done'; saveGame(); } RG = null; rangePick(); });
 function rgDown(){ if (!RG) return; if (RG.phase === 'idle') { RG.phase = 'power'; RG.v = 0; RG.dir = 1; } else if (RG.phase === 'acc') rgShoot(RG.v); }
 function rgUp(){ if (!RG || RG.phase !== 'power') return; RG.pow = Math.max(.03, RG.v); if (RG.f.putt) rgShoot(0); else { RG.phase = 'acc'; RG.v = 1; RG.dir = -1; } }
 function rgShoot(acc){
-  const R = RG, f = R.f, sk = R.sk, over = Math.max(0, R.pow - 1), sw = .07 + .1*sk;
+  const R = RG, f = R.f, sk = R.sk, over = Math.max(0, R.pow - 1), sw = (.07 + .1*sk)*(R.L.k < 1 ? .85 : 1), w = R.wind;
   const accErr = Math.abs(acc) <= sw ? acc*.3 : acc;
-  const dist = R.mx*Math.min(R.pow, 1.1)*(1 + gauss()*(f.putt ? .03 + .06*(1 - sk) : .025 + .045*(1 - sk) + over*.1));
-  const lat = f.putt ? gauss()*(.15 + .6*(1 - sk))*dist/15 : (accErr*.2 + gauss()*(.015 + .04*(1 - sk)) + (over ? gauss()*over*.3 : 0))*R.mx;
-  const miss = Math.hypot(dist - R.tgt, lat), rel = miss/R.tgt;
-  const pts = f.putt ? (miss < .4 ? 3 : miss < 1.5 ? 2 : miss < 3 ? 1 : 0) : rel < .03 ? 3 : rel < .065 ? 2 : rel < .12 ? 1 : 0;
-  R.fly = { t:0, T: f.putt ? 1.1 : 1.3, d:dist, lat, pts, miss, tgt:R.tgt }; R.phase = 'fly';
+  let dist = R.mx*Math.min(R.pow, 1.1)*(1 + gauss()*(f.putt ? .03 + .06*(1 - sk) : .025 + .045*(1 - sk) + over*.1));
+  let lat = f.putt ? gauss()*(.15 + .6*(1 - sk))*dist/15 : (accErr*.2 + gauss()*(.015 + .04*(1 - sk)) + (over ? gauss()*over*.3 : 0))*R.mx;
+  if (w.mph) { lat += w.x*w.mph*dist*.0032; dist *= 1 + w.z*w.mph*.0035; }   // wind blows the ball sideways, helps downwind, hurts into it
+  const rest = dist*(1 + (f.roll || 0)), restLat = lat*(1 + (f.roll || 0));
+  const miss = Math.hypot(rest - R.tgt, restLat), sc = f.putt ? null : rgRad(f, R.tgt, R.lv);
+  const pts = f.putt ? (miss < .4 ? 3 : miss < 1.5*R.L.k ? 2 : miss < 3*R.L.k ? 1 : 0) : miss < sc*.35 ? 3 : miss < sc ? 2 : miss < sc*2 ? 1 : 0;
+  const tp = RG3.tpos[R.tgt], th = Math.atan2(tp.x, -tp.z);
+  R.fly = { th, t:0, T: f.putt ? 1 + dist/14 : 1.1 + dist/110, d:rgYd(f, dist), lat:rgYd(f, lat), rd:rgYd(f, rest), rl:rgYd(f, restLat), pts, miss, tgt:R.tgt, holed: f.putt && miss < .4 }; R.phase = 'fly'; R.swing = .001;
 }
 function rgLand(){
-  const R = RG, F = R.fly, f = R.f; R.marks.push({ d:F.d, lat:F.lat, pts:F.pts }); R.pts += F.pts; const x = 1 + F.pts; R.xp += x; proXp(f.k, x); if (f.k === 'dr') proXp('ac', Math.ceil(x/2));
-  const word = f.putt ? (F.miss < .4 ? 'In the cup!' : F.pts === 2 ? 'Tap-in range' : F.pts ? 'Close-ish' : 'Way off') : ['Miss', 'OK', 'Nice!', 'Flushed it!'][F.pts];
-  R.fly = null; R.ball++;
-  if (R.ball >= R.n) { R.phase = 'done'; saveGame(); $('rgSwing').classList.add('hidden'); $('rgInfo').textContent = `${f.name} · done`;
-    const grade = R.pts >= 24 ? 'Dialed in.' : R.pts >= 16 ? 'Solid session.' : R.pts >= 9 ? 'Getting there.' : 'Rough day at the range.';
-    $('rgMsg').innerHTML = `<b>${grade}</b> ${R.pts} of 30 points · +${R.xp} XP for ${f.name.toLowerCase()} <button class="btn alt sm" id="rgAgain" style="margin-left:6px">Back</button>`; return; }
-  R.tgt = pick(f.tg); R.phase = 'idle'; $('rgInfo').textContent = `${f.name} · ball ${R.ball + 1} of 10`;
-  $('rgMsg').textContent = `${word} ${Math.round(F.miss*(f.putt ? 1 : 1))} ${f.unit} away. Next target: ${R.tgt} ${f.unit}.`;
+  const R = RG, F = R.fly, f = R.f, G = RG3;
+  const mk = new TH.Mesh(new TH.SphereGeometry(f.putt ? .07 : .35, 8, 6), new TH.MeshLambertMaterial({ color: ['#e2483d', '#ffffff', '#c9f7a0', '#ffd23f'][F.pts] })); { const w = rgW(F.rd, F.rl, F.th); mk.position.set(w.x, f.putt ? .1 : .3, w.z); } if (!F.holed) G.marks.add(mk);
+  R.pts += F.pts; const x = 1 + F.pts; R.xp += x; proXp(f.k, x); if (f.k === 'dr') proXp('ac', Math.ceil(x/2));
+  const word = f.putt ? (F.holed ? 'In the cup! +3' : F.pts === 2 ? 'Tap-in range +2' : F.pts ? 'Close +1' : 'Way off') : ['Missed it', 'Close +1', 'On the target +2', 'Bullseye! +3'][F.pts];
+  R.fly = null; R.ball++; R.phase = 'wait'; R.waitT = 1.3; rgHud(`${word} · ${Math.round(F.miss*(f.putt ? 1 : 1))} ${f.unit} away`);
 }
-$('rgMsg').addEventListener('click', e => { if (e.target.id === 'rgAgain') { RG = null; rangePick(); } });
+function rgNext(){
+  const R = RG, f = R.f;
+  if (R.ball >= R.n) return rgFinish();
+  R.tgt = pick(f.tg); R.phase = 'idle'; RG3.camT = 0; rgHud(`Next target: ${R.tgt} ${f.unit}`);
+}
+function rgFinish(){
+  const R = RG, f = R.f, p = S.pro, pass = R.pts >= R.L.need; R.phase = 'done';
+  p.rgBest = p.rgBest || {}; const b = p.rgBest[f.k] = p.rgBest[f.k] || {}; b[R.lv] = Math.max(b[R.lv] || 0, R.pts);
+  let note = '';
+  if (pass) { p.rgLv = p.rgLv || {}; const first = (p.rgLv[f.k] || 0) <= R.lv; if (first) { p.rgLv[f.k] = R.lv + 1; S.coins += R.L.coins; proXp(f.k, R.L.xp); note = `${R.L.icon} ${R.L.name} passed! +🪙${R.L.coins} and +${R.L.xp} XP.${R.lv < 2 ? ` ${RG_LV[R.lv + 1].name} is unlocked.` : ` ${f.name} mastered!`}`; } else { proXp(f.k, Math.round(R.L.xp/3)); note = `Passed again. +${Math.round(R.L.xp/3)} bonus XP.`; } }
+  else note = `You needed ${R.L.need}. Keep practicing.`;
+  saveGame(); updateHUD();
+  $('rgBar').classList.add('hidden'); $('rgHud').classList.add('hidden'); $('rgSheet').classList.remove('hidden');
+  $('rgSheet').innerHTML = `<h2 style="margin:0 0 6px">${pass ? '🎉' : '⛳'} ${R.pts} of 30 points</h2><p class="small" style="margin:0 0 4px">${note}</p><p class="small muted">+${R.xp} XP for ${f.name.toLowerCase()} from the 10 balls.</p><div class="btns"><button class="btn" data-rgback="1">Back</button><button class="btn alt" data-rgclose="1">Leave the range</button></div>`;
+}
 function rangeLoop(now){
-  if (!RG || $('rangeOv').classList.contains('hidden')) return;
-  const R = RG, dt = Math.min(.05, (now - R.last)/1000); R.last = now;
-  const up = (R.f.putt ? 2.1 : 1.25) + .5*R.sk, ac = .8 + .4*R.sk;
-  if (R.phase === 'power') { R.v += R.dir*dt*1.1/up; if (R.v >= 1.1) { R.v = 1.1; R.dir = -1; } else if (R.v <= 0) { R.v = 0; R.dir = 1; } }
-  else if (R.phase === 'acc') { R.v += R.dir*dt*2/ac; if (R.v <= -1) { R.v = -1; R.dir = 1; } else if (R.v >= 1) { R.v = 1; R.dir = -1; } }
-  else if (R.phase === 'fly') { R.fly.t += dt; if (R.fly.t >= R.fly.T) rgLand(); }
-  drawRange(); requestAnimationFrame(rangeLoop);
+  if (!rgOpen()) return;
+  const G = RG3, R = RG, dt = Math.min(.05, (now - G.last)/1000); G.last = now;
+  const f = G.f, putt = f && f.putt, tpc = R && G.tpos ? G.tpos[R.tgt] : null;
+  if (R) {
+    const up = (R.f.putt ? 2.1 : 1.25) + .5*R.sk, ac = (.8 + .4*R.sk)*(R.L.k < 1 ? .85 : 1);
+    if (R.phase === 'power') { R.v += R.dir*dt*1.1/up; if (R.v >= 1.1) { R.v = 1.1; R.dir = -1; } else if (R.v <= 0) { R.v = 0; R.dir = 1; } }
+    else if (R.phase === 'acc') { R.v += R.dir*dt*2/ac; if (R.v <= -1) { R.v = -1; R.dir = 1; } else if (R.v >= 1) { R.v = 1; R.dir = -1; } }
+    else if (R.phase === 'fly') { R.fly.t += dt; if (R.fly.t >= R.fly.T) rgLand(); }
+    else if (R.phase === 'wait') { R.waitT -= dt; if (R.waitT <= 0) rgNext(); }
+    if (R.swing > 0) R.swing += dt;
+  }
+  // golfer pose: backswing follows the power bar, then the downswing and follow-through
+  if (G.person) { const P2 = G.person; let a = 0; if (R && R.phase === 'power') a = -2.1*Math.min(1, R.v); else if (R && R.phase === 'acc') a = -2.1; else if (R && R.swing > 0) { const k = Math.min(1, R.swing/.45); a = k < .3 ? lerp(-2.1, .4, (k/.3)**2) : lerp(.4, 1.7, 1 - (1 - (k - .3)/.7)**3); }
+    if (tpc) P2.root.rotation.y = Math.PI/2 - Math.atan2(tpc.x, -tpc.z);
+    poseSwing(P2, { swing:true, swingA:a, putt }); P2.upper.scale.y = 1 + Math.sin(now/430)*.008; }
+  // ball: in the air (or rolling), resting at the tee, and its trail
+  let bx = 0, by = .05, bz = 0;
+  if (R && R.fly) { const F = R.fly, u = Math.min(1, F.t/F.T);
+    let al = 0, la = 0;
+    if (putt) { const e = 1 - (1 - u)**2; la = F.rl*e; al = F.rd*e; by = .05; if (F.holed && u > .97) by = -.2; }
+    else { const fu = Math.min(1, u/.86), ru = Math.max(0, (u - .86)/.14), ap = f.ap*(.7 + .3*Math.min(1, F.d/f.max));
+      if (u < .86) { la = F.lat*Math.pow(fu, 1.4); al = F.d*fu; by = .05 + 4*ap*fu*(1 - fu); } else { la = lerp(F.lat, F.rl, ru); al = lerp(F.d, F.rd, 1 - (1 - ru)**2); by = .05; } }
+    const w = rgW(al, la, F.th); bx = w.x; bz = w.z; }
+  else if (R && R.phase === 'wait') { bx = 0; bz = 0; by = -5; }
+  const camD = Math.hypot(bx - G.cam.position.x, bz - G.cam.position.z);
+  G.ball.position.set(bx, by + (putt ? .04 : .09), bz); G.ball.scale.setScalar(putt ? .055 : Math.max(.065, camD*.0065)); G.ball.visible = by > -1;
+  G.shadow.position.set(bx, .02 + (putt ? .07 : 0), bz); G.shadow.scale.setScalar(G.ball.scale.x*1.1); G.shadow.visible = G.ball.visible && by > .2;
+  { const pa = G.trail.geometry.attributes.position, A = pa.array; if (R && R.fly && !putt) { G.trailPts = G.trailPts || []; G.trailPts.push(bx, by + .09, bz); if (G.trailPts.length > 270) G.trailPts.splice(0, 3); } else if (!(R && R.phase === 'wait')) G.trailPts = [];
+    const tp = G.trailPts || []; for (let i = 0; i < 90; i++) { const j = Math.min(i, tp.length/3 - 1); if (j < 0) { A[i*3] = A[i*3 + 1] = A[i*3 + 2] = 0; continue; } A[i*3] = tp[j*3]; A[i*3 + 1] = tp[j*3 + 1]; A[i*3 + 2] = tp[j*3 + 2]; } pa.needsUpdate = true; G.trail.visible = tp.length > 3; }
+  // the current target's flag turns gold
+  if (G.tgt) for (const [d, t] of Object.entries(G.tgt)) t.flagM.color.set(R && +d === R.tgt && R.phase !== 'done' ? 0xffd23f : 0xe2483d);
+  // camera: behind the golfer looking down the range; it follows the ball out and comes back
+  const wide = G.cam.aspect > 1.2, tz = R && R.fly ? bz : -(putt ? Math.max(wide ? 2 : 3, rgYd(f, R ? R.tgt : 12)*(wide ? .35 : .6)) : wide ? 9 : 18), want = putt ? new TH.Vector3(.75, 2.3, 5.6) : new TH.Vector3(.7, 3.2, 9.5);
+  if (R && R.fly && !putt) { want.z += bz*.08; want.y += Math.min(10, -bz*.025); }
+  G.pos.lerp(want, 1 - Math.exp(-dt*3)); if (!G.camInit) { G.pos.copy(want); G.camInit = true; }
+  const lt = new TH.Vector3(R && R.fly ? bx*.8 : tpc ? tpc.x*(-tz/-tpc.z)*.9 : 0, R && R.fly && !putt ? Math.max(0, by*.6) : 0, tz); G.look.lerp(lt, 1 - Math.exp(-dt*(R && R.fly ? 5 : 3)));
+  G.cam.position.copy(G.pos); G.cam.lookAt(G.look);
+  G.r.render(G.sc, G.cam); if (R && (R.phase === 'power' || R.phase === 'acc' || R.phase === 'idle')) rgMeter(); else { const mc = $('rgMeter'); if (mc.width) mc.getContext('2d').clearRect(0, 0, mc.width, mc.height); }
+  G.raf = requestAnimationFrame(rangeLoop);
 }
-function drawRange(){
-  const cv = $('rgCv'), R = RG, f = R.f, dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
-  if (cv.width !== Math.round(W*dpr) || cv.height !== Math.round(H*dpr)) { cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); }
-  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const view = Math.max(...f.tg)*1.18, top = 26, base = H - 58, sc = (base - top)/view, X = lat => W/2 + lat*sc, Y = d => base - d*sc;
-  // ground: mown stripes, a bunker or a green
-  for (let i = 0; i < 14; i++) { c.fillStyle = f.putt ? (i % 2 ? '#62a94b' : '#5ba045') : (i % 2 ? '#5f9e46' : '#57933f'); c.fillRect(0, i*H/14, W, H/14 + 1); }
-  if (f.sand) { c.fillStyle = '#e6d39a'; c.beginPath(); c.ellipse(W/2, base + 8, 70, 34, 0, 0, 7); c.fill(); }
-  // distance lines
-  c.font = '600 11px Rubik, system-ui, sans-serif'; c.textAlign = 'left';
-  const stepD = f.putt ? 10 : f.max > 150 ? 50 : 25;
-  for (let d = stepD; d < view; d += stepD) { const y = Y(d); c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); c.fillStyle = 'rgba(255,255,255,.6)'; c.fillText(d + (f.putt ? ' ft' : ''), 6, y - 3); }
-  // targets
-  for (const d of f.tg) { const y = Y(d), on = d === R.tgt && R.phase !== 'done', rr = Math.max(7, (f.putt ? 1.2 : d*.06)*sc);
-    c.fillStyle = on ? 'rgba(255,210,63,.28)' : 'rgba(255,255,255,.12)'; c.beginPath(); c.ellipse(W/2, y, rr, rr*.55, 0, 0, 7); c.fill(); c.strokeStyle = on ? '#ffd23f' : 'rgba(255,255,255,.55)'; c.lineWidth = on ? 2.5 : 1.5; c.stroke();
-    if (f.putt) { c.fillStyle = '#1b1b1b'; c.beginPath(); c.ellipse(W/2, y, 4, 2.4, 0, 0, 7); c.fill(); }
-    c.strokeStyle = '#f4f4f4'; c.lineWidth = 2; c.beginPath(); c.moveTo(W/2, y); c.lineTo(W/2, y - 20); c.stroke(); c.fillStyle = on ? '#ffd23f' : '#e2483d'; c.beginPath(); c.moveTo(W/2, y - 20); c.lineTo(W/2 + 11, y - 16); c.lineTo(W/2, y - 12); c.fill();
-    c.fillStyle = '#fff'; c.textAlign = 'left'; c.fillText(String(d), W/2 + 14, y - 10); }
-  // landed balls
-  R.marks.forEach((m, i) => { const last = i === R.marks.length - 1; c.fillStyle = last ? '#fff' : 'rgba(255,255,255,.55)'; c.beginPath(); c.arc(X(m.lat), Y(m.d), last ? 4 : 2.6, 0, 7); c.fill(); if (last) { c.strokeStyle = ['#e2483d', '#e8b93a', '#9be07a', '#ffd23f'][m.pts]; c.lineWidth = 2; c.stroke(); } });
-  // the ball in the air
-  if (R.fly) { const u = R.fly.t/R.fly.T, e = f.putt ? 1 - (1 - u)*(1 - u) : u, x = X(R.fly.lat*e), y = Y(R.fly.d*e), hgt = f.putt ? 0 : Math.sin(Math.PI*u)*(10 + R.fly.d*sc*.12);
-    c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(x, y, 3.5, 2, 0, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y - hgt, 3.2 + hgt*.05, 0, 7); c.fill(); }
-  else if (R.phase !== 'done') { c.fillStyle = '#fff'; c.beginPath(); c.arc(W/2, base, 3.5, 0, 7); c.fill(); }
-  // the swing meter along the bottom
-  const mx0 = 18, mw = W - 36, my = H - 30, mh = 14, P1 = mx0 + mw/1.1;
-  c.fillStyle = 'rgba(14,34,22,.82)'; c.fillRect(0, H - 44, W, 44);
-  c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(mx0, my, mw, mh);
-  const pw = R.phase === 'power' ? R.v : R.phase === 'acc' || R.phase === 'fly' ? R.pow || 0 : 0;
+function rgMeter(){
+  const cv = $('rgMeter'), R = RG, dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight; if (!W || !R) return;
+  if (cv.width !== Math.round(W*dpr)) { cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const mx0 = 6, mw = W - 12, my = H - 22, mh = 16, P1 = mx0 + mw/1.1, f = R.f;
+  c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(mx0, my, mw, mh);
+  const pw = R.phase === 'power' ? R.v : R.phase === 'acc' ? R.pow || 0 : 0;
   c.fillStyle = pw > 1 ? '#ff8a3d' : '#ffd23f'; c.fillRect(mx0, my, mw*pw/1.1, mh);
-  c.fillStyle = '#fff'; c.fillRect(P1 - 1, my - 4, 2, mh + 8);
-  if (!f.putt) { const tg = mx0 + mw*(R.tgt/R.mx)/1.1; c.fillStyle = 'rgba(255,255,255,.7)'; c.fillRect(tg - 1, my - 3, 2, mh + 6); }
-  if (R.phase === 'acc') { const sw = .07 + .1*R.sk, cx = mx0 + mw*.12, cw = mw*.24, nx = cx + cw/2 + R.v*cw/2;
-    c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(cx, my - 2, cw, mh + 4); c.fillStyle = 'rgba(79,191,90,.85)'; c.fillRect(cx + cw/2 - sw*cw/2, my - 2, sw*cw, mh + 4); c.fillStyle = '#fff'; c.fillRect(nx - 1.5, my - 6, 3, mh + 12); }
-  c.fillStyle = '#fff'; c.font = '700 12px Rubik, system-ui, sans-serif'; c.textAlign = 'right';
-  c.fillText(R.phase === 'power' ? `${Math.round(R.mx*Math.min(R.v, 1.1))} ${f.unit}` : R.phase === 'acc' ? 'Tap in the green!' : R.phase === 'idle' ? `Target ${R.tgt} ${f.unit}` : '', W - 18, my - 6);
+  c.fillStyle = '#e2483d'; c.globalAlpha = .35; c.fillRect(P1, my, mw - (P1 - mx0), mh); c.globalAlpha = 1;
+  c.fillStyle = '#fff'; const tg = mx0 + mw*Math.min(1.1, R.tgt/R.mx)/1.1; c.fillRect(tg - 1.5, my - 5, 3, mh + 10);
+  if (R.phase === 'acc') { const sw = (.07 + .1*R.sk)*(R.L.k < 1 ? .85 : 1), cx = mx0 + mw*.3, cw = mw*.4, nx = cx + cw/2 + R.v*cw/2;
+    c.fillStyle = 'rgba(14,34,22,.65)'; c.fillRect(cx, my - 4, cw, mh + 8); c.fillStyle = 'rgba(79,191,90,.95)'; c.fillRect(cx + cw/2 - sw*cw/2, my - 4, sw*cw, mh + 8); c.fillStyle = '#fff'; c.fillRect(nx - 2, my - 9, 4, mh + 18); }
+  c.font = '700 13px Rubik, system-ui, sans-serif'; c.textAlign = 'left'; c.fillStyle = '#fff';
+  c.fillText(R.phase === 'power' ? `${Math.round(R.mx*Math.min(R.v, 1.1))} ${f.unit}` : R.phase === 'acc' ? 'Tap in the green!' : `Target ${R.tgt} ${f.unit} · full swing ${R.mx}`, mx0, my - 8);
 }
-{ const cv = $('rgCv'), b = $('rgSwing');
-  for (const el of [cv, b]) { el.addEventListener('pointerdown', e => { e.preventDefault(); rgDown(); }); el.addEventListener('pointerup', e => { e.preventDefault(); rgUp(); }); el.addEventListener('pointercancel', () => rgUp()); }
-  addEventListener('keydown', e => { if (e.code === 'Space' && RG && !$('rangeOv').classList.contains('hidden')) { e.preventDefault(); if (!e.repeat) rgDown(); } });
-  addEventListener('keyup', e => { if (e.code === 'Space' && RG && !$('rangeOv').classList.contains('hidden')) { e.preventDefault(); rgUp(); } });
-  $('rgClose').addEventListener('click', () => { $('rangeOv').classList.add('hidden'); if (RG && RG.phase !== 'done' && RG.ball) { saveGame(); } RG = null; }); }
 
 // ---------- is an event worth it? ----------
 function dailyPublicIncome(){
@@ -9658,7 +9808,8 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
 let last = performance.now(), hudT = 0;
 function frame(now){
   const dtRaw = (now - last)/1000, dt = Math.min(.05, dtRaw), dtp = Math.min(.1, dtRaw); last = now; lastDtp = dtp; stepFps(dtRaw); stepScenery(now);
-  if (S.active && S.speed > 0 && S.mode === 'build') for (let i=0; i<S.speed && S.active; i++) sim(dt);
+  const atRange = typeof RG3 !== 'undefined' && RG3 && RG3.open;
+  if (S.active && S.speed > 0 && S.mode === 'build' && !atRange) for (let i=0; i<S.speed && S.active; i++) sim(dt);
   if (S.active && S.mode === 'play' && P.rl) { P.rl.t += dtp; if (P.rl.t >= P.rl.T) { const r = P.rl; P.rl = null; P.fl = { ...r.f, tx:r.tx, ty:r.ty, rollTo:null, rolled:true, bow:null }; landP(); } }
   if (S.active && S.mode === 'play') { if (P.cel > 0) P.cel -= dtp; stepMeter(dtp); if (P.fl) { P.fl.t += dtp; if (P.fl.t >= P.fl.T) landP(); } }
   if (S.follow) {
@@ -9670,7 +9821,7 @@ function frame(now){
   tickMoney(now);
   if (S.active && S.mode === 'play') { updateCrowd(dt); }
   else if (S.active) { syncBevs(); updateRopes(); updateCrowd(dt); stepBoards(dt); stepAnimals(Math.min(dt, .05)*Math.max(1, S.speed), now); stepRangeBalls(Math.min(dt, .05)*Math.max(1, S.speed)); }
-  if (S.speed > 0 || S.mode === 'play' || S.follow || !S.active || now - lastInteract < 1500 || (++idleN % 4) === 0) draw(now);
+  if (!atRange && (S.speed > 0 || S.mode === 'play' || S.follow || !S.active || now - lastInteract < 1500 || (++idleN % 4) === 0)) draw(now);
   hudT += dt; if (hudT > .2) { hudT = 0; if (S.active) updateHUD(); if (scView && ++scTick % 5 === 0) renderScores(); }
   requestAnimationFrame(frame);
 }
