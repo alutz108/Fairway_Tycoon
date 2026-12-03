@@ -899,6 +899,7 @@ body.inrange #tools,body.inrange .hud{visibility:hidden}
 @media (max-height:500px){#rgMeter{height:38px}.rgbtns #rgSwing{min-height:44px;font-size:16px}.rgbtns .btn{min-height:44px}#rgBar{padding-top:4px}
 #rgSheet{max-height:94vh;bottom:6px;border-radius:20px;padding:12px 14px}.rgfocus{grid-template-columns:repeat(5,1fr)}.rgfocus .btn small{display:none}.rghelp{display:none}#rgSheet h2{font-size:20px}}
 .unrow{padding:8px 0;border-top:1px solid rgba(127,127,127,.18)}.unrow:first-of-type{border-top:0}
+.fixwrap{display:block;margin-top:5px}.fixbtn{white-space:nowrap}
 .ccrow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 4px}
 .ccond{background:var(--chip);border-radius:10px;padding:7px 6px;text-align:center;display:flex;flex-direction:column;gap:2px}
 .ccond span{font-size:11px;opacity:.7;font-weight:600}
@@ -3526,7 +3527,7 @@ function feedbackHtml(){
   const byLabel = l => Object.values(FBK).find(f => f.label === l) || {};
   const neg = fb.filter(([l]) => byLabel(l).sent < 0).sort((a,b) => b[1]-a[1]).slice(0, 5), pos = fb.filter(([l]) => byLabel(l).sent > 0).sort((a,b) => b[1]-a[1]).slice(0, 5);
   const mx = Math.max(1, ...fb.map(([,v]) => v));
-  const row = ([l, v], c) => `<div class="fbrow"><div class="spread" style="margin:0"><span>${esc(l)}</span><b>${Math.round(v)}</b></div><div class="rbar"><i style="width:${Math.round(v/mx*100)}%;background:${c}"></i></div>${byLabel(l).tip ? `<span class="small muted">💡 ${esc(byLabel(l).tip)}</span>` : ''}</div>`;
+  const row = ([l, v], c) => `<div class="fbrow"><div class="spread" style="margin:0"><span>${esc(l)}</span><b>${Math.round(v)}</b></div><div class="rbar"><i style="width:${Math.round(v/mx*100)}%;background:${c}"></i></div>${byLabel(l).tip ? `<span class="small muted">💡 ${esc(byLabel(l).tip)}</span>` : ''}${FBK_FIX[l] ? `<span class="fixwrap">${fixBtn(FBK_FIX[l])}</span>` : ''}</div>`;
   let h = happyHtml();
   h += regularsHtml();
   if (R.length) { const avg = R.reduce((a,r) => a + r.stars, 0)/R.length; h += `<div class="recbox"><span class="small muted">Average review</span><b>${'★'.repeat(Math.round(avg))}${'☆'.repeat(5 - Math.round(avg))} ${avg.toFixed(1)}</b><span class="small">from the last ${R.length} golfers</span></div>`; }
@@ -5373,29 +5374,29 @@ function practiceSpot(g, f){
 // ---------- happiness tips ----------
 function happyTips(){
   const tips = [], n = S.holes.length, avg = S.recent.length ? S.recent.reduce((a, b) => a + b, 0)/S.recent.length : null;
-  const push = (icon, text, pri) => tips.push({ icon, text, pri });
+  const push = (icon, text, pri, fix) => tips.push({ icon, text, pri, fix });
   if (!n) return { avg, tips:[{ icon:'⛳', text:'Build a few holes and open the course to start hearing from golfers.' }] };
   const fair = Math.round(12 + S.course.stars*10 + n*2);
-  if (S.fee > fair*1.15) push('💲', `Your ${fmt(S.fee)} green fee feels steep for a ${S.course.stars.toFixed(1)}★ course. Golfers expect about ${fmt(fair)}. Lower it, or raise your rating first.`, 9);
+  if (S.fee > fair*1.15) push('💲', `Your ${fmt(S.fee)} green fee feels steep for a ${S.course.stars.toFixed(1)}★ course. Golfers expect about ${fmt(fair)}. Lower it, or raise your rating first.`, 9, 'fee:fair');
   const sh = crewShort();
-  if (sh.any || condScore() < 70) push('🚜', `The course is in ${Math.round(condScore())}% condition. ${sh.any ? 'Your crew is short-handed: hire more in Club → Staff.' : 'Water more, add fertilizer or repair equipment.'}`, 9);
-  if (n >= 3 && !hasFac('snack') && !hasFac('drinks')) push('🌭', 'There’s nowhere to eat or drink on the course. Add a snack bar or drink stand near the middle holes.', 7);
-  if (n >= 6 && !staffN('bevcart') && ((S.fb || {})['Hungry'] > 2 || (S.fb || {})['Thirsty'] > 2 || !(hasFac('snack') && hasFac('drinks')))) push('🍹', 'Hire a beverage cart in Club → Staff. It brings drinks and snacks to golfers out on the course.', 5);
-  if (n >= 4 && !hasFac('restroom')) push('🚻', 'There’s no restroom out on the course. Golfers notice.', 6);
-  if (n >= 6 && !hasFac('bench')) push('🪑', 'Add a few benches so tired golfers can rest between holes.', 4);
+  if (sh.any || condScore() < 70) push('🚜', `The course is in ${Math.round(condScore())}% condition. ${sh.any ? 'Your crew is short-handed: hire more in Club → Staff.' : 'Water more, add fertilizer or repair equipment.'}`, 9, sh.any ? 'crew' : S.cond.equip < 70 ? 'repair' : 'staff');
+  if (n >= 3 && !hasFac('snack') && !hasFac('drinks')) push('🌭', 'There’s nowhere to eat or drink on the course. Add a snack bar or drink stand near the middle holes.', 7, 'build:f_snack');
+  if (n >= 6 && !staffN('bevcart') && ((S.fb || {})['Hungry'] > 2 || (S.fb || {})['Thirsty'] > 2 || !(hasFac('snack') && hasFac('drinks')))) push('🍹', 'Hire a beverage cart in Club → Staff. It brings drinks and snacks to golfers out on the course.', 5, 'hire:bevcart');
+  if (n >= 4 && !hasFac('restroom')) push('🚻', 'There’s no restroom out on the course. Golfers notice.', 6, 'build:f_restroom');
+  if (n >= 6 && !hasFac('bench')) push('🪑', 'Add a few benches so tired golfers can rest between holes.', 4, 'build:f_bench');
   const far = []; for (let i=1; i<n; i++) if (Math.hypot(S.holes[i].tee.x - S.holes[i-1].pin.x, S.holes[i].tee.y - S.holes[i-1].pin.y) > 9) far.push(i + 1);
-  if (far.length) push('🚶', `Long walk to ${far.length === 1 ? 'hole' : 'holes'} ${far.slice(0, 5).join(', ')}. Start each hole near the last green, or connect them with cart paths.`, 6);
+  if (far.length) push('🚶', `Long walk to ${far.length === 1 ? 'hole' : 'holes'} ${far.slice(0, 5).join(', ')}. Start each hole near the last green, or connect them with cart paths.`, 6, `paint:path@${far[0] - 1}`);
   const noCart = S.holes.filter(h => !h.info.cart).length;
-  if ((S.members.length || hasFac('carts')) && noCart > n/2) push('🛣️', `${noCart} of ${n} holes have no cart path. Members and seniors love riding.`, 5);
+  if ((S.members.length || hasFac('carts')) && noCart > n/2) push('🛣️', `${noCart} of ${n} holes have no cart path. Members and seniors love riding.`, 5, 'paint:path');
   const dull = S.holes.map((h, i) => [h, i]).filter(([h]) => h.info.q < 5).map(([, i]) => i + 1);
-  if (dull.length) push('😴', `${dull.length === 1 ? 'Hole ' + dull[0] + ' feels' : 'Holes ' + dull.slice(0, 6).join(', ') + ' feel'} plain. Add bunkers, water or trees near the landing area and green.`, 6);
+  if (dull.length) push('😴', `${dull.length === 1 ? 'Hole ' + dull[0] + ' feels' : 'Holes ' + dull.slice(0, 6).join(', ') + ' feel'} plain. Add bunkers, water or trees near the landing area and green.`, 6, `paint:sand@${dull[0] - 1}`);
   const narrow = S.holes.map((h, i) => [h, i]).filter(([h]) => h.info.notes.includes('Needs more fairway')).map(([, i]) => i + 1);
-  if (narrow.length) push('🟩', `${narrow.length === 1 ? 'Hole ' + narrow[0] + ' needs' : 'Holes ' + narrow.slice(0, 6).join(', ') + ' need'} more fairway to land on.`, 7);
-  const r = courseRatings(); if (r.pace < 6) push('⏱️', `Rounds are slow (about ${Math.floor(r.paceMin/60)}h ${r.paceMin % 60}m for 18). Hire a marshal and add cart paths.`, 5);
-  if (r.beauty < 4) push('🌸', 'The course looks a bit bare. Plant flowers, shrubs and trees, or add a landmark near tees and greens.', 4);
+  if (narrow.length) push('🟩', `${narrow.length === 1 ? 'Hole ' + narrow[0] + ' needs' : 'Holes ' + narrow.slice(0, 6).join(', ') + ' need'} more fairway to land on.`, 7, `paint:fairway@${narrow[0] - 1}`);
+  const r = courseRatings(); if (r.pace < 6) push('⏱️', `Rounds are slow (about ${Math.floor(r.paceMin/60)}h ${r.paceMin % 60}m for 18). Hire a marshal and add cart paths.`, 5, roleOk('marshal') ? 'hire:marshal' : 'paint:path');
+  if (r.beauty < 4) push('🌸', 'The course looks a bit bare. Plant flowers, shrubs and trees, or add a landmark near tees and greens.', 4, 'paint:flowers');
   let worst = null; for (const [t, a] of Object.entries(S.typeSat || {})) { if (a.length < 3) continue; const v = a.reduce((x, y) => x + y, 0)/a.length; if (v < 50 && (!worst || v < worst.v)) worst = { t, v }; }
   if (worst && TYPES[worst.t]) push(TYPES[worst.t].icon, `${TYPES[worst.t].name}s are unhappy (${Math.round(worst.v)}/100). They like ${TYPES[worst.t].likes}.`, 8);
-  for (const [l, v] of Object.entries(S.fb || {})) { const f = Object.values(FBK).find(x => x.label === l); if (f && f.sent < 0 && v >= 3 && f.tip && !tips.some(t => t.text.includes(f.tip))) push('💬', `Golfers keep mentioning “${l.toLowerCase()}”. ${f.tip}`, 3 + Math.min(4, v/5)); }
+  for (const [l, v] of Object.entries(S.fb || {})) { const f = Object.values(FBK).find(x => x.label === l); if (f && f.sent < 0 && v >= 3 && f.tip && !tips.some(t => t.text.includes(f.tip))) push('💬', `Golfers keep mentioning “${l.toLowerCase()}”. ${f.tip}`, 3 + Math.min(4, v/5), FBK_FIX[l]); }
   tips.sort((a, b) => b.pri - a.pri);
   return { avg, tips: tips.slice(0, 7) };
 }
@@ -5403,7 +5404,7 @@ function happyHtml(){
   const { avg, tips } = happyTips();
   let h = `<h3 class="sec" style="margin-top:4px">😊 How to make golfers happier</h3>`;
   if (avg != null) h += `<div class="rrow"><div class="spread" style="margin:0"><span>Golfer happiness</span><b>${Math.round(avg)}/100</b></div><div class="rbar"><i style="width:${Math.round(avg)}%;background:${avg >= 65 ? '#4fbf5a' : avg >= 45 ? '#e8b93a' : '#e2483d'}"></i></div></div>`;
-  h += tips.length ? tips.map(t => `<div class="tiprow"><span class="tipic">${t.icon}</span><span class="small">${esc(t.text)}</span></div>`).join('') : '<p class="small muted">Golfers are happy with things right now. Keep the course in shape and keep adding variety.</p>';
+  h += tips.length ? tips.map(t => `<div class="tiprow"><span class="tipic">${t.icon}</span><span class="small">${esc(t.text)}${t.fix && fixLabel(t.fix) ? `<span class="fixwrap">${fixBtn(t.fix)}</span>` : ''}</span></div>`).join('') : '<p class="small muted">Golfers are happy with things right now. Keep the course in shape and keep adding variety.</p>';
   return h;
 }
 
@@ -5444,29 +5445,83 @@ function unhappyHtml(){
   let h = `<div class="attn"><h3 class="sec" style="margin-top:0">😠 ${U.length} unhappy member${U.length === 1 ? '' : 's'}</h3><p class="small muted" style="margin:0 0 6px">Members under 45 mood may quit at the end of a day. Here is why, and what you can do.</p>`;
   h += U.slice(0, 8).map(m => { const w = memberWhy(m), comp = m.compDay != null && S.day - m.compDay < 7;
     return `<div class="unrow"><div class="spread" style="margin:0"><b class="withface">${memberFace(m, 26)} ${esc(m.name)}</b><span class="small">${m.sat < 30 ? '😠' : '😐'} ${Math.round(m.sat)}</span></div>
-      <div class="small">${esc(w.txt)}</div>${w.tip ? `<div class="small muted">💡 ${esc(w.tip)}</div>` : ''}
+      <div class="small">${esc(w.txt)}</div>${w.tip ? `<div class="small muted">💡 ${esc(w.tip)}</div>` : ''}${m.gripe && FBK[m.gripe] && FBK_FIX[FBK[m.gripe].label] ? `<div style="margin-top:4px">${fixBtn(FBK_FIX[FBK[m.gripe].label])}</div>` : ''}
       <div class="btns" style="margin:6px 0 0"><button class="btn alt sm" data-act="unLesson" data-mid="${m.id}" ${S.lessonsLeft > 0 ? '' : 'disabled'}>${S.lessonsLeft > 0 ? 'Free lesson (+10)' : 'No lessons left'}</button><button class="btn alt sm" data-act="unComp" data-mid="${m.id}" ${comp ? 'disabled' : ''}>${comp ? 'Dues comped' : `Comp a week (${fmt(S.dues)}, +14)`}</button></div></div>`; }).join('');
   if (U.length > 8) h += `<p class="small muted">…and ${U.length - 8} more.</p>`;
   h += `<div class="btns" style="margin:8px 0 0"><button class="btn sm" data-act="unSocial" ${soc ? 'disabled' : ''}>${soc ? 'Social held this week' : `🎉 Members’ social night (${fmt(sc)}, everyone +6)`}</button></div>`;
   if (S.dues > fairDues()) h += `<p class="small muted" style="margin:6px 0 0">Your dues (${fmt(S.dues)}) are above the fair ${fmt(fairDues())}. Lowering them also helps keep members.</p>`;
   return h + `</div>`;
 }
+// ---------- one-tap fixes (v107) ----------
+// Every warning gets a button that fixes it, or takes you to exactly where you fix it. Keys:
+// crew, repair, renovate, fee:fair, dues:fair, tees, shop, members, staff, hire:<role>, build:<f_tool>, paint:<tool>[@hole]
+const FBK_FIX = { 'Fairways too narrow or missing':'paint:fairway', 'Holes feel boring':'paint:sand', 'Slow play and backups':'hire:marshal', 'Torn-up tees and divots':'tees',
+  'Greens in poor shape':'hire:greens', 'Fairways need mowing':'hire:grounds', 'Bunkers not raked':'hire:greens', 'Long walks, no cart paths':'paint:path', 'Slow pace of play':'hire:marshal',
+  'Hungry and thirsty':'build:f_snack', 'No restroom nearby':'build:f_restroom', 'Tired out':'build:f_bench', 'Pro shop prices too high':'shop' };
+const PAINT_LBL = { green:'Paint green', fairway:'Paint fairway', sand:'Add bunkers', path:'Add cart paths', flowers:'Plant flowers', trees:'Plant trees' };
+const wornFacs = () => S.facilities.filter(f => FACS[f.type] && FACS[f.type].kind !== 'scenery' && (f.wear || 0) >= 70);
+function roleOk(r){ const R = ROLES[r]; if (!R) return false; if (R.needs && !R.needs.some(hasFac)) return false; if (R.holes && S.holes.length < R.holes) return false; if (R.max && staffN(r) >= R.max) return false; return true; }
+function fixLabel(key){
+  const [k, a] = key.split(':'), arg = a && a.split('@')[0];
+  if (k === 'crew') { const sh = crewShort(); const n = sh.grounds + sh.greens; return n ? `Hire ${n} crew` : null; }
+  if (k === 'repair') return S.cond.equip < 99 ? `Repair (${fmt(repairCost())})` : null;
+  if (k === 'renovate') { const w = wornFacs(); return w.length ? `Renovate ${w.length === 1 ? 'it' : 'all'} (${fmt(w.reduce((t, f) => t + renoCost(f), 0))})` : null; }
+  if (k === 'fee') return 'Set fair fees';
+  if (k === 'dues') return `Set dues to ${fmt(fairDues())}`;
+  if (k === 'tees') return S.teeMoved === S.day ? null : 'Move tee markers';
+  if (k === 'shop') return hasFac('proshop') ? 'Open pro shop' : null;
+  if (k === 'members') return 'Help them';
+  if (k === 'staff') return 'Open Staff';
+  if (k === 'events') return 'See events';
+  if (k === 'hire') return roleOk(arg) ? `Hire ${ROLES[arg].name} (${fmt(ROLES[arg].wage)}/day)` : null;
+  if (k === 'build') { const F = FACS[arg.slice(2)]; return F ? `Build ${F.name}` : null; }
+  if (k === 'paint') return PAINT_LBL[arg] || 'Paint';
+  return null;
+}
+const fixBtn = (key, cls) => { const l = key && fixLabel(key); return l ? `<button class="btn ${cls || 'alt sm'} fixbtn" data-fix="${esc(key)}">${esc(l)}</button>` : ''; };
+function closeMenus(){ for (const id of ['club', 'sc', 'prof', 'rating', 'holeEd', 'goals']) { const el = $(id); if (el) el.classList.add('hidden'); } scView = null; editSel = -1; S.editMove = null; }
+const NOTE_FIX = { 'Needs more fairway':'fairway', 'Add some hazards':'sand', 'Green is small, paint more green':'green', 'Pin is off the green':'green', 'No cart path access for members':'path' };
+const noteFixes = (h, i) => [...new Set(h.info.notes.map(n => NOTE_FIX[n]).filter(Boolean))].map(t => fixBtn(`paint:${t}@${i}`)).join('');
+function toolTray(tool){ return Object.keys(TRAYS).find(k => TRAYS[k].tools && TRAYS[k].tools.includes(tool)); }
+function focusHole(i){ const h = S.holes[i]; if (!h) return; view.tx = W2((h.tee.x + h.pin.x)/2 + .5); view.tz = Z2((h.tee.y + h.pin.y)/2 + .5); view.dist = view.fitDist*.28; clampCam(); }
+function runFix(key){
+  const [k, a] = key.split(':'), [arg, hs] = (a || '').split('@');
+  if (k === 'crew') { const sh = crewShort(); for (let i = 0; i < sh.grounds; i++) hireStaff('grounds'); for (let i = 0; i < sh.greens; i++) hireStaff('greens'); recompute(); toast(`Hired ${sh.grounds + sh.greens} crew. The course starts recovering tomorrow.`); }
+  else if (k === 'repair') { const c = repairCost(); if (S.money < c) return toast(`Repairs cost ${fmt(c)}.`); S.money -= c; book('repairs', -c); S.cond.equip = 100; toast('Equipment repaired.'); }
+  else if (k === 'renovate') { const w = wornFacs(), c = w.reduce((t, f) => t + renoCost(f), 0); if (S.money < c) return toast(`Renovating costs ${fmt(c)}.`); S.money -= c; book('repairs', -c); for (const f of w) f.wear = 0; buildProps(); toast(`Renovated ${w.length} facilit${w.length === 1 ? 'y' : 'ies'}. They earn full price again. −${fmt(c)}`, 2800); }
+  else if (k === 'fee') { for (const [fk] of FEE_KINDS) S[fk] = Math.max(5, fairFee(fk)); toast('Green fees set to fair prices.'); }
+  else if (k === 'dues') { S.dues = fairDues(); toast(`Weekly dues set to ${fmt(S.dues)}.`); }
+  else if (k === 'tees') { S.teeMoved = S.day; for (const h of S.holes) h.teeWear = Math.max(0, (h.teeWear || 0) - 35); toast('Tee markers moved to fresh grass on every hole.'); }
+  else if (k === 'shop') { const i = S.facilities.findIndex(f => f.type === 'proshop'); if (i < 0) return; closeMenus(); openFacEd(i); return; }
+  else if (k === 'members' || k === 'staff' || k === 'events') { clubTab = k; $('sc').classList.add('hidden'); scView = null; if ($('club').classList.contains('hidden')) openClub(); else { renderClub(); $('club').querySelector('.card').scrollTop = 0; } return; }
+  else if (k === 'hire') { if (!roleOk(arg)) return; const st = hireStaff(arg); recompute(); toast(`${st.name} joined as ${ROLES[arg].name}.`); }
+  else if (k === 'build' || k === 'paint') {
+    if (S.mode !== 'build') return toast('Finish your round first.');
+    const tray = toolTray(arg); if (!tray) return; closeMenus(); S.tray = null; openTray(tray); S.tool = arg; buildTools(); updateHint();
+    if (hs != null) focusHole(+hs);
+    toast(k === 'build' ? `Tap the map where you want the ${FACS[arg.slice(2)].name}.` : `${PAINT_LBL[arg] || 'Paint'}: drag on the map${hs != null ? ` around hole ${+hs + 1}` : ''}.`, 2800); return;
+  }
+  saveGame(); updateHUD();
+  if (!$('club').classList.contains('hidden')) renderClub();
+  if (!$('sc').classList.contains('hidden') && typeof renderScores === 'function') renderScores();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-fix]'); if (!b) return; e.stopPropagation(); runFix(b.dataset.fix); }, true);
 function clubAttention(){
   const out = [], inv = S.offers.length, sh = S.holes.length ? crewShort() : { any:false }, unhappy = S.members.filter(m => m.sat < 45).length;
   if (inv) out.push({ icon:'📨', tab:'events', text:`${inv} invitation${inv === 1 ? '' : 's'} waiting${S.offers.some(o => o.tour) ? ', including your tour stop' : ''}`, btn:'See events' });
-  if (sh.any) out.push({ icon:'⚠️', tab:'staff', text:'Your crew is short-handed, so the course is wearing down', btn:'Hire crew' });
-  { const worn = S.facilities.filter(f => FACS[f.type] && FACS[f.type].kind !== 'scenery' && (f.wear || 0) >= 70).length; if (worn) out.push({ icon:'🔧', tab:'club', text:`${worn} facilit${worn === 1 ? 'y is' : 'ies are'} worn out and earning less. Tap ${worn === 1 ? 'it' : 'them'} on the map and Renovate`, btn:'OK' }); }
-  if (S.cond.equip < 40) out.push({ icon:'🛠️', tab:'staff', text:`Equipment is at ${Math.round(S.cond.equip)}% and slowing your crew`, btn:'Repair' });
-  { const w = weddingInfo(); if (w && !w.coord) out.push({ icon:'💐', tab:'staff', text:'No Event Coordinator: weddings rarely book and your club rating drops', btn:'Hire one' });
-    if (w && !w.food) out.push({ icon:'🍽️', tab:'club', text:'Weddings need a Restaurant for catering. Without one they pay less and your rating drops', btn:'See weddings' }); }
+  if (sh.any) out.push({ icon:'⚠️', tab:'staff', fix:'crew', text:'Your crew is short-handed, so the course is wearing down', btn:'Hire crew' });
+  { const worn = S.facilities.filter(f => FACS[f.type] && FACS[f.type].kind !== 'scenery' && (f.wear || 0) >= 70).length; if (worn) out.push({ icon:'🔧', tab:'club', fix:'renovate', text:`${worn} facilit${worn === 1 ? 'y is' : 'ies are'} worn out and earning less`, btn:'Renovate' }); }
+  if (S.cond.equip < 40) out.push({ icon:'🛠️', tab:'staff', fix:'repair', text:`Equipment is at ${Math.round(S.cond.equip)}% and slowing your crew`, btn:'Repair' });
+  { const w = weddingInfo(); if (w && !w.coord) out.push({ icon:'💐', tab:'staff', fix:'hire:events', text:'No Event Coordinator: weddings rarely book and your club rating drops', btn:'Hire one' });
+    if (w && !w.food) out.push({ icon:'🍽️', tab:'club', fix:'build:f_restaurant', text:'Weddings need a Restaurant for catering. Without one they pay less and your rating drops', btn:'See weddings' }); }
   if (unhappy) out.push({ icon:'😠', tab:'members', text:`${unhappy} member${unhappy === 1 ? ' is' : 's are'} unhappy and might quit. See why and fix it`, btn:'Help them' });
-  if (S.members.length && S.dues > fairDues()*1.25) out.push({ icon:'💲', tab:'members', text:`Dues of ${fmt(S.dues)} are well above the fair ${fmt(fairDues())}, so fewer people join`, btn:'Adjust dues' });
+  if (S.members.length && S.dues > fairDues()*1.25) out.push({ icon:'💲', tab:'members', fix:'dues:fair', text:`Dues of ${fmt(S.dues)} are well above the fair ${fmt(fairDues())}, so fewer people join`, btn:'Adjust dues' });
   return out;
 }
 const tabCounts = () => { const c = {}; for (const a of clubAttention()) c[a.tab] = (c[a.tab] || 0) + 1; return c; };
 function attentionHtml(){
   const items = clubAttention(); if (!items.length) return '';
-  return `<div class="attn"><h3 class="sec" style="margin-top:0">🔴 Needs your attention</h3>` + items.map(a => `<div class="attnrow"><span>${a.icon} ${esc(a.text)}</span><button class="btn alt sm" data-gotab="${a.tab}">${a.btn}</button></div>`).join('') + `</div>`;
+  return `<div class="attn"><h3 class="sec" style="margin-top:0">🔴 Needs your attention</h3>` + items.map(a => `<div class="attnrow"><span>${a.icon} ${esc(a.text)}</span>${(a.fix && fixBtn(a.fix)) || `<button class="btn alt sm" data-gotab="${a.tab}">${a.btn}</button>`}</div>`).join('') + `</div>`;
 }
 
 // ---------- range practice (v105: 3D driving range) ----------
@@ -8446,7 +8501,7 @@ function openHoleEd(){
   const h = S.holes[editSel]; if (!h) { $('holeEd').classList.add('hidden'); editSel = -1; return; }
   const n = S.holes.length;
   $('holeEdTitle').textContent = `Hole ${editSel+1}: par ${h.info.par}, ${h.info.yards} yards`;
-  $('holeEdBody').innerHTML = `<p class="small muted" style="margin:0 0 8px">Design <span class="gchip ${gradeCls(holeGrade(h.info.q))}">${holeGrade(h.info.q)}</span> ${(h.info.q/2).toFixed(1)} ★${h.info.notes.length ? '. ' + esc(h.info.notes.join('. ')) + '.' : '.'}</p>
+  $('holeEdBody').innerHTML = `<p class="small muted" style="margin:0 0 8px">Design <span class="gchip ${gradeCls(holeGrade(h.info.q))}">${holeGrade(h.info.q)}</span> ${(h.info.q/2).toFixed(1)} ★${h.info.notes.length ? '. ' + esc(h.info.notes.join('. ')) + '.' : '.'}</p>${noteFixes(h, editSel) ? `<div class="btns" style="margin:0 0 8px">${noteFixes(h, editSel)}</div>` : ''}
     <div class="edgrid">
       <button class="btn alt" data-ed="tee">⛳ Move tee</button><button class="btn alt" data-ed="pin">🚩 Move pin</button>
     </div>
@@ -8673,7 +8728,7 @@ function openGoals(){
   if (!S.holes.length) $('holeTable').innerHTML = '<p class="muted">No holes yet. Pick the Hole tool and tap a tee spot, then a pin spot.</p>';
   else $('holeTable').innerHTML = `<table><thead><tr><th>Hole</th><th>Par</th><th>Yards</th><th>Design</th><th>Avg</th></tr></thead><tbody>` +
     S.holes.map((h,i) => `<tr><td>${i+1}</td><td>${h.info.par}</td><td>${h.info.yards}${h.info.plays !== h.info.yards ? `<br><span class="small muted">plays ${h.info.plays}</span>` : ''}${h.info.dog ? `<br><span class="small muted">dogleg ${h.info.dog}</span>` : ''}</td><td>${(h.info.q/2).toFixed(1)} ★</td><td>${h.plays ? (h.strokes/h.plays).toFixed(1) : '–'}</td></tr>` +
-      (h.info.notes.length ? `<tr><td></td><td class="note" colspan="4">${h.info.notes.join('. ')}.</td></tr>` : '')).join('') + `</tbody></table>`;
+      (h.info.notes.length ? `<tr><td></td><td class="note" colspan="4">${h.info.notes.join('. ')}.${noteFixes(h, i) ? `<div class="btns" style="margin:4px 0 0">${noteFixes(h, i)}</div>` : ''}</td></tr>` : '')).join('') + `</tbody></table>`;
   $('goals').classList.remove('hidden');
 }
 $('lvlBtn').addEventListener('click', () => { if (S.active || S.won) openGoals(); });
