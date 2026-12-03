@@ -875,6 +875,9 @@ h3.sec .gi{width:26px;height:26px}
 .rstar{background:none;border:0;font-size:1.7rem;line-height:1;color:var(--line);cursor:pointer;padding:2px 3px}.rstar.on{color:#f2bd44}
 
 .onrow.aiclub{flex-wrap:wrap}.onrow.aiclub .unisvg{flex:0 0 auto}.onrow.aiclub .ot b{white-space:normal}.onrow .ob.aib{width:100%;justify-content:stretch}.onrow .ob.aib .btn{flex:1}
+
+.onrow.clubcard{flex-wrap:wrap}.onrow.clubcard .unisvg{flex:0 0 auto}.onrow.clubcard .ot b{white-space:normal}
+.onrow.clubcard .ob.aib{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -1574,7 +1577,7 @@ const LV_FX = {
   shortgame:'Level 2: more pins. Level 3: a second bunker and a bench. Level 4: lights and shade. Level 5: a coaching hut and a scoreboard.',
   halfway:'Level 2: flower boxes. Level 3: a covered porch. Level 4: a grill. Level 5: a stone chimney and string lights.',
   fitness:'Level 2: a yoga lawn. Level 3: a hot tub. Level 4: a sauna cabin. Level 5: a rooftop terrace.',
-  eventlawn:'Level 2: an aisle runner. Level 3: a bigger tent. Level 4: a dance floor and string lights. Level 5: a fountain. Bigger weddings pay more and happen more often.',
+  eventlawn:'Needs an Event Coordinator (Club → Staff) and a Restaurant for catering. Level 2: an aisle runner. Level 3: a bigger tent. Level 4: a dance floor and string lights. Level 5: a fountain. Bigger weddings pay more and happen more often.',
   tennis:'Level 2: windscreens and benches. Level 3: lights for night play. Level 4: clay court and a viewing stand. Level 5: stadium court with stands and a scoreboard.',
   pickle:'Level 2: four courts and a fence. Level 3: a shade sail. Level 4: lights and purple courts. Level 5: a clubhouse hut and bleachers.',
   pool:'Level 2: loungers and umbrellas. Level 3: lap lanes and a diving board. Level 4: a kids’ splash pool and slide. Level 5: cabanas, a pool bar and palms.',
@@ -1683,7 +1686,7 @@ function recompute(){
   if (!S.holes.length) { S.course = { stars:0, avgQ:0 }; return; }
   const r = courseRatings(), avgQ = r.design;
   let tot = 0; for (const k in RATING_W) tot += r[k]*RATING_W[k];
-  const stars = clamp(tot/2 + Math.min(.3, new Set(S.facilities.map(f => f.type)).size*.05), 0, 5);
+  const stars = clamp(tot/2 + Math.min(.3, new Set(S.facilities.map(f => f.type)).size*.05) - clubGapPenalty(), 0, 5);
   S.course = { stars, avgQ, r };
 }
 
@@ -2043,7 +2046,7 @@ const SHARED_GEO = new Set(Object.values(GEO));
 // Painting the course rebuilds the props; facility models are reused unless something they show changed.
 const FAC_CACHE = new Map();
 function facKey(f){
-  const c = facCenter(f), wed = f.wed === S.day ? (S.dayT >= DAY*.45 ? 'r' : 'c') : '';
+  const c = facCenter(f), wed = (f.wed === S.day ? (S.dayT >= DAY*.45 ? 'r' : 'c') : '') + (f.tourn === S.day ? 't' : '');
   return [S.level, TH3 ? Object.values(TH3).join(',') : '', f.type, f.x, f.y, facLvOf(f), f.rot || 0, f.spec || '', (f.wear || 0) >= 55 ? 1 : 0, wed, heightAt(c.x, c.y).toFixed(2)].join('|');
 }
 // A facility is built from many small shared shapes. The ones that never move are merged into one mesh per
@@ -2252,7 +2255,7 @@ function golferLook(g){
   else base = g.look || autoLook('guest' + g.id + (g.name || ''));
   if (g.ep && g.ep.school && typeof SCHOOL_INFO !== 'undefined' && SCHOOL_INFO[g.ep.school]) { const si = SCHOOL_INFO[g.ep.school]; uni = { c1:si.c, c2:si.h, emblem:'crest', initials:si.ab }; }
   else if (g.ep && S.event && EVENTS.some(e => e.id === S.event.type && e.kind === 'member')) { const c = clubLogo(); uni = { c1:LK_CLOTH[c.c1], c2:LK_CLOTH[c.c2], emblem:c.emblem, initials:c.initials }; }
-  else if (g.mid && !S.visit && store.team && store.team.home === S.level && store.team.players.some(p => p.mid === g.mid)) uni = teamUni(store.team);   // club team members wear the team uniform at home
+  else if (g.mid && !S.visit && store.teams && store.teams[S.level] && store.teams[S.level].players.some(p => p.mid === g.mid)) uni = teamUni(store.teams[S.level]);   // club team members wear the team uniform at home
   return g.lookR = resolveLook(base, uni);
 }
 // Turn palette numbers into colors, and dress a golfer in a uniform when they wear one.
@@ -2554,10 +2557,10 @@ function syncGolfers(){
   }
   for (const id of [...people.keys()]) if (id !== 'P' && !seen.has(id)) dropPerson(id);
   syncStaging(show);
-  let pr = people.get('P'); const wantUni = !!(S.mode === 'play' && ((P.match && P.match.team) || P.teamSolo) && store.team);
+  let pr = people.get('P'); const wantUni = !!(S.mode === 'play' && ((P.match && P.match.team) || P.teamSolo));
   if (pr && !!pr.uniT !== wantUni) { dropPerson('P'); pr = null; }   // put on (or take off) the team uniform
   if (S.mode === 'play' && S.holes[P.hole]) {
-    if (!pr) { pr = makePerson(resolveLook(lookOf(S.pro), wantUni ? teamUni(store.team) : null)); pr.uniT = wantUni; people.set('P', pr); }
+    if (!pr) { pr = makePerson(resolveLook(lookOf(S.pro), wantUni ? teamUni(teamOf()) : null)); pr.uniT = wantUni; people.set('P', pr); }
     const fx = P.fl ? P.fl.fx : P.bx, fy = P.fl ? P.fl.fy : P.by, pin = pinOf();
     const pf = P.fl && P.fl.t < .45 && P.fl.apex > 0, m = P.meter, back = m.phase === 'power' ? -2.1*Math.min(1, m.v) : m.phase === 'acc' ? -2.1 : 0;
     const sx = fx + Math.cos(P.aim - Math.PI/2)*.17, sy = fy + Math.sin(P.aim - Math.PI/2)*.17;
@@ -3416,12 +3419,53 @@ const ROLES = {
   chef:    { name:'Chef',           icon:'👨‍🍳', wage:35, max:2, needs:['restaurant','snack','drinks'], needName:'Restaurant, Snack Bar or Drink Stand', blurb:'Food and drink sales go up 35%.' },
   cartie:  { name:'Cart Attendant', icon:'🛞', wage:25, max:2, needs:['carts'], needName:'Cart Barn', blurb:'More visitors rent carts.' },
   marshal: { name:'Marshal',        icon:'🚩', wage:30, max:2, blurb:'Keeps play moving. Golfers walk faster and pick up a bad hole sooner.' },
+  events:  { name:'Event Coordinator', icon:'💐', wage:45, max:1, needs:['eventlawn'], needName:'Event Lawn', blurb:'Books and runs weddings on the Event Lawn. Without one, few couples book and the club rating drops.' },
+  tennispro: { name:'Tennis Pro',   icon:'🎾', wage:40, max:1, needs:['tennis'], needName:'Tennis Court', blurb:'Gives lessons (tennis income up 50%), keeps members happy and lets you host the Club Tennis Open.' },
+  picklepro: { name:'Pickleball Pro', icon:'🏓', wage:35, max:1, needs:['pickle'], needName:'Pickleball Courts', blurb:'Runs clinics (pickleball income up 50%), keeps members happy and lets you host the Pickleball Classic.' },
   bevcart: { name:'Beverage Cart',  icon:'🍹', wage:30, max:3, holes:3, blurb:'Drives the course selling drinks and snacks to golfers (following your cart paths when it can). Keeps golfers fed and happy far from the snack bar, and sells to the gallery at events.' }
 };
 const WATERING = { low:{ name:'Low', fx:-2, cost:.08 }, normal:{ name:'Normal', fx:0, cost:.2 }, high:{ name:'High', fx:1.5, cost:.35 } };
 const staffN = r => S.staff.filter(s => s.role === r).length;
 const condScore = () => S.cond.turf*.4 + S.cond.greens*.4 + S.cond.bunkers*.2;
 const repairCost = () => Math.round((200 + (100 - S.cond.equip)*15)/10)*10;
+// ---------- weddings & court tournaments (v98) ----------
+// Weddings need an Event Coordinator (bookings) and a Restaurant (catering). Missing either cuts bookings and pay
+// and costs the club up to 0.35 stars. Tennis and pickleball pros boost court income and unlock court tournaments.
+function weddingInfo(){
+  const lawn = S.facilities.find(f => f.type === 'eventlawn'); if (!lawn) return null;
+  const lv = facLvOf(lawn), coord = staffN('events') > 0, food = hasFac('restaurant'), rl = typeLv('restaurant');
+  const score = Math.round(clamp(18 + lv*8 + (coord ? 30 : 0) + (food ? 14 + rl*3 : 0) + houseLv()*2, 0, 100));
+  return { lawn, lv, coord, food, rl, score, bookMul: (coord ? 1 : .2)*(food ? 1 : .55), payMul: (coord ? 1 : .75)*(food ? 1 + rl*.04 : .7) };
+}
+const clubGapPenalty = () => { const w = weddingInfo(); return w ? (w.coord ? 0 : .2) + (w.food ? 0 : .15) : 0; };
+const COURT_T = { tennis:{ name:'Club Tennis Open', pro:'tennispro', icon:'🎾', k:1 }, pickle:{ name:'Pickleball Classic', pro:'picklepro', icon:'🏓', k:.85 } };
+function courtTourState(type){
+  const f = S.facilities.find(x => x.type === type); if (!f) return null; const T = COURT_T[type], pro = staffN(T.pro) > 0;
+  const wait = f.tournLast != null ? Math.max(0, f.tournLast + 7 - S.day) : 0, booked = f.tourn != null && f.tourn >= S.day;
+  return { f, T, pro, wait, booked, pay: Math.round((1800 + 900*facLvOf(f) + S.members.length*12 + S.course.stars*350)*T.k*(1 + Math.min(S.prestige, 20)*.02)/50)*50 };
+}
+function hostCourtTour(type){
+  const c = courtTourState(type); if (!c) return;
+  if (!c.pro) return toast(`Hire a ${ROLES[c.T.pro].name} first (Club → Staff).`);
+  if (c.booked) return toast(`The ${c.T.name} is already set for ${c.f.tourn === S.day ? 'today' : 'tomorrow'}.`);
+  if (c.wait) return toast(`Players need a rest. You can host again in ${c.wait} day${c.wait === 1 ? '' : 's'}.`);
+  c.f.tourn = S.day + 1; c.f.tournLast = S.day + 1; saveGame(); toast(`${c.T.icon} The ${c.T.name} is set for tomorrow. Expect about ${fmt(c.pay)}.`, 3200);
+}
+function eventsCourtsHtml(){
+  const w = weddingInfo(), ten = courtTourState('tennis'), pk = courtTourState('pickle'); if (!w && !ten && !pk) return '';
+  const row = (ok, txt, act) => `<div class="spread" style="margin:4px 0"><span class="small">${ok ? '✅' : '❌'} ${txt}</span>${act || ''}</div>`;
+  let h = `<h3 class="sec">Weddings &amp; courts</h3>`;
+  if (w) {
+    h += `<div class="rrow"><div class="spread" style="margin:0"><span class="small">💒 Wedding rating</span><b class="small">${w.score}/100</b></div><div class="rbar"><i style="width:${w.score}%;background:${w.score >= 70 ? '#4fbf5a' : w.score >= 45 ? '#e8b93a' : '#e2483d'}"></i></div></div>`;
+    h += row(true, `Event Lawn, level ${w.lv}`) + row(w.coord, w.coord ? 'Event Coordinator books and runs the weddings' : 'No Event Coordinator: few couples book, and it lowers your club rating', w.coord ? '' : `<button class="btn sm" data-act="hire" data-role="events">Hire ${fmt(ROLES.events.wage)}/day</button>`);
+    h += row(w.food, w.food ? `Catered by your Restaurant (level ${w.rl})` : 'No Restaurant for catering: weddings pay less and it lowers your club rating. Build one in Build → Facilities.');
+    h += `<p class="small muted">${w.lawn.wed === S.day ? 'A wedding is on today.' : w.lawn.wed === S.day + 1 ? 'A wedding is booked for tomorrow.' : 'No wedding booked yet.'}</p>`;
+  }
+  for (const c of [ten, pk]) { if (!c) continue;
+    h += row(c.pro, c.pro ? `${ROLES[c.T.pro].name} on staff` : `No ${ROLES[c.T.pro].name}`, c.pro ? '' : `<button class="btn sm" data-act="hire" data-role="${c.T.pro}">Hire ${fmt(ROLES[c.T.pro].wage)}/day</button>`);
+    h += `<div class="btns" style="margin:2px 0 8px"><button class="btn alt sm" data-act="courtTour" data-k="${c.f.type}" ${!c.pro || c.booked || c.wait ? 'disabled' : ''}>${c.T.icon} Host the ${c.T.name}</button><span class="small muted" style="align-self:center">${c.booked ? (c.f.tourn === S.day ? 'Today!' : 'Tomorrow') : c.wait ? `Again in ${c.wait} day${c.wait === 1 ? '' : 's'}` : `About ${fmt(c.pay)}`}</span></div>`; }
+  return h;
+}
 function hireStaff(role){ const st = { id:++S.staffId, role, name:randName() }; S.staff.push(st); return st; }
 function maintCalc(){
   const c = S.cond, eff = (1 + .3*Math.min(1, staffN('super'))) * (.6 + .4*c.equip/100) * (1 + .25*gearLv('mow'));
@@ -4018,6 +4062,7 @@ function facModel(f){
       if (lv >= 4) for (let i=0;i<3;i++) add('box','#d8d8d2',[-1.05 - i*.12,.06 + i*.07,0],[.12,.07 + i*.14,1.6]);
       if (lv >= 5) { for (let i=0;i<3;i++) add('box','#d8d8d2',[1.05 + i*.12,.06 + i*.07,0],[.12,.07 + i*.14,1.6]); add('box','#17301f',[0,.55,-1.6],[.8,.4,.05]); add('box','#ffd23f',[0,.55,-1.57],[.6,.1,.01]); for (const x of [-.4,.4]) add('cyl','#d8d8d2',[x,.55,-1.65],[.012,1.1,.012]); }
       for (const z of [-1.05,1.05]) person(0, .06, z, 'court', .45, { ry: z < 0 ? 0 : Math.PI, gear:'racket' }); rally(0, -.95, 0, .95, .38);
+      if (f.tourn === S.day) for (let i = 0; i < 10; i++) person(i % 2 ? 1.1 : -1.1, .03, -1.2 + Math.floor(i/2)*.6, 'still', 0, { ry: i % 2 ? -Math.PI/2 : Math.PI/2 });   // tournament crowd
       break; }
     case 'pickle': {
       const courts = lv >= 2 ? [[-.45,-.45],[.45,-.45],[-.45,.45],[.45,.45]] : [[-.45,0],[.45,0]], cw = .72, cd = lv >= 2 ? .78 : 1.5;
@@ -4028,6 +4073,7 @@ function facModel(f){
       if (lv >= 4) for (const [x,z] of [[-.95,0],[.95,0]]) { add('cyl','#9aa3ad',[x,.6,z],[.02,1.2,.02]); add('box','#fff7c2',[x*.95,1.2,z],[.06,.06,.18]); }
       if (lv >= 5) { add('box','#f3ead6',[0,.25,-1.15],[.8,.5,.35]); add('pyr','#2e6b3e',[0,.62,-1.15],[.6,.26,.3]); add('box','#f2bd44',[0,.38,-.97],[.35,.08,.01]); for (let i=0;i<2;i++) add('box','#d8d8d2',[0,.06 + i*.07,1.08 + i*.1],[1.4,.07 + i*.14,.1]); }
       for (const [x,z] of courts) { person(x, .06, z - cd*.32, 'court', .12, { ry:0, gear:'paddle' }); person(x, .06, z + cd*.32, 'court', .12, { ry:Math.PI, gear:'paddle' }); rally(x, z - cd*.28, x, z + cd*.28, .18, '#f6e04a'); }
+      if (f.tourn === S.day) for (let i = 0; i < 10; i++) person(-1.2 + (i % 5)*.6, .03, i < 5 ? -1.1 : 1.1, 'still', 0, { ry: i < 5 ? 0 : Math.PI });   // tournament crowd
       break; }
     case 'pool': {
       add('box', lv >= 4 ? '#f6efe2' : '#e9e1cf', [0,.03,0], [2.8,.06,2.8]);
@@ -4687,12 +4733,15 @@ function clubDay(){
   const msgs = [];
   logDay(); wearDay();
   for (const f of S.facilities) if (f.type === 'eventlawn') { const lv = facLvOf(f);
-    if (f.wed === S.day) { const amt = Math.round((2500 + 1200*lv + S.course.stars*400)*(houseLv() >= 3 ? 1.2 : 1)*facCond(f)/50)*50; S.money += amt; book('banquet', amt); msgs.push(`💒 A wedding on the Event Lawn +${fmt(amt)}.`); }
-    if (f.wed !== S.day + 1 && Math.random() < .28 + .07*lv) { f.wed = S.day + 1; msgs.push('💒 Tomorrow: a wedding on the Event Lawn.'); } }
+    const wi = weddingInfo();
+    if (f.wed === S.day) { const amt = Math.round((2500 + 1200*lv + S.course.stars*400)*(houseLv() >= 3 ? 1.2 : 1)*facCond(f)*wi.payMul/50)*50; S.money += amt; book('banquet', amt); msgs.push(`💒 A wedding on the Event Lawn +${fmt(amt)}${!wi.food ? ' (outside caterer, less profit)' : ''}.`); }
+    if (f.wed !== S.day + 1 && Math.random() < (.28 + .07*lv)*wi.bookMul) { f.wed = S.day + 1; msgs.push('💒 Tomorrow: a wedding on the Event Lawn.'); } }
+  for (const f of S.facilities) if ((f.type === 'tennis' || f.type === 'pickle') && f.tourn === S.day) { const c = courtTourState(f.type);
+    if (c && c.pro) { S.money += c.pay; book('events', c.pay); S.prestige += .15; for (const m of S.members) m.sat = Math.min(100, m.sat + 2); msgs.push(`${c.T.icon} The ${c.T.name} drew a full draw and a crowd +${fmt(c.pay)}.`); } }
   { const sg = typeLv('shortgame'); if (sg) for (const m of S.members) { m.skill = Math.min(.98, m.skill + .00025*sg); m.sat = Math.min(100, m.sat + .1*sg); } }
   { const am = S.facilities.filter(f => FACS[f.type] && FACS[f.type].kind === 'club');
-    if (am.length) { let inc = 0; for (const f of am) inc += (10 + 6*facLvOf(f))*(3 + S.members.length*.2)*({ tennis:1, pickle:.9, pool:1.3, shortgame:.5, fitness:1.4 }[f.type] || 1)*facCond(f); inc = Math.round(inc/10)*10; S.money += inc; book('club', inc);
-      const boost = Math.min(1.2, am.reduce((a, f) => a + .1 + .05*facLvOf(f), 0)); for (const m of S.members) m.sat = Math.min(100, m.sat + boost);
+    if (am.length) { let inc = 0; for (const f of am) inc += (10 + 6*facLvOf(f))*(3 + S.members.length*.2)*({ tennis:1, pickle:.9, pool:1.3, shortgame:.5, fitness:1.4 }[f.type] || 1)*facCond(f)*((f.type === 'tennis' && staffN('tennispro')) || (f.type === 'pickle' && staffN('picklepro')) ? 1.5 : 1); inc = Math.round(inc/10)*10; S.money += inc; book('club', inc);
+      const boost = Math.min(1.5, am.reduce((a, f) => a + .1 + .05*facLvOf(f), 0) + .15*(staffN('tennispro') + staffN('picklepro'))); for (const m of S.members) m.sat = Math.min(100, m.sat + boost);
       if (S.day % 7 === 0) msgs.push(`🎾 Country club: members played and swam all week (+${fmt(inc)} today).`); } }
   if (houseLv() >= 2) for (const m of S.members) m.sat = Math.min(100, m.sat + .3);
   if (houseLv() >= 3 && S.day % 7 === 0 && S.holes.length) { const amt = Math.round((1500 + S.course.stars*800)*(1 + Math.min(S.prestige, 20)*.02)/50)*50; S.money += amt; book('banquet', amt); msgs.push(`💒 ${pick(['A wedding','A corporate outing','A charity banquet','A retirement party'])} at the Banquet Hall +${fmt(amt)}.`); }
@@ -5122,6 +5171,8 @@ function clubAttention(){
   if (sh.any) out.push({ icon:'⚠️', tab:'staff', text:'Your crew is short-handed, so the course is wearing down', btn:'Hire crew' });
   { const worn = S.facilities.filter(f => FACS[f.type] && FACS[f.type].kind !== 'scenery' && (f.wear || 0) >= 70).length; if (worn) out.push({ icon:'🔧', tab:'club', text:`${worn} facilit${worn === 1 ? 'y is' : 'ies are'} worn out and earning less. Tap ${worn === 1 ? 'it' : 'them'} on the map and Renovate`, btn:'OK' }); }
   if (S.cond.equip < 40) out.push({ icon:'🛠️', tab:'staff', text:`Equipment is at ${Math.round(S.cond.equip)}% and slowing your crew`, btn:'Repair' });
+  { const w = weddingInfo(); if (w && !w.coord) out.push({ icon:'💐', tab:'staff', text:'No Event Coordinator: weddings rarely book and your club rating drops', btn:'Hire one' });
+    if (w && !w.food) out.push({ icon:'🍽️', tab:'club', text:'Weddings need a Restaurant for catering. Without one they pay less and your rating drops', btn:'See weddings' }); }
   if (unhappy) out.push({ icon:'😠', tab:'members', text:`${unhappy} member${unhappy === 1 ? ' is' : 's are'} unhappy and might quit`, btn:'See members' });
   if (S.members.length && S.dues > fairDues()*1.25) out.push({ icon:'💲', tab:'members', text:`Dues of ${fmt(S.dues)} are well above the fair ${fmt(fairDues())}, so fewer people join`, btn:'Adjust dues' });
   return out;
@@ -6813,7 +6864,7 @@ const FAC_ANIM = [];
 function stepFacAnim(now){
   if (FAC_ANIM.length > 600) FAC_ANIM.splice(0, FAC_ANIM.length - 400);
   const t = now/1000, occ = Math.ceil(S.golfers.length/2.5), eve = dayLight().night;
-  for (const f of S.facilities) if (f.type === 'eventlawn') { const ph = f.wed === S.day ? (S.dayT >= DAY*.45 ? 'r' : 'c') : ''; if (f._ph !== ph) { f._ph = ph; terrainDirty = true; } }
+  for (const f of S.facilities) if (f.type === 'eventlawn' || f.tourn != null) { const ph = (f.wed === S.day ? (S.dayT >= DAY*.45 ? 'r' : 'c') : '') + (f.tourn === S.day ? 't' : ''); if (f._ph !== ph) { f._ph = ph; terrainDirty = true; } }
   for (let i = FAC_ANIM.length - 1; i >= 0; i--) {
     const a = FAC_ANIM[i]; if (!a.m.parent || !a.m.parent.parent) { if (a.dead++ > 3) FAC_ANIM.splice(i, 1); continue; }
     if (a.kind === 'spray') { const u = (t*.85 + a.ph) % 1; a.m.position.set(Math.cos(a.ang)*u*.19, .64 + Math.sin(u*Math.PI)*.16 - u*.14, Math.sin(a.ang)*u*.19); continue; }
@@ -7288,6 +7339,7 @@ function renderClub(){
       h += `<div class="chips">${ATTRS.map(([k,l]) => `<button class="chip${ls.k === k ? ' on' : ''}" data-act="lk" data-k="${k}">${l}</button>`).join('')}</div>`;
       h += `<div class="btns"><button class="btn" data-act="giveLesson" ${S.lessonsLeft > 0 ? '' : 'disabled'}>${S.lessonsLeft > 0 ? 'Give lesson' : 'No lessons left today'}</button></div>`;
     }
+    h += eventsCourtsHtml();
     { const cur = onStore().vis[S.level] || 'private';
       h += `<h3 class="sec">Share this course</h3><p class="small muted">Private courses are yours alone. Share with friends (or everyone) and they can play it and post scores. You earn ${fmt(VISIT_PAY)} each time someone plays it.</p><div class="chips">` +
         VIS_OPTS.map(([v, l, ic]) => `<button class="chip ${cur === v ? 'on' : ''}" data-act="shareVis" data-v="${v}">${gi(ic)} ${l}</button>`).join('') + `</div><div class="btns" style="margin-top:6px">${cur !== 'private' ? '<button class="btn alt sm" data-act="shareUpd">Update shared copy</button>' : ''}<button class="btn sm" data-act="openOnline">Friends &amp; courses</button></div>`; }
@@ -7434,8 +7486,9 @@ $('clubBody').addEventListener('click', e => {
   }
   else if (a === 'hireNeed') { const sh = crewShort(); for (let i=0; i<sh.grounds; i++) hireStaff('grounds'); for (let i=0; i<sh.greens; i++) hireStaff('greens'); toast(`Hired ${sh.grounds + sh.greens} crew. Your course will start recovering tomorrow.`); updateHUD(); }
   else if (a === 'gear') buyGear(b.dataset.k);
-  else if (a === 'hire') { const st = hireStaff(b.dataset.role); toast(`${st.name} joined as ${ROLES[st.role].name}.`); }
-  else if (a === 'fire') { const id = +b.dataset.sid, st = S.staff.find(x => x.id === id); if (st && confirm(`Let ${st.name} go?`)) S.staff = S.staff.filter(x => x.id !== id); }
+  else if (a === 'hire') { const st = hireStaff(b.dataset.role); toast(`${st.name} joined as ${ROLES[st.role].name}.`); recompute(); updateHUD(); }
+  else if (a === 'courtTour') { hostCourtTour(b.dataset.k); }
+  else if (a === 'fire') { const id = +b.dataset.sid, st = S.staff.find(x => x.id === id); if (st && confirm(`Let ${st.name} go?`)) { S.staff = S.staff.filter(x => x.id !== id); recompute(); updateHUD(); } }
   else if (a === 'water') { S.water = b.dataset.v; }
   else if (a === 'fert') { S.fert = b.dataset.v === '1'; }
   else if (a === 'repair') { const c = repairCost(); if (S.money < c) return toast(`Repairs cost ${fmt(c)}.`); S.money -= c; book('repairs', -c); S.cond.equip = 100; toast('Equipment repaired.'); updateHUD(); }
@@ -7446,9 +7499,9 @@ $('clubBody').addEventListener('click', e => {
     toast(v === 'private' ? 'Making this course private…' : 'Sharing your course…', 1500); meReady().then(() => shareCourse(S.level, v)).then(() => { toast(v === 'private' ? 'This course is private now.' : a === 'shareUpd' ? 'Shared copy updated.' : `Shared with ${v === 'public' ? 'everyone' : 'your friends'}.`); renderClub(); }).catch(e => toast(onErr(e), 4200)); return; }
   else if (a === 'openOnline') { openOnline(); return; }
   else if (a === 'tmSwap') { const i = +b.dataset.i; teamSwap = teamSwap === i ? null : i; }
-  else if (a === 'tmPick') { const t = teamOf(), m = S.members.find(x => String(x.id) === b.dataset.mid); if (m && teamSwap != null) { t.players[teamSwap] = { name:m.name, skill:m.skill, mid:m.id }; teamSwap = null; teamChanged(); toast(`${m.name} joins ${t.name}.`); } }
+  else if (a === 'tmPick') { const t = teamOf(S.level), m = S.members.find(x => String(x.id) === b.dataset.mid); if (m && teamSwap != null) { t.players[teamSwap] = { name:m.name, skill:m.skill, mid:m.id }; teamSwap = null; teamChanged(); toast(`${m.name} joins ${t.name}.`); } }
   else if (a === 'tmHome') { const t = teamOf(), top = S.members.slice().sort((x, y) => y.skill - x.skill); t.home = S.level; t.players = t.players.map((p, i) => top[i] ? { name:top[i].name, skill:top[i].skill, mid:top[i].id } : { name:p.name, skill:p.skill ?? .5 }); teamChanged(); toast(`${t.name} now plays out of ${S.clubName}.`); }
-  else if (a === 'tmOpen') { ON.tab = 'team'; openOnline(); return; }
+  else if (a === 'tmOpen') { ON.tab = 'team'; ON.teamLvl = S.level; openOnline(); return; }
   else if (a === 'feeFair') { for (const [k] of FEE_KINDS) S[k] = Math.max(5, fairFee(k)); toast('Green fees set to fair prices.'); updateHUD(); }
   else if (a === 'empire') { closeClub(); saveGame(); showLevels(); return; }
   else if (a === 'decline') { S.offers = S.offers.filter(o => o.id !== b.dataset.type); }
@@ -8399,12 +8452,13 @@ async function removeFriend(uid){
   await setFriends(ON.me.friends.filter(f => f !== uid)); const ref = RQ().doc(cloud.user.uid + '_' + uid);
   await ref.delete().catch(() => {}); await ref.set({ from:cloud.user.uid, to:uid, fromName:ON.me.name, status:'removed', at:Date.now() });
 }
+const stripSnap = sv => ({ ...sv, money:0, earned:0, members:[], history:[], matchLog:[], offers:[], books:{}, lastBooks:{}, coins:0, pro:null, loan:null });
 async function shareCourse(lvl, vis){
   const o = onStore(), ref = CDB().doc(cloud.user.uid + '_' + lvl);
   if (vis === 'private') { await ref.delete().catch(() => {}); o.vis[lvl] = 'private'; saveStore(); return; }   // a missing doc can't be read under the rules, so just try the delete
   const live = S.active && !S.visit && S.level === lvl; if (live) saveGame();
   const sv = store.saves[lvl]; if (!sv || !sv.holes || !sv.holes.length) throw new Error('Build at least one hole before sharing this course.');
-  const snap = { ...sv, money:0, earned:0, members:[], history:[], matchLog:[], offers:[], books:{}, lastBooks:{}, coins:0, pro:null, loan:null };
+  const snap = stripSnap(sv);
   const json = JSON.stringify(snap), payload = canZip ? { z: await zipText(json) } : { data: json }; if ((payload.z || payload.data).length > 900000) throw new Error('This course is too big to share.');
   const old = await ref.get().catch(() => ({ exists:false })), od = old.exists ? old.data() : {};
   await ref.set({ owner:cloud.user.uid, ownerName:ON.me.name, ownerCode:ON.me.code, club: sv.clubName || LEVELS[lvl].name + ' Golf Club', level:lvl, setting:LEVELS[lvl].name, vis, friends:ON.me.friends,
@@ -8443,20 +8497,21 @@ async function openBoard(id){
   renderOnline();
 }
 let visitBusy = false;
-async function visitCourse(id, chal){
+async function visitCourse(id, chal, pre){
   if (visitBusy) return; visitBusy = true; ON.msg = 'Loading the course…'; renderOnline();
   try {
-    const answer = chal && chal.mode === 'answer', d = await (answer ? CH() : CDB()).doc(id).get(); if (!d.exists) throw new Error(answer ? 'That challenge was cancelled.' : 'That course isn’t shared anymore.');
-    const c = d.data(); if (!LEVELS[c.level]) throw new Error('Update your game to play this course.');
-    if (answer) { chal = { ...chal, from:c.from, fromName:c.fromName, format:c.format, card:c.fromCard, kind:c.kind || null, fromTeam:c.fromTeam || null, fromLineup:c.fromLineup || null }; id = c.courseId; c.owner = c.courseOwner; }
-    const sv = JSON.parse(await docJson(c)), wasActive = S.active && !S.visit, home = homeLevel();
+    const answer = chal && chal.mode === 'answer', d = pre ? null : await (answer ? CH() : CDB()).doc(id).get(); if (d && !d.exists) throw new Error(answer ? 'That challenge was cancelled.' : 'That course isn’t shared anymore.');
+    const c = pre || d.data(); if (!LEVELS[c.level]) throw new Error('Update your game to play this course.');
+    if (answer) { const asL = c.toClub && store.saves[c.toClub.lvl] ? c.toClub.lvl : null;
+      chal = { ...chal, from:c.from, fromName:c.fromName, format:c.format, card:c.fromCard, kind:c.kind || null, fromTeam:c.fromTeam || null, fromLineup:c.fromLineup || null, fromClub:c.fromClub || null, toClub:c.toClub || null, asLvl:asL }; id = c.courseId; c.owner = c.courseOwner; }
+    const sv = JSON.parse(await docJson(c)), wasActive = S.active && !S.visit, home = homeLevel(), proLvl = chal && chal.asLvl != null && store.saves[chal.asLvl] ? chal.asLvl : home;
     if (wasActive) saveGame();
-    const myPro = home != null && store.saves[home] ? store.saves[home].pro : null; sv.pro = myPro ? JSON.parse(JSON.stringify(myPro)) : null;   // your own pro plays the round
+    const myPro = proLvl != null && store.saves[proLvl] ? store.saves[proLvl].pro : null; sv.pro = myPro ? JSON.parse(JSON.stringify(myPro)) : null;   // the pro of the club you play as
     const keep = store.saves[c.level]; store.saves[c.level] = sv;
     try { startLevel(c.level, true); } finally { if (keep) store.saves[c.level] = keep; else delete store.saves[c.level]; }
-    S.visit = { id, owner:c.owner, ownerName:c.ownerName || 'A friend', club:c.club, home: wasActive ? home : null, chal: chal || null, snap: chal && !answer ? (c.z ? { z:c.z } : { data:c.data }) : null };
+    S.visit = { id, owner:c.owner, ownerName:c.ownerName || 'A friend', club:c.club, home: wasActive ? home : null, chal: chal || null, asLvl: proLvl, snap: chal && !answer ? (c.z ? { z:c.z } : { data:c.data }) : null };
     $('online').classList.add('hidden'); $('levels').classList.add('hidden'); ON.msg = '';
-    CDB().doc(id).update({ plays: firebase.firestore.FieldValue.increment(1) }).catch(() => {});
+    if (!pre && c.owner !== cloud.user.uid) CDB().doc(id).update({ plays: firebase.firestore.FieldValue.increment(1) }).catch(() => {});
     if (answer) startRound({ match:{ name:chal.fromName, ghost:chal.card, stroke:chal.format === 'stroke', team: chal.kind === 'team', mid:null, opp:[], res:[], up:0, over:false, recorded:false } }); else startRound(chal && chal.kind === 'team' ? { match:null, teamSolo:true } : undefined);
   } catch(e) { ON.msg = ''; ON.err = onErr(e); renderOnline(); }
   visitBusy = false;
@@ -8498,12 +8553,14 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // Challenges: you play first (your card becomes the ghost), your friend plays the same frozen copy of the course later.
 const sum = a => a.reduce((x, y) => x + y, 0);
 async function sendChallenge(tot, d){
-  const v = S.visit, ch = v.chal; ch.done = true; const f = ON.friends.find(x => x.uid === ch.to) || {};
+  const v = S.visit, ch = v.chal; ch.done = true; const f = ON.friends.find(x => x.uid === ch.to) || {}, asL = v.asLvl, myT = teamOf(asL);
   try {
-    const ref = await CH().add({ from:cloud.user.uid, to:ch.to, players:[cloud.user.uid, ch.to], fromName:ON.me.name, toName:f.name || 'Friend', courseId:v.id, courseOwner:v.owner, club:v.club, ownerName:v.ownerName, level:S.level,
-      holes:S.holes.length, pars:S.holes.map(h => h.info.par), format:ch.format, fromCard:P.scores.slice(), fromTot:tot, fromPar:d, status:'open', at:Date.now(), ...v.snap,
-      ...(ch.kind === 'team' ? { kind:'team', fromTeam: teamPub(teamOf()), fromLineup: [{ name: ON.me.name, card: P.scores.slice(), cap: true }, ...teamOf().players.map(p => ({ name: p.name, card: simCard(p) }))] } : {}) });
-    notify(ch.to, { type:'challenge', chal:ref.id, text: ch.kind === 'team' ? `${ON.me.name}’s ${teamOf().name} challenged your club team to a match at ${v.club}.` : `${ON.me.name} challenged you to ${ch.format === 'stroke' ? 'stroke play' : 'match play'} at ${v.club}. They shot ${toParStr(d)}.` });
+    let snap = v.snap || {}; if (snap.data && canZip) snap = { z: await zipText(snap.data) };
+    const fromClub = { lvl: asL, name: clubNameOf(asL), ...teamPub(myT) }, toClub = ch.toClub || null;
+    const ref = await CH().add({ fromClub, toClub, from:cloud.user.uid, to:ch.to, players:[cloud.user.uid, ch.to], fromName:ON.me.name, toName:f.name || 'Friend', courseId:v.id, courseOwner:v.owner, club:v.club, ownerName:v.ownerName, level:S.level,
+      holes:S.holes.length, pars:S.holes.map(h => h.info.par), format:ch.format, fromCard:P.scores.slice(), fromTot:tot, fromPar:d, status:'open', at:Date.now(), ...snap,
+      ...(ch.kind === 'team' ? { kind:'team', fromTeam: teamPub(myT), fromLineup: [{ name: ON.me.name, card: P.scores.slice(), cap: true }, ...myT.players.map(p => ({ name: p.name, card: simCard(p) }))] } : {}) });
+    notify(ch.to, { type:'challenge', chal:ref.id, text: ch.kind === 'team' ? `${ON.me.name}’s ${myT.name} challenged your ${toClub ? toClub.name : 'club team'} to a team match at ${v.club}.` : `${ON.me.name} (${fromClub.name}) challenged ${toClub ? 'your ' + toClub.name : 'you'} to ${ch.format === 'stroke' ? 'stroke play' : 'match play'} at ${v.club}. They shot ${toParStr(d)}.` });
     toast(`Challenge sent to ${f.name || 'your friend'}! You’ll get a message when they’ve played.`, 3600);
   } catch(e) { ch.done = false; toast(onErr(e), 4000); }
 }
@@ -8523,7 +8580,7 @@ async function finishChallenge(res){
   } catch(e) { ch.done = false; toast(onErr(e), 4000); }
 }
 async function finishTeam(res){
-  const ch = S.visit.chal, me = cloud.user.uid, club = S.visit.club, t = teamOf(), A = ch.fromLineup || [{ name: ch.fromName, card: ch.card }];
+  const ch = S.visit.chal, me = cloud.user.uid, club = S.visit.club, t = teamOf(S.visit.asLvl), A = ch.fromLineup || [{ name: ch.fromName, card: ch.card }];
   const B = [{ name: ON.me ? ON.me.name : 'Captain', card: P.scores.slice(), cap: true }, ...t.players.map(p => ({ name: p.name, card: simCard(p) }))];
   const pairs = A.map((a, i) => { const b = B[i] || { name:'(no player)', card: a.card.map(x => x + 3) };
     const r = i === 0 ? { up: P.match ? P.match.up : res.win, txt: res.margin } : mpResult(a.card, b.card);
@@ -8555,16 +8612,23 @@ function chalResultHtml(c){
     <div class="btns">${c.status !== 'open' && ON.friends.some(f => f.uid === (mine ? c.to : c.from)) ? `<button class="btn" data-on="rematch" data-k="${c.id}">Rematch</button>` : ''}</div>`;
 }
 function chalFormHtml(){
-  const F = ON.form, courses = [...ON.mine.map(c => ({ ...c, ownerName:'You' })), ...ON.fcourses, ...ON.pcourses.slice(0, 10)];
+  const F = ON.form, courses = [...ON.mine.map(c => ({ ...c, ownerName:'You' })), ...ON.fcourses, ...ON.pcourses.slice(0, 10)], mine = myClubs(), fr = ON.friends.find(x => x.uid === F.to), theirs = (fr && fr.clubs) || [];
+  if (F.asLvl == null && mine.length) F.asLvl = (mine.find(c => c.lvl === playLvl()) || mine[0]).lvl;
+  if (fr && F.vsLvl == null && theirs.length) F.vsLvl = theirs[0].lvl;
+  const awayId = fr && F.vsLvl != null ? fr.uid + '_' + F.vsLvl : null, awayOk = !!(awayId && ON.fcourses.some(c => c.id === awayId)); if (!F.venue) F.venue = 'home'; if (F.venue === 'away' && !awayOk) F.venue = 'home';
   let h = `<button class="btn alt sm" data-on="formBack">${gi('back')} Back</button><h3 class="sec">New challenge</h3>`;
   if (!ON.friends.length) return h + '<p class="muted">Add a friend first, then challenge them here.</p>';
   h += `<p class="small muted">You play first. Your round becomes the score your friend has to beat on the same course.</p><label class="small muted">Friend</label><div class="chips">${ON.friends.map(f => `<button class="chip ${F.to === f.uid ? 'on' : ''}" data-on="fto" data-u="${f.uid}">${esc(f.name)}</button>`).join('')}</div>`;
+  h += `<label class="small muted">Play as your club</label><div class="chips">${mine.map(c => `<button class="chip ${F.asLvl === c.lvl ? 'on' : ''}" data-on="fas" data-l="${c.lvl}">${esc(c.name)}</button>`).join('') || '<span class="small muted">Build a course first.</span>'}</div>`;
+  if (fr) h += `<label class="small muted">Challenge ${esc(fr.name)}’s club</label><div class="chips">${theirs.length ? theirs.map(c => `<button class="chip ${F.vsLvl === c.lvl ? 'on' : ''}" data-on="fvs" data-l="${c.lvl}">${esc(c.name)} <small class="muted">${c.rec ? c.rec.w + '-' + c.rec.l : ''}</small></button>`).join('') : `<span class="small muted">${esc(fr.name)} needs the latest version of the game to pick a club. Their main club will play.</span>`}</div>`;
   h += `<label class="small muted">Type</label><div class="chips">${[['solo', 'You vs them'], ['team', 'Club team match']].map(([k, l]) => `<button class="chip ${(F.kind || 'solo') === k ? 'on' : ''}" data-on="fkind" data-k="${k}">${l}</button>`).join('')}</div>`;
-  if (F.kind === 'team') h += `<p class="small muted">${esc(teamOf().name)} vs their club team: four singles matches (match play). You play the captain’s match first.</p>`;
+  if (F.kind === 'team') h += `<p class="small muted">${esc(teamOf(F.asLvl).name)} vs their club team: four singles matches (match play). You play the captain’s match first.</p>`;
   else h += `<label class="small muted">Format</label><div class="chips">${[['match', 'Match play'], ['stroke', 'Stroke play']].map(([k, l]) => `<button class="chip ${F.format === k ? 'on' : ''}" data-on="ffmt" data-f="${k}">${l}</button>`).join('')}</div>`;
-  h += `<label class="small muted">Course</label>` + (courses.length ? courses.map(c => `<button class="onrow onpick ${F.course === c.id ? 'on' : ''}" data-on="fcourse" data-c="${c.id}"><span class="ot"><b>${esc(c.club)}</b><small>${esc(c.ownerName || '')} · ${c.holes} hole${c.holes === 1 ? '' : 's'}${c.par ? ' · par ' + c.par : ''}</small></span></button>`).join('')
-    : '<p class="small muted">No shared courses yet. Share one of yours (Mine tab) to play it in a challenge.</p>');
-  h += `<div class="btns"><button class="btn" data-on="fgo" ${F.to && F.course ? '' : 'disabled'}>Play your round</button></div>`;
+  h += `<label class="small muted">Where</label><div class="chips"><button class="chip ${F.venue === 'home' ? 'on' : ''}" data-on="fven" data-v="home">Your course</button><button class="chip ${F.venue === 'away' ? 'on' : ''}" data-on="fven" data-v="away" ${awayOk ? '' : 'disabled'}>Their course${awayOk ? '' : ' (not shared)'}</button><button class="chip ${F.venue === 'neutral' ? 'on' : ''}" data-on="fven" data-v="neutral">Another course</button></div>`;
+  if (F.venue === 'neutral') h += (courses.length ? courses.map(c => `<button class="onrow onpick ${F.course === c.id ? 'on' : ''}" data-on="fcourse" data-c="${c.id}"><span class="ot"><b>${esc(c.club)}</b><small>${esc(c.ownerName || '')} · ${c.holes} hole${c.holes === 1 ? '' : 's'}${c.par ? ' · par ' + c.par : ''}</small></span></button>`).join('')
+    : '<p class="small muted">No shared courses yet.</p>');
+  const ready = F.to && F.asLvl != null && (F.venue !== 'neutral' || F.course);
+  h += `<div class="btns"><button class="btn" data-on="fgo" ${ready ? '' : 'disabled'}>Play your round</button></div>`;
   return h;
 }
 function inboxHtml(){
@@ -8575,7 +8639,7 @@ function inboxHtml(){
 function matchesHtml(){
   const me = cloud.user.uid, turn = ON.chals.filter(c => c.status === 'open' && c.to === me), wait = ON.chals.filter(c => c.status === 'open' && c.from === me), done = ON.chals.filter(c => c.status !== 'open');
   let h = `<div class="btns" style="margin:0 0 6px"><button class="btn" data-on="newc">New challenge</button></div>`;
-  h += `<h3 class="sec">Your turn</h3>` + (turn.length ? turn.map(c => `<div class="onrow"><div class="ot"><b>${c.kind === 'team' ? 'Team match: ' + esc((c.fromTeam && c.fromTeam.name) || c.fromName) : esc(c.fromName)} at ${esc(c.club)}</b><small>${chalLine(c)} · ${ago(c.at)}</small></div><div class="ob"><button class="btn sm" data-on="answer" data-k="${c.id}">Play</button><button class="btn alt sm" data-on="decl" data-k="${c.id}">Pass</button></div></div>`).join('') : '<p class="small muted">No challenges waiting for you.</p>');
+  h += `<h3 class="sec">Your turn</h3>` + (turn.length ? turn.map(c => `<div class="onrow"><div class="ot"><b>${c.fromClub ? esc(c.fromClub.name) + ' vs your ' + esc(c.toClub ? c.toClub.name : 'club') : c.kind === 'team' ? 'Team match: ' + esc((c.fromTeam && c.fromTeam.name) || c.fromName) : esc(c.fromName)}</b><small>${esc(c.fromName)} · at ${esc(c.club)}</small><small>${chalLine(c)} · ${ago(c.at)}</small></div><div class="ob"><button class="btn sm" data-on="answer" data-k="${c.id}">Play</button><button class="btn alt sm" data-on="decl" data-k="${c.id}">Pass</button></div></div>`).join('') : '<p class="small muted">No challenges waiting for you.</p>');
   if (wait.length) h += `<h3 class="sec">Waiting on friends</h3>` + wait.map(c => `<div class="onrow"><div class="ot"><b>${esc(c.toName)} at ${esc(c.club)}</b><small>${chalLine(c)} · ${ago(c.at)}</small></div><div class="ob"><button class="btn alt sm" data-on="cancelc" data-k="${c.id}">Cancel</button></div></div>`).join('');
   const wl = done.filter(c => c.status === 'done'), w = wl.filter(c => c.winner === me).length, l = wl.filter(c => c.winner !== me && c.winner !== 'tie').length, t = wl.length - w - l;
   h += `<h3 class="sec">Results${wl.length ? ` · ${w}-${l}${t ? '-' + t : ''}` : ''}</h3>` + (done.length ? done.slice(0, 25).map(c => `<div class="onrow"><div class="ot"><b>${chalLine(c)}</b><small>${esc(c.club)} · ${c.kind === 'team' ? 'Team match' : (c.format === 'stroke' ? 'Stroke' : 'Match') + ' play'} · ${ago(c.doneAt || c.at)}</small></div><div class="ob">${c.status === 'done' ? `<button class="btn alt sm" data-on="res" data-k="${c.id}">Card</button>` : ''}</div></div>`).join('') : '<p class="small muted">Finished matches show up here.</p>');
@@ -8628,13 +8692,20 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('mess
 // ---------- club team ----------
 // Your club team: a name, a uniform (colors + emblem) and three teammates picked from your members (you captain it).
 // Team matches are challenges with kind 'team': four singles matches, captain vs captain is played for real, teammates are simulated.
-function teamOf(){
-  if (store.team && store.team.players) return store.team;
-  const h = homeLevel(), live = S.active && !S.visit && S.level === h, sv = h != null ? store.saves[h] : null, club = live ? clubLogo() : (sv && sv.club) || {};
+// v99: every club (course) has its own team in store.teams[level]; the old single store.team moves to its home course.
+const playLvl = () => S.visit ? (S.visit.asLvl ?? homeLevel()) : S.active ? S.level : homeLevel();
+const clubNameOf = i => (S.active && !S.visit && S.level === i ? S.clubName : store.saves[i] && store.saves[i].clubName) || (LEVELS[i] ? LEVELS[i].name + ' Golf Club' : 'My Golf Club');
+const myClubs = () => Object.keys(store.saves).map(Number).filter(i => LEVELS[i] && store.saves[i] && store.saves[i].grid && (store.saves[i].holes || []).length).map(i => ({ lvl:i, name:clubNameOf(i), setting:LEVELS[i].name, holes:store.saves[i].holes.length }));
+function teamOf(lvl){
+  store.teams = store.teams || {};
+  if (store.team && store.team.players) { const h0 = store.team.home ?? homeLevel(); if (h0 != null && !store.teams[h0]) store.teams[h0] = { ...store.team, home:h0 }; delete store.team; }
+  if (lvl == null) lvl = playLvl(); if (lvl == null) lvl = -1;
+  if (store.teams[lvl] && store.teams[lvl].players) return store.teams[lvl];
+  const live = S.active && !S.visit && S.level === lvl, sv = store.saves[lvl], club = live ? clubLogo() : (sv && sv.club) || {};
   const mems = ((live ? S.members : sv && sv.members) || []).slice().sort((a, b) => b.skill - a.skill);
-  store.team = { name: homeClub() || 'My Golf Club', initials: club.initials || 'GC', emblem: club.emblem || 'crest', c1: club.c1 ?? 0, c2: club.c2 ?? 4, pantsC: 11, home: h ?? null,
+  store.teams[lvl] = { name: lvl >= 0 ? clubNameOf(lvl) : 'My Golf Club', initials: club.initials || 'GC', emblem: club.emblem || 'crest', c1: club.c1 ?? 0, c2: club.c2 ?? 4, pantsC: 11, home: lvl,
     players: [0, 1, 2].map(i => mems[i] ? { name: mems[i].name, skill: mems[i].skill, mid: mems[i].id } : { name: randName(), skill: .45 + Math.random()*.2 }) };
-  saveStore(); return store.team;
+  saveStore(); return store.teams[lvl];
 }
 const teamUni = t => ({ c1: LK_CLOTH[t.c1] || LK_CLOTH[0], c2: LK_CLOTH[t.c2] || LK_CLOTH[4], emblem: t.emblem || 'crest', initials: t.initials || 'GC', pants: LK_CLOTH[t.pantsC ?? 11] });
 const teamPub = t => ({ name: t.name, initials: t.initials, emblem: t.emblem, c1: t.c1, c2: t.c2, pantsC: t.pantsC ?? 11 });
@@ -8657,22 +8728,24 @@ function teamChanged(){
   saveStore(); for (const g of S.golfers || []) g.lookR = null; for (const id of [...people.keys()]) dropPerson(id);   // re-dress golfers on the course
   if (cloud.user && ON.me) pushStats();
 }
-const teamMembers = () => { const t = teamOf(), live = S.active && !S.visit && S.level === t.home, sv = t.home != null ? store.saves[t.home] : null; return ((live ? S.members : sv && sv.members) || []).slice().sort((a, b) => b.skill - a.skill); };
+const teamMembers = (lvl) => { const t = teamOf(lvl), live = S.active && !S.visit && S.level === t.home, sv = t.home != null ? store.saves[t.home] : null; return ((live ? S.members : sv && sv.members) || []).slice().sort((a, b) => b.skill - a.skill); };
 const simCard = p => S.holes.map(h => oppScore({ skill: p.skill ?? .5 }, h));
 // Match play between two cards (B's view: positive = B ahead). Stops when the match is decided, like a real match.
 function mpResult(a, b){ let up = 0; const n = Math.min(a.length, b.length); for (let i = 0; i < n; i++) { up += a[i] > b[i] ? 1 : a[i] < b[i] ? -1 : 0; const left = n - i - 1; if (Math.abs(up) > left) return { up, txt: left ? `${Math.abs(up)}&${left}` : `${Math.abs(up)} up` }; } return { up, txt: up ? `${Math.abs(up)} up` : 'halved' }; }
 function teamRecord(){ const me = cloud.user && cloud.user.uid, L = ON.chals.filter(c => c.kind === 'team' && c.status === 'done'); const w = L.filter(c => c.winner === me).length, l = L.filter(c => c.winner !== me && c.winner !== 'tie').length; return { w, l, t: L.length - w - l }; }
 function teamHtml(){
-  const t = teamOf(), r = teamRecord(), col = (k, lbl) => `<div class="unirow"><span class="small muted">${lbl}</span><div class="swatches">${LK_CLOTH.map((c, i) => `<button class="sw ${t[k] === i ? 'on' : ''}" style="background:${c}" data-on="tcol" data-k="${k}" data-i="${i}" aria-label="${lbl} color ${i + 1}"></button>`).join('')}</div></div>`;
-  let h = `<div class="teamhead">${uniformSvg(t)}<div class="ot"><b class="tname">${esc(t.name)}</b><small>${esc(t.initials)} · ${r.w}-${r.l}${r.t ? '-' + r.t : ''} in team matches</small>
+  const clubs = myClubs(); if (ON.teamLvl == null || !clubs.some(c => c.lvl === ON.teamLvl)) ON.teamLvl = clubs.length ? (clubs.find(c => c.lvl === playLvl()) || clubs[0]).lvl : null;
+  if (ON.teamLvl == null) return '<p class="muted">Build a course with at least one hole to make a club team.</p>';
+  const t = teamOf(ON.teamLvl), r = (onStore().clubRec || {})[ON.teamLvl] || { w:0, l:0, t:0 }, pick = `<button class="btn alt sm" data-on="tab" data-t="profile">${gi('back')} Profile</button>` + (clubs.length > 1 ? `<div class="chips" style="margin:8px 0">${clubs.map(c => `<button class="chip ${c.lvl === ON.teamLvl ? 'on' : ''}" data-on="tlvl" data-l="${c.lvl}">${esc(c.name)}</button>`).join('')}</div>` : ''), col = (k, lbl) => `<div class="unirow"><span class="small muted">${lbl}</span><div class="swatches">${LK_CLOTH.map((c, i) => `<button class="sw ${t[k] === i ? 'on' : ''}" style="background:${c}" data-on="tcol" data-k="${k}" data-i="${i}" aria-label="${lbl} color ${i + 1}"></button>`).join('')}</div></div>`;
+  let h = pick + `<div class="teamhead">${uniformSvg(t)}<div class="ot"><b class="tname">${esc(t.name)}</b><small>${esc(t.initials)} · ${esc(LEVELS[ON.teamLvl].name)} · record ${r.w}-${r.l}${r.t ? '-' + r.t : ''}</small>
     <div class="chips" style="margin-top:6px"><button class="chip" data-on="tname">${gi('pencil')} Team name</button><button class="chip" data-on="tinit">Initials</button></div></div></div>`;
-  h += `<div class="btns" style="margin:4px 0 8px"><button class="btn" data-on="newc" data-kind="team" ${ON.friends.length ? '' : 'disabled'}>Challenge a club</button></div>`;
+  h += `<div class="btns" style="margin:4px 0 8px"><button class="btn" data-on="newc" data-kind="team" data-as="${ON.teamLvl}" ${ON.friends.length ? '' : 'disabled'}>Challenge a club</button></div>`;
   if (!ON.friends.length) h += '<p class="small muted">Add a friend to play team matches against their club.</p>';
   h += `<h3 class="sec">Uniform</h3><div class="chips">${EMBLEMS.map(([k, , l]) => `<button class="chip ${t.emblem === k ? 'on' : ''}" data-on="temb" data-k="${k}">${l}</button>`).join('')}</div>` + col('c1', 'Shirt & cap') + col('c2', 'Trim') + col('pantsC', 'Pants');
   h += `<h3 class="sec">Lineup</h3><p class="small muted">Four singles matches. You play the captain’s match yourself; your teammates’ matches are played out from their skill on the same course. Teammates wear the uniform on your home course too.</p>`;
   h += `<div class="onrow"><div class="ot"><b>1. ${esc(ON.me ? ON.me.name : 'You')} <span class="vis">Captain</span></b><small>Your club pro plays the captain’s match</small></div></div>`;
   h += t.players.map((p, i) => `<div class="onrow"><div class="ot"><b>${i + 2}. ${esc(p.name)}</b><small>Hcp ${hcp(p.skill ?? .5)}${p.mid ? ' · club member' : ''}</small></div><div class="ob"><button class="btn alt sm" data-on="tren" data-i="${i}">Rename</button><button class="btn alt sm" data-on="tswap" data-i="${i}">Swap</button></div></div>`).join('');
-  if (ON.swap != null) { const used = new Set(t.players.map(p => p.mid).filter(Boolean)), mm = teamMembers().filter(m => !used.has(m.id));
+  if (ON.swap != null) { const used = new Set(t.players.map(p => p.mid).filter(Boolean)), mm = teamMembers(ON.teamLvl).filter(m => !used.has(m.id));
     h += `<div class="pushcard"><b>Pick a teammate for slot ${ON.swap + 2}</b>${mm.length ? mm.slice(0, 20).map(m => `<button class="onrow onpick" data-on="tpick" data-m="${m.id}"><span class="ot"><b>${esc(m.name)}</b><small>Hcp ${hcp(m.skill)}</small></span></button>`).join('') : '<p class="small muted">No other members yet. Grow your membership in Club → Members.</p>'}
       <div class="btns"><button class="btn alt sm" data-on="tnew">New player instead</button><button class="btn alt sm" data-on="tcancel">Cancel</button></div></div>`; }
   return h;
@@ -8718,6 +8791,7 @@ async function countMatches(){   // Elo update for finished matches you haven't 
     if (oe == null) { try { const d = await pdoc(opp).get(); oe = d.exists && d.data().stats ? d.data().stats.elo : 1000; } catch(e) { oe = 1000; } }
     const sc = c.winner === me ? 1 : c.winner === 'tie' ? .5 : 0, exp = 1/(1 + Math.pow(10, ((oe || 1000) - o.elo)/400)), k = c.kind === 'team' ? 40 : 32;
     o.elo = Math.round(o.elo + k*(sc - exp)); o.counted[c.id] = 1;
+    const myC = c.from === me ? c.fromClub : c.toClub; if (myC && myC.lvl != null) { o.clubRec = o.clubRec || {}; const r = o.clubRec[myC.lvl] = o.clubRec[myC.lvl] || { w:0, l:0, t:0 }; if (sc === 1) r.w++; else if (sc === 0) r.l++; else r.t++; }
     if (seasonKey(c.doneAt || c.at) === o.season.key) { if (sc === 1) o.season.w++; else if (sc === 0) o.season.l++; else o.season.t++; }
   }
   saveStore(); return true;
@@ -8729,7 +8803,8 @@ let statsT = 0;
 function pushStats(){ clearTimeout(statsT); statsT = setTimeout(() => { if (!cloud.user || !cloud.db) return; meReady().then(() => {
   rollSeason(); const o = rankStore(), st = homeStats(), pw = powerOf(o.elo, st), hi = handicapIndex(o.rounds), t = teamOf(); o.lastPower = pw.power;
   const stats = { season:o.season.key, w:o.season.w, l:o.season.l, t:o.season.t, elo:o.elo, ...pw, rounds:o.rounds.length, stars:st.stars, members:st.members, prestige:Math.round(st.prestige*10)/10, prevSeason:o.prevSeason || null, trophies:o.trophies.slice(-12) };
-  return pdoc(cloud.user.uid).set({ power: pw.power, hcp: hi, club: homeClub(), team: { ...teamPub(t), players: t.players.map(p => p.name) }, stats, updated: Date.now() }, { merge:true });
+  const clubs = myClubs().map(c => { const tm = teamOf(c.lvl); return { ...c, team: { ...teamPub(tm), players: tm.players.map(p => p.name) }, rec: (o.clubRec || {})[c.lvl] || { w:0, l:0, t:0 }, vis: o.vis[c.lvl] || 'private' }; });
+  return pdoc(cloud.user.uid).set({ power: pw.power, hcp: hi, club: homeClub(), team: { ...teamPub(t), players: t.players.map(p => p.name) }, clubs, stats, updated: Date.now() }, { merge:true });
 }).catch(() => {}); }, 400); }
 async function loadRanks(){
   const R = ON.rank = ON.rank || { view:'clubs', scope:'friends' };
@@ -8846,7 +8921,7 @@ function playAI(club, team){
     const keep = store.saves[club.setting]; store.saves[club.setting] = sv;
     try { startLevel(club.setting, true); } finally { if (keep) store.saves[club.setting] = keep; else delete store.saves[club.setting]; }
     S.clubName = club.name; S.club = { emblem:club.emblem, initials:club.initials, c1:club.c1, c2:club.c2 };
-    S.visit = { id:'ai:' + club.id, ai:club, owner:null, ownerName:club.name, club:club.name, home: wasActive ? home : null,
+    S.visit = { id:'ai:' + club.id, ai:club, owner:null, ownerName:club.name, club:club.name, home: wasActive ? home : null, asLvl: home,
       chal: team ? { mode:'ai', kind:'team', fromName:club.players[0].name, fromTeam:{ name:club.name } } : null };
     $('online').classList.add('hidden'); $('levels').classList.add('hidden');
     if (team) startRound({ match:{ name:club.players[0].name, ghost:simCard(club.players[0]), stroke:false, team:true, mid:null, opp:[], res:[], up:0, over:false, recorded:false } });
@@ -8881,15 +8956,40 @@ function leaguesHtml(){
 let teamSwap = null;
 function memberTeamHtml(){
   if (!S.active || S.visit) return '';
-  const t = teamOf(); let h = `<h3 class="sec">Club team</h3>`;
-  if (t.home !== S.level && t.home != null && store.saves[t.home]) return h + `<p class="small muted">${esc(t.name)} plays out of ${esc(store.saves[t.home].clubName || LEVELS[t.home].name)}.</p><div class="btns"><button class="btn alt sm" data-act="tmHome">Make this course the team’s home</button></div>`;
-  if (t.home == null) { t.home = S.level; saveStore(); }
+  const t = teamOf(S.level); let h = `<h3 class="sec">Club team</h3>`;
   h += `<div class="teamhead">${uniformSvg(t, 70)}<div class="ot"><b class="tname">${esc(t.name)}</b><small>You captain. Pick 3 members to play team matches with you; they wear the uniform here.</small><div class="chips" style="margin-top:6px"><button class="chip" data-act="tmOpen">Uniform &amp; matches</button></div></div></div>`;
   h += t.players.map((p, i) => `<div class="spread mrow" style="margin:6px 0"><span><b>${i + 2}. ${esc(p.name)}</b> <span class="small muted">Hcp ${hcp(p.skill ?? .5)}${p.mid ? '' : ' · guest player'}</span></span><button class="btn alt sm" data-act="tmSwap" data-i="${i}">${teamSwap === i ? 'Cancel' : 'Swap'}</button></div>`).join('');
   if (teamSwap != null) {
     const used = new Set(t.players.map(p => p.mid).filter(Boolean)), mm = S.members.filter(m => !used.has(m.id)).sort((a, b) => b.skill - a.skill);
     h += `<div class="pushcard"><b>Pick a member for spot ${teamSwap + 2}</b>` + (mm.length ? mm.slice(0, 30).map(m => `<button class="onrow onpick" data-act="tmPick" data-mid="${m.id}"><span class="ot"><b>${esc(m.name)}</b><small>Hcp ${hcp(m.skill)}${m.titles ? ' · ' + m.titles + ' title' + (m.titles === 1 ? '' : 's') : ''}</small></span></button>`).join('') : '<p class="small muted">Every member is already on the team. Add more members first.</p>') + `</div>`;
   }
+  return h;
+}
+// Profile (v99): your clubs with their own records, teams and sharing; friends' profiles show their clubs and your head-to-head.
+function h2h(uid, lvl){ const me = cloud.user.uid; let w = 0, l = 0, t = 0;
+  for (const c of ON.chals) { if (c.status !== 'done') continue; const theirSide = c.from === uid ? c.fromClub : c.to === uid ? c.toClub : null; if (!theirSide || (c.from !== me && c.to !== me)) continue; if (lvl != null && theirSide.lvl !== lvl) continue; if (c.winner === me) w++; else if (c.winner === 'tie') t++; else l++; }
+  return { w, l, t }; }
+const recTxt = r => `${r.w}-${r.l}${r.t ? '-' + r.t : ''}`;
+function profileHtml(){
+  const o = rankStore(), st = homeStats(), pw = powerOf(o.elo, st), hi = handicapIndex(o.rounds), clubs = myClubs(), recs = o.clubRec || {};
+  let h = `<div class="rkme" style="margin:0 0 8px"><div><small>Power</small><b>${pw.power}</b></div><div><small>Match rating</small><b>${o.elo}</b></div><div><small>Season</small><b>${o.season.w}-${o.season.l}${o.season.t ? '-' + o.season.t : ''}</b></div><div><small>Handicap</small><b>${hi == null ? '–' : hi.toFixed(1)}</b></div></div>`;
+  h += `<h3 class="sec">Your clubs</h3>` + (clubs.length ? '' : '<p class="muted">Build a course to start your first club.</p>');
+  for (const c of clubs) { const tm = teamOf(c.lvl), r = recs[c.lvl] || { w:0, l:0, t:0 }, v = onStore().vis[c.lvl] || 'private', sh = ON.mine.find(x => x.level === c.lvl);
+    h += `<div class="onrow clubcard">${uniformSvg(tm, 64)}<div class="ot"><b>${esc(c.name)}</b><small>${esc(c.setting)} · ${c.holes} hole${c.holes === 1 ? '' : 's'} · team ${esc(tm.name)}</small><small>Record <b>${recTxt(r)}</b>${sh ? ` · ${sh.plays || 0} visitor rounds` : ''}</small></div>
+      <div class="chips" style="width:100%;margin:6px 0 0">${VIS_OPTS.map(([k, l, ic]) => `<button class="chip ${v === k ? 'on' : ''}" data-on="vis" data-l="${c.lvl}" data-v="${k}">${gi(ic)} ${l}</button>`).join('')}</div>
+      <div class="ob aib"><button class="btn sm" data-on="newc" data-as="${c.lvl}" ${ON.friends.length ? '' : 'disabled'}>Challenge</button><button class="btn alt sm" data-on="pteam" data-l="${c.lvl}">Team</button>${sh ? `<button class="btn alt sm" data-on="upd" data-l="${c.lvl}">Update copy</button><button class="btn alt sm" data-on="board" data-c="${sh.id}">Scores</button>` : ''}</div></div>`; }
+  h += `<p class="small muted">Each club keeps its own record. Private clubs can still be used in challenges on your course (your friend plays a copy of that round only).</p>`;
+  return h;
+}
+function friendProfileHtml(f){
+  const clubs = f.clubs || [], all = h2h(f.uid), st = f.stats || {};
+  let h = `<button class="btn alt sm" data-on="fprofBack">${gi('back')} Friends</button><h3 class="sec">${esc(f.name)}</h3>`;
+  h += `<div class="rkme" style="margin:0 0 8px"><div><small>Power</small><b>${f.power ?? '–'}</b></div><div><small>Match rating</small><b>${st.elo || 1000}</b></div><div><small>Handicap</small><b>${f.hcp == null ? '–' : Number(f.hcp).toFixed(1)}</b></div><div><small>You vs them</small><b>${recTxt(all)}</b></div></div>`;
+  h += `<h3 class="sec">${esc(f.name.split(' ')[0])}’s clubs</h3>`;
+  if (!clubs.length) h += `<p class="small muted">${esc(f.name)} needs the latest version of the game to show their clubs.</p>`;
+  for (const c of clubs) { const r = c.rec || { w:0, l:0, t:0 }, hh = h2h(f.uid, c.lvl), shared = ON.fcourses.find(x => x.id === f.uid + '_' + c.lvl);
+    h += `<div class="onrow clubcard">${uniformSvg(c.team || {}, 64)}<div class="ot"><b>${esc(c.name)}</b><small>${esc(c.setting || '')} · ${c.holes || '?'} holes · record ${recTxt(r)}</small><small>You vs this club: <b>${recTxt(hh)}</b></small></div>
+      <div class="ob aib"><button class="btn sm" data-on="newc" data-u="${f.uid}" data-vs="${c.lvl}">Challenge this club</button>${shared ? `<button class="btn alt sm" data-on="play" data-c="${shared.id}">Play course</button>` : ''}</div></div>`; }
   return h;
 }
 const onCourseRow = (c, mine) => `<div class="onrow"><div class="ot"><b>${esc(c.club)}${mine ? '' : ''}</b><small>${mine ? '' : esc(c.ownerName || '') + ' · '}${esc(c.setting || '')}</small><small>${c.holes} hole${c.holes === 1 ? '' : 's'}${c.par ? ' · par ' + c.par : ''}${c.yards ? ' · ' + c.yards.toLocaleString() + ' yd' : ''}${c.stars ? ' · ★ ' + c.stars : ''} · ${c.plays || 0} round${c.plays === 1 ? '' : 's'} played</small></div><div class="ob">${mine ? '' : `<button class="btn sm" data-on="play" data-c="${c.id}">Play</button>`}${ON.friends.length ? `<button class="btn alt sm" data-on="newc" data-c="${c.id}">Challenge</button>` : ''}<button class="btn alt sm" data-on="board" data-c="${c.id}">Scores</button></div></div>`;
@@ -8908,21 +9008,24 @@ function renderOnline(){
   }
   h += `<div class="onme"><div><small>You</small><b>${esc(ON.me.name)}</b><button class="chip" data-on="rename" style="margin-top:4px">${gi('pencil')} Edit name</button></div><div class="code"><small>Your friend code</small><b>${esc(ON.me.code)}</b><button class="chip" data-on="copy" style="margin-top:4px">Copy</button></div></div>` + note;
   const turn = ON.chals.filter(c => c.status === 'open' && c.to === cloud.user.uid).length;
-  const T = [['inbox', `Inbox${ON.unread ? ' (' + ON.unread + ')' : ''}`], ['matches', `Matches${turn ? ' (' + turn + ')' : ''}`], ['team', 'Team'], ['ranks', 'Rankings'], ['leagues', 'Leagues'], ['friends', `Friends${ON.reqIn.length ? ' (' + ON.reqIn.length + ')' : ''}`], ['courses', 'Courses'], ['mine', 'Mine']];
-  h += `<div class="tabs">${T.map(([k, l]) => `<button data-on="tab" data-t="${k}" class="${ON.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const tabOn = ON.tab === 'team' || ON.tab === 'mine' ? 'profile' : ON.tab;
+  const T = [['inbox', `Inbox${ON.unread ? ' (' + ON.unread + ')' : ''}`], ['matches', `Matches${turn ? ' (' + turn + ')' : ''}`], ['profile', 'Profile'], ['ranks', 'Rankings'], ['leagues', 'Leagues'], ['friends', `Friends${ON.reqIn.length ? ' (' + ON.reqIn.length + ')' : ''}`], ['courses', 'Courses']];
+  h += `<div class="tabs">${T.map(([k, l]) => `<button data-on="tab" data-t="${k}" class="${tabOn === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   if (ON.busy) h += '<p class="small muted">Updating…</p>';
   if (ON.tab === 'inbox') h += pushCardHtml() + inboxHtml();
   else if (ON.tab === 'matches') h += matchesHtml();
   else if (ON.tab === 'team') h += teamHtml();
+  else if (ON.tab === 'profile') h += profileHtml();
   else if (ON.tab === 'ranks') h += ranksHtml();
   else if (ON.tab === 'leagues') h += leaguesHtml();
+  else if (ON.tab === 'friends' && ON.viewFriend && ON.friends.some(f => f.uid === ON.viewFriend)) h += friendProfileHtml(ON.friends.find(f => f.uid === ON.viewFriend));
   else if (ON.tab === 'friends') {
     h += `<label class="small muted" for="fCode">Add a friend with their code</label><div class="onadd"><input id="fCode" class="namebox" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123"><button class="btn sm" data-on="add">Add</button></div>`;
     if (ON.reqIn.length) h += `<h3 class="sec">Friend requests</h3>` + ON.reqIn.map(r => `<div class="onrow"><div class="ot"><b>${esc(r.fromName || 'A golfer')}</b><small>${esc(r.fromClub || '')}</small></div><div class="ob"><button class="btn sm" data-on="accept" data-r="${r.id}">Accept</button><button class="btn alt sm" data-on="decline" data-r="${r.id}">No thanks</button></div></div>`).join('');
     if (ON.reqOut.length) h += ON.reqOut.map(r => `<p class="small muted">Waiting for ${esc(r.toName || 'your friend')} to accept.</p>`).join('');
     h += `<h3 class="sec">Your friends (${ON.friends.length})</h3>`;
     h += !ON.friends.length ? '<p class="small muted">No friends yet. Send your code to a friend, or type theirs above.</p>' : ON.friends.map(f => { const n = ON.fcourses.filter(c => c.owner === f.uid).length;
-      return `<div class="onrow"><div class="ot"><b>${esc(f.name)}</b><small>${esc(f.club || '')}${f.code ? ' · ' + esc(f.code) : ''}</small></div><div class="ob"><button class="btn sm" data-on="fcourses" data-u="${f.uid}" ${n ? '' : 'disabled'}>${n ? n + ' course' + (n === 1 ? '' : 's') : 'No courses yet'}</button><button class="btn sm" data-on="newc" data-u="${f.uid}">Challenge</button><button class="btn alt sm" data-on="unfriend" data-u="${f.uid}">Remove</button></div></div>`; }).join('');
+      return `<div class="onrow"><div class="ot"><b>${esc(f.name)}</b><small>${esc(f.club || '')}${f.code ? ' · ' + esc(f.code) : ''}</small></div><div class="ob"><button class="btn sm" data-on="fcourses" data-u="${f.uid}" ${n ? '' : 'disabled'}>${n ? n + ' course' + (n === 1 ? '' : 's') : 'No courses yet'}</button><button class="btn sm" data-on="fprof" data-u="${f.uid}">Profile</button><button class="btn alt sm" data-on="newc" data-u="${f.uid}">Challenge</button><button class="btn alt sm" data-on="unfriend" data-u="${f.uid}">Remove</button></div></div>`; }).join('');
   } else if (ON.tab === 'courses') {
     const fl = ON.filter ? ON.fcourses.filter(c => c.owner === ON.filter) : ON.fcourses, fn = ON.filter && (ON.friends.find(f => f.uid === ON.filter) || {}).name;
     h += ON.filter ? `<h3 class="sec">${esc(fn || 'Friend')}’s courses</h3><div class="chips"><button class="chip" data-on="allc">Show all courses</button></div>` : `<h3 class="sec">Friends’ courses</h3>`;
@@ -8944,37 +9047,49 @@ $('onlineBody').addEventListener('click', e => {
   const run = (p, okMsg) => { ON.err = ''; ON.busy = true; renderOnline(); return p.then(m => { ON.msg = typeof m === 'string' ? m : okMsg || ''; return onlineRefresh(); }).catch(err => { ON.busy = false; ON.err = onErr(err); renderOnline(); }); };
   if (a === 'account') { $('online').classList.add('hidden'); openCloud(); }
   else if (a === 'refresh') onlineRefresh();
-  else if (a === 'tab') { ON.tab = b.dataset.t; ON.filter = null; ON.msg = ''; ON.err = ''; ON.result = null; ON.form = null; if (ON.tab === 'inbox') markRead(); renderOnline(); }
+  else if (a === 'tab') { ON.tab = b.dataset.t; ON.filter = null; ON.viewFriend = null; ON.msg = ''; ON.err = ''; ON.result = null; ON.form = null; if (ON.tab === 'inbox') markRead(); renderOnline(); }
   else if (a === 'pushOn') { ON.err = ''; pushOn().then(m => { ON.msg = m; renderOnline(); }).catch(err => { ON.err = err.message || onErr(err); renderOnline(); }); }
   else if (a === 'pushOff') run(pushOff());
   else if (a === 'pushTest') run(INBOX(cloud.user.uid).add({ type:'test', from:cloud.user.uid, fromName:ON.me.name, text:'Test notification: you’re all set!', at:Date.now(), read:false }).then(() => 'Test sent. It should pop up in a few seconds.'));
   else if (a === 'ppref') { const P = pushPrefs(); P[b.dataset.k] = P[b.dataset.k] === false; saveStore(); renderOnline(); PRIV().set({ prefs:P, updated:Date.now() }, { merge:true }).catch(() => {}); }
   else if (a === 'vapid') { const v = ($('vapidIn').value || '').trim(); if (v.length < 60) { ON.err = 'That key looks too short. Copy the whole Key pair value.'; return renderOnline(); } store.opts = store.opts || {}; store.opts.vapid = v; saveStore(); ON.err = ''; ON.msg = 'Key saved. Now tap Turn on.'; renderOnline(); }
-  else if (a === 'newc') { ON.form = { to: b.dataset.u || (ON.friends.length === 1 ? ON.friends[0].uid : null), course: b.dataset.c || null, format:'match', kind: b.dataset.kind || 'solo' }; ON.msg = ''; renderOnline(); }
+  else if (a === 'newc') { ON.form = { to: b.dataset.u || (ON.friends.length === 1 ? ON.friends[0].uid : null), course: b.dataset.c || null, venue: b.dataset.c ? 'neutral' : null, format:'match', kind: b.dataset.kind || 'solo', asLvl: b.dataset.as != null ? +b.dataset.as : null, vsLvl: b.dataset.vs != null ? +b.dataset.vs : null }; ON.msg = ''; renderOnline(); }
   else if (a === 'formBack') { ON.form = null; renderOnline(); }
-  else if (a === 'fto') { ON.form.to = b.dataset.u; renderOnline(); }
+  else if (a === 'fto') { ON.form.to = b.dataset.u; ON.form.vsLvl = null; renderOnline(); }
   else if (a === 'ffmt') { ON.form.format = b.dataset.f; renderOnline(); }
   else if (a === 'fcourse') { ON.form.course = b.dataset.c; renderOnline(); }
-  else if (a === 'fgo') { const F = ON.form; ON.form = null; visitCourse(F.course, { mode:'create', to:F.to, format: F.kind === 'team' ? 'match' : F.format, kind: F.kind === 'team' ? 'team' : null }); }
+  else if (a === 'fgo') { const F = ON.form, fr = ON.friends.find(x => x.uid === F.to), vc = fr && (fr.clubs || []).find(c => c.lvl === F.vsLvl);
+    const chal = { mode:'create', to:F.to, format: F.kind === 'team' ? 'match' : F.format, kind: F.kind === 'team' ? 'team' : null, asLvl:F.asLvl, toClub: vc ? { lvl:vc.lvl, name:vc.name, ...(vc.team || {}) } : null };
+    ON.form = null;
+    if (F.venue === 'home') { if (S.active && !S.visit && S.level === F.asLvl) saveGame(); const sv = store.saves[F.asLvl];
+      visitCourse(cloud.user.uid + '_' + F.asLvl, chal, { level:F.asLvl, club:clubNameOf(F.asLvl), owner:cloud.user.uid, ownerName:ON.me.name, data: JSON.stringify(stripSnap(sv)) }); }
+    else visitCourse(F.venue === 'away' ? fr.uid + '_' + F.vsLvl : F.course, chal); }
+  else if (a === 'fas') { ON.form.asLvl = +b.dataset.l; renderOnline(); }
+  else if (a === 'fvs') { ON.form.vsLvl = +b.dataset.l; renderOnline(); }
+  else if (a === 'fven') { ON.form.venue = b.dataset.v; renderOnline(); }
+  else if (a === 'tlvl') { ON.teamLvl = +b.dataset.l; ON.swap = null; renderOnline(); }
+  else if (a === 'pteam') { ON.teamLvl = +b.dataset.l; ON.tab = 'team'; ON.swap = null; renderOnline(); }
+  else if (a === 'fprof') { ON.viewFriend = b.dataset.u; ON.tab = 'friends'; renderOnline(); }
+  else if (a === 'fprofBack') { ON.viewFriend = null; renderOnline(); }
   else if (a === 'aiplay' || a === 'aiteam') playAI(aiClub(+b.dataset.s, +b.dataset.t), a === 'aiteam');
   else if (a === 'rview') { ON.rank.view = b.dataset.k; renderOnline(); }
   else if (a === 'rscope') { ON.rank.scope = b.dataset.k; renderOnline(); }
   else if (a === 'fkind') { ON.form.kind = b.dataset.k; renderOnline(); }
-  else if (a === 'tname') { const t = teamOf(), n = prompt('Team name:', t.name); if (n && n.trim()) { t.name = n.trim().slice(0, 32); teamChanged(); renderOnline(); } }
-  else if (a === 'tinit') { const t = teamOf(), n = prompt('Initials on the emblem (up to 3 letters):', t.initials); if (n && n.trim()) { t.initials = n.trim().toUpperCase().replace(/[^A-Z0-9&]/g, '').slice(0, 3) || t.initials; teamChanged(); renderOnline(); } }
-  else if (a === 'temb') { teamOf().emblem = b.dataset.k; teamChanged(); renderOnline(); }
-  else if (a === 'tcol') { teamOf()[b.dataset.k] = +b.dataset.i; teamChanged(); renderOnline(); }
-  else if (a === 'tren') { const t = teamOf(), p = t.players[+b.dataset.i], n = prompt('Player name:', p.name); if (n && n.trim()) { const nm = n.trim().slice(0, 28); if (p.mid && S.active && !S.visit && S.level === t.home) { const m = S.members.find(x => x.id === p.mid); if (m) { m.name = nm; saveGame(); } } p.name = nm; teamChanged(); renderOnline(); } }
+  else if (a === 'tname') { const t = teamOf(ON.teamLvl), n = prompt('Team name:', t.name); if (n && n.trim()) { t.name = n.trim().slice(0, 32); teamChanged(); renderOnline(); } }
+  else if (a === 'tinit') { const t = teamOf(ON.teamLvl), n = prompt('Initials on the emblem (up to 3 letters):', t.initials); if (n && n.trim()) { t.initials = n.trim().toUpperCase().replace(/[^A-Z0-9&]/g, '').slice(0, 3) || t.initials; teamChanged(); renderOnline(); } }
+  else if (a === 'temb') { teamOf(ON.teamLvl).emblem = b.dataset.k; teamChanged(); renderOnline(); }
+  else if (a === 'tcol') { teamOf(ON.teamLvl)[b.dataset.k] = +b.dataset.i; teamChanged(); renderOnline(); }
+  else if (a === 'tren') { const t = teamOf(ON.teamLvl), p = t.players[+b.dataset.i], n = prompt('Player name:', p.name); if (n && n.trim()) { const nm = n.trim().slice(0, 28); if (p.mid && S.active && !S.visit && S.level === t.home) { const m = S.members.find(x => x.id === p.mid); if (m) { m.name = nm; saveGame(); } } p.name = nm; teamChanged(); renderOnline(); } }
   else if (a === 'tswap') { ON.swap = +b.dataset.i; renderOnline(); }
   else if (a === 'tcancel') { ON.swap = null; renderOnline(); }
-  else if (a === 'tpick') { const t = teamOf(), m = teamMembers().find(x => String(x.id) === b.dataset.m); if (m) { t.players[ON.swap] = { name: m.name, skill: m.skill, mid: m.id }; ON.swap = null; teamChanged(); renderOnline(); } }
-  else if (a === 'tnew') { const t = teamOf(), n = prompt('New player’s name:', randName()); if (n && n.trim()) { t.players[ON.swap] = { name: n.trim().slice(0, 28), skill: .5 }; ON.swap = null; teamChanged(); renderOnline(); } }
+  else if (a === 'tpick') { const t = teamOf(ON.teamLvl), m = teamMembers(ON.teamLvl).find(x => String(x.id) === b.dataset.m); if (m) { t.players[ON.swap] = { name: m.name, skill: m.skill, mid: m.id }; ON.swap = null; teamChanged(); renderOnline(); } }
+  else if (a === 'tnew') { const t = teamOf(ON.teamLvl), n = prompt('New player’s name:', randName()); if (n && n.trim()) { t.players[ON.swap] = { name: n.trim().slice(0, 28), skill: .5 }; ON.swap = null; teamChanged(); renderOnline(); } }
   else if (a === 'answer') { const c = ON.chals.find(x => x.id === b.dataset.k); if (c) visitCourse(c.id, { mode:'answer', id:c.id }); }
   else if (a === 'decl') { const c = ON.chals.find(x => x.id === b.dataset.k); if (c && confirm(`Pass on ${c.fromName}’s challenge?`)) run(declineChal(c), 'Challenge passed.'); }
   else if (a === 'cancelc') { const c = ON.chals.find(x => x.id === b.dataset.k); if (c && confirm(`Cancel your challenge to ${c.toName}?`)) run(cancelChal(c), 'Challenge cancelled.'); }
   else if (a === 'res') { ON.result = b.dataset.k; ON.tab = 'matches'; renderOnline(); }
   else if (a === 'resBack') { ON.result = null; renderOnline(); }
-  else if (a === 'rematch') { const c = ON.chals.find(x => x.id === b.dataset.k); if (c) { ON.result = null; ON.form = { to: c.from === cloud.user.uid ? c.to : c.from, course: c.courseId, format: c.format, kind: c.kind === 'team' ? 'team' : 'solo' }; renderOnline(); } }
+  else if (a === 'rematch') { const c = ON.chals.find(x => x.id === b.dataset.k); if (c) { const mine = c.from === cloud.user.uid, myC = mine ? c.fromClub : c.toClub, thC = mine ? c.toClub : c.fromClub; ON.result = null; ON.form = { to: mine ? c.to : c.from, course: c.courseId, venue:'neutral', format: c.format, kind: c.kind === 'team' ? 'team' : 'solo', asLvl: myC ? myC.lvl : null, vsLvl: thC ? thC.lvl : null }; renderOnline(); } }
   else if (a === 'copy') { const t = `Add me in Fairways Tycoon! My friend code is ${ON.me.code}`; (navigator.share ? navigator.share({ text:t }) : navigator.clipboard.writeText(ON.me.code).then(() => toast('Code copied'))).catch(() => {}); }
   else if (a === 'rename') { const n = prompt('Your name for friends and leaderboards:', ON.me.name); if (n && n.trim()) { const nm = n.trim().slice(0, 24); run(pdoc(cloud.user.uid).set({ name:nm }, { merge:true }).then(() => { ON.me.name = nm; onStore().name = nm; saveStore(); }), 'Name updated.'); } }
   else if (a === 'add') run(addFriend($('fCode').value));
