@@ -1,0 +1,76 @@
+rules_version = '2';
+// Fairways Tycoon Firestore rules (v91: cloud saves, friends, shared courses, inbox, challenges, phone notifications).
+// Paste into Firebase console > Firestore Database > Rules, then Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+
+    // Cloud saves: only you
+    match /saves/{uid} {
+      allow read, write: if signedIn() && me() == uid;
+    }
+
+    // Phone notification tokens and on/off choices: only you (the Cloud Function reads them with admin access)
+    match /private/{uid} {
+      allow read, write: if signedIn() && me() == uid;
+    }
+
+    // Player profiles (name, friend code, club, friend list)
+    match /players/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && me() == uid;
+    }
+
+    // Friend codes: claim once, never overwrite someone else's
+    match /codes/{code} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == me();
+    }
+
+    // Friend requests: {from}_{to}
+    match /friendReqs/{id} {
+      allow read: if signedIn() && (resource.data.from == me() || resource.data.to == me());
+      allow create: if signedIn() && request.resource.data.from == me() && id == me() + '_' + request.resource.data.to;
+      allow update: if signedIn() && resource.data.to == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['accepted', 'declined'];
+      allow delete: if signedIn() && (resource.data.from == me() || resource.data.to == me());
+    }
+
+    // Shared courses: {owner}_{level}. Private courses are never uploaded.
+    match /courses/{cid} {
+      function canSee(d) { return d.vis == 'public' || d.owner == me() || me() in d.friends; }
+      allow read: if signedIn() && canSee(resource.data);
+      allow create: if signedIn() && request.resource.data.owner == me() && cid.matches(me() + '_[0-9]+');
+      allow update: if signedIn() && (
+        (resource.data.owner == me() && request.resource.data.owner == me())
+        || (canSee(resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plays'])
+            && request.resource.data.plays == resource.data.plays + 1));
+      allow delete: if signedIn() && resource.data.owner == me();
+
+      // Leaderboard: one best score per player
+      match /scores/{uid} {
+        allow read: if signedIn();
+        allow write: if signedIn() && me() == uid;
+      }
+    }
+    // Inbox: anyone signed in can leave you a note (friend requests, challenges, results); only you read or clear it
+    match /inbox/{uid}/items/{id} {
+      allow read, update, delete: if signedIn() && me() == uid;
+      allow create: if signedIn() && request.resource.data.from == me();
+    }
+
+    // Challenges between friends: the challenger plays first, the friend answers once
+    match /challenges/{id} {
+      allow read: if signedIn() && me() in resource.data.players;
+      allow create: if signedIn() && request.resource.data.from == me()
+        && request.resource.data.players == [me(), request.resource.data.to]
+        && request.resource.data.to in get(/databases/$(database)/documents/players/$(me())).data.friends;
+      allow update: if signedIn() && resource.data.to == me() && resource.data.status == 'open'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['toCard', 'toTot', 'status', 'winner', 'margin', 'doneAt']);
+      allow delete: if signedIn() && resource.data.from == me();
+    }
+  }
+}

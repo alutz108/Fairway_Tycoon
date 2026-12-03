@@ -14,7 +14,7 @@ A SimGolf-style golf course builder and club management sim. Runs in the browser
 | `vendor/three-LICENSE.txt` | three.js MIT license |
 | `VISUAL_STANDARD.md` | The art and UI rulebook every new feature follows |
 
-Current release: **v86** (`fairway-v86`). Next release: `fairway-v87`.
+Current release: **v91** (`fairway-v91`). Next release: `fairway-v92`.
 
 ## Install as an app
 
@@ -46,3 +46,34 @@ service cloud.firestore {
 ```
 
 Never put passwords, service-account keys or signing credentials in this repo.
+
+
+## Online: friends, shared courses, challenges and inbox (v89–v90)
+
+Friends, shared courses and leaderboards use the same Firebase project as cloud saves. They need the rules in `firestore.rules`:
+
+1. Open the Firebase console, pick the **fairway-tycoon** project.
+2. Go to **Firestore Database → Rules**.
+3. Replace everything with the contents of `firestore.rules` and tap **Publish**.
+
+The rules keep cloud saves private, let players add friends by code, and only show a shared course to its owner, the owner's friends (Friends courses) or everyone (Public courses). Private courses are never uploaded. v90 adds `inbox` (notes from other players) and `challenges` (friend vs friend matches); re-publish the rules whenever this file changes.
+
+## Phone notifications (v91)
+
+The game asks a small Cloud Function to send a phone notification for each new inbox item. Set it up once, from a computer.
+
+**Files:** the `firebase/` folder (Cloud Function, rules, Firebase settings). It does **not** need to be uploaded to GitHub Pages. No passwords or secret keys are in it; the function uses the Firebase project's own built-in access.
+
+1. **Upgrade Firebase to pay-as-you-go:** Firebase console → fairway-tycoon → bottom-left **Upgrade** → **Blaze**. Then in Google Cloud Billing → **Budgets & alerts**, add a $1 budget with email alerts. Sending notifications to friends is far inside the free allowance.
+2. **Get the Web Push key:** Firebase console → ⚙️ **Project settings** → **Cloud Messaging** → **Web Push certificates** → **Generate key pair**. Copy the long key. It's a public key and safe to share; paste it into the game (Friends & courses → Inbox → Phone notifications) or send it to Claude to build into the game.
+3. **Deploy the function** (Windows or Mac, once):
+   - Install Node.js 20 LTS from nodejs.org.
+   - Open a terminal in the `firebase` folder and run:
+     ```
+     npm install -g firebase-tools
+     firebase login
+     cd functions && npm install && cd ..
+     firebase deploy --only functions,firestore:rules
+     ```
+   - The last command also publishes `firestore.rules`, so you don't need to paste them by hand anymore.
+4. **On each phone:** add the game to the Home Screen (iPhone: Share → Add to Home Screen; needs iOS 16.4 or newer), open it from there, sign in, then Friends & courses → Inbox → **Turn on** and allow notifications. Tap **Send a test** to check.

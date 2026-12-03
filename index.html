@@ -281,6 +281,14 @@ body{overflow:hidden;-webkit-touch-callout:none}
 .phole{position:absolute;z-index:2;left:8px;top:162px;width:130px;background:rgba(14,34,22,.88);color:#fff;border-radius:14px 14px 0 0;padding:7px 9px 6px;font-size:.72rem;line-height:1.3;pointer-events:none;display:grid;grid-template-columns:auto 1fr;column-gap:7px}
 .phole b{grid-row:1/3;font-family:'Lilita One','Arial Rounded MT Bold',sans-serif;font-weight:400;font-size:1.9rem;line-height:1}
 .phole .pdist{grid-column:2;font-weight:700;color:#ffd23f}
+.caddiebtn{position:absolute;z-index:3;left:146px;top:162px;display:flex;flex-direction:column;align-items:center;gap:1px;width:52px;padding:5px 0 4px;background:rgba(14,34,22,.88);color:#fff;border:0;border-radius:12px;font:700 .62rem inherit;font-family:inherit}
+.caddiebtn .gi{width:24px;height:24px}
+.caddietip{position:absolute;z-index:5;left:146px;right:62px;top:162px;max-width:340px;background:var(--panel);color:var(--ink);border-radius:16px;padding:9px 12px 10px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:.8rem;line-height:1.35;animation:cadIn .25s ease-out}
+.caddietip b.ct{display:flex;align-items:center;gap:6px;font-family:'Lilita One','Arial Rounded MT Bold',sans-serif;font-weight:400;font-size:1rem;margin-bottom:3px}
+.caddietip b.ct .gi{width:22px;height:22px}
+.caddietip ul{margin:0;padding-left:16px}.caddietip li{margin:2px 0}
+@keyframes cadIn{from{opacity:0;transform:translateY(-6px) scale(.97)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.caddietip{animation:none}}
 #pMini.pmini{position:absolute;inset:auto;left:8px;top:212px;width:130px;height:162px;border-radius:0 0 14px 14px;box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none;z-index:2}
 .pclubs{position:absolute;z-index:2;left:8px;top:382px;bottom:146px;width:130px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;scrollbar-width:none}
 .pclubs::-webkit-scrollbar{display:none}
@@ -302,7 +310,7 @@ body{overflow:hidden;-webkit-touch-callout:none}
 .gr b{font-size:1rem}
 .gr-A{background:#2fa84f}.gr-B{background:#7cbf3a}.gr-C{background:#e0a526}.gr-D{background:#f08a3a}.gr-F{background:#e2483d}
 .gchip{display:inline-block;min-width:30px;text-align:center;border-radius:8px;padding:1px 6px;font-weight:800;color:#fff}
-@media (orientation: landscape) and (max-height: 520px){.phole{top:44px}#pMini.pmini{top:94px;height:120px}.pclubs{display:none}.shotpad{bottom:60px}}
+@media (orientation: landscape) and (max-height: 520px){.caddiebtn,.caddietip{top:44px}.phole{top:44px}#pMini.pmini{top:94px;height:120px}.pclubs{display:none}.shotpad{bottom:60px}}
 .pbtn{background:rgba(14,34,22,.8);color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:12px;min-width:44px;min-height:46px;font-size:1.05rem;font-weight:700}
 .pbtn.swing{flex:0 0 auto;min-width:84px;background:#e0a526;color:#17301f;font-size:1rem}
 .pbtn:disabled{opacity:.5}
@@ -779,6 +787,75 @@ h3.sec .gi{width:26px;height:26px}
 #tvBug .tv-hole .gi{width:16px;height:16px}
 @keyframes tvBlink{50%{opacity:.55}}
 @media (prefers-reduced-motion: reduce){ #tvBug .tv-live{animation:none} }
+
+/* v88 clean play screen: no build HUD or hint, swing controls below (or beside) the view, compact cards */
+@media all{
+  body.playmode .hud,body.playmode #hint{display:none}
+  body.playmode #stage{margin-top:6px}
+  body.playmode #tools{padding-top:8px}
+  body.playmode .pbar{position:static;margin:0 0 8px}
+  body.playmode .pbar .pbtn.view{position:static;flex:0 0 auto}
+  body.playmode #shotBtn,body.playmode #caddieBtn,body.playmode .pclubs{display:none}
+  body.playmode .phole{top:8px;width:116px;border-radius:14px;pointer-events:auto;cursor:pointer;padding:6px 8px}
+  body.playmode .phole b{font-size:1.7rem}
+  body.playmode.showmini .phole{border-radius:14px 14px 0 0}
+  body.playmode #pMini.pmini{display:none;top:58px;width:116px;height:130px}
+  body.playmode.showmini #pMini.pmini{display:block}
+  body.playmode .livescore{top:8px;left:132px;right:64px;transform:none;padding:6px 8px;font-size:.76rem;overflow:hidden;text-overflow:ellipsis;text-align:center}
+  body.playmode .caddietip{top:48px;left:132px;right:64px}
+  body.playmode .windlbl{top:8px}
+  body.playmode .sm-mode{right:6px;top:70px}
+  body.playmode .smeter{top:108px;bottom:16px}
+  body.playmode .shotpad{bottom:10px}
+  body.playmode .dock.play .dockbtn{min-height:50px;font-size:.66rem;padding:4px 2px}
+  body.playmode .dock.play .dockbtn .di{height:24px}
+  body.playmode .dock.play .dockbtn .di .gi{width:24px;height:24px}
+  body.playmode .dock.play .sb-ball{width:24px;height:24px}
+  body.playmode .dock.play .dockbtn.off{opacity:.5}
+  body.playmode .livescore{max-width:340px;margin:0 auto}
+  body.playmode #tools .pbar,body.playmode .dock.play{width:100%;max-width:760px;margin-left:auto;margin-right:auto}
+  .caddietip li.how{color:var(--muted);font-size:.74rem}
+}
+@media (orientation: landscape) and (max-height: 520px){
+  body.playmode #tools{grid-row:1 / span 2;justify-content:flex-end}
+  body.playmode .pbar{flex-wrap:wrap}
+  body.playmode .pbar .pclub{order:-1;flex:1 1 100%;min-height:44px}
+  body.playmode .pbar #aimL,body.playmode .pbar #aimR{flex:1 1 0}
+  body.playmode .pbar .pbtn.swing{flex:1 1 100%;min-height:52px;order:5}
+  body.playmode .dock.play{gap:4px}
+  body.playmode .dock.play .dockbtn{min-height:44px;font-size:.56rem}
+}
+
+/* v89 online: friends and shared courses */
+.onlinebtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:4px 0 10px;position:relative}
+.onlinebtn .gi{width:26px;height:26px}
+.onbadge{position:absolute;top:-6px;right:-4px;min-width:22px;height:22px;border-radius:11px;background:var(--flag,#e2483d);color:#fff;font:700 .74rem/22px inherit;font-style:normal;padding:0 6px}
+.onme{display:flex;gap:8px;align-items:stretch;margin:4px 0 10px}
+.onme > div{flex:1;background:var(--chip);border-radius:14px;padding:8px 10px;min-width:0}
+.onme small{display:block;color:var(--muted);font-size:.72rem}
+.onme b{font-size:1.05rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.onme .code b{font-family:ui-monospace,Menlo,monospace;letter-spacing:.12em;font-size:1.2rem}
+.onrow{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:14px;background:var(--panel);box-shadow:0 0 0 1px var(--line);margin:6px 0}
+.onrow .ot{flex:1;min-width:0}
+.onrow .ot b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.onrow .ot small{display:block;color:var(--muted);font-size:.74rem;line-height:1.3}
+.onrow .ob{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.onrow .vis{font-size:.66rem;font-weight:700;border-radius:8px;padding:1px 6px;background:var(--chip);margin-left:4px;vertical-align:1px}
+.onadd{display:flex;gap:6px;margin:6px 0 10px}
+.onadd input{flex:1;min-width:0;text-transform:uppercase;letter-spacing:.12em;font-family:ui-monospace,Menlo,monospace;font-size:1.05rem}
+.onmsg{font-size:.82rem;margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--chip)}
+.onmsg.err{color:var(--flag,#e2483d)}
+.onboard{width:100%;border-collapse:collapse;font-size:.86rem}.onboard td{padding:6px 4px;border-bottom:1px solid var(--line)}.onboard td:first-child{width:28px;font-weight:700}.onboard tr.me td{background:var(--chip)}
+.lsvis{color:#ffd23f}
+
+.onrow.fresh{box-shadow:0 0 0 2px var(--brand)}
+.onpick{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.onpick.on{box-shadow:0 0 0 3px var(--brand);background:var(--chip)}
+#onlineBody .tabs button{font-size:.76rem;padding:8px 2px;white-space:nowrap}
+
+.pushcard{background:var(--chip);border-radius:14px;padding:10px 12px;margin:0 0 10px}
+.pushcard b{display:inline-flex;align-items:center;gap:6px}.pushcard b .gi{width:20px;height:20px}
+.pushcard .chips{margin-top:8px}.okc{color:#2fa84f;font-weight:700}
 </style>
 </head>
 <body>
@@ -803,7 +880,7 @@ h3.sec .gi{width:26px;height:26px}
   <button id="smMode" class="sm-mode"></button>
   <div class="vmeter" aria-hidden="true"><i class="over" id="meterOver"></i><i id="meterSweet" class="sweet"></i><i id="meterFull" class="full"></i><b id="meterFill"></b><i id="markPow" class="markpow hidden"></i><i id="markAcc" class="markacc hidden"></i><span id="meterMark" class="hidden"></span><em id="meterLbl" class="hidden"></em></div>
   <div class="windlbl" id="windLbl"></div>
-  <div id="pHole" class="phole"></div><canvas id="pMini" class="pmini" width="240" height="300" aria-label="Map of this hole"></canvas><div id="pClubs" class="pclubs" aria-label="Clubs"></div><button id="shotBtn" class="shotbtn" aria-label="Shot shape"></button><div id="shotPad" class="shotpad hidden"><div class="spread" style="margin:0 0 6px"><b>Shot shape</b><button class="x" data-shclose="1" aria-label="Close">✕</button></div><div class="chips" id="shotHs"></div><div id="spinPad" class="spinpad" aria-label="Spin: drag the dot"><span class="sp-l">Draw</span><span class="sp-r">Fade</span><span class="sp-t">Top</span><span class="sp-b">Back</span><i id="spinDot"></i></div><p class="small" id="shotTip" style="margin:6px 0 0;min-height:2.6em"></p><button class="btn alt sm" data-shreset="1">Reset</button></div>
+  <div id="pHole" class="phole"></div><button id="caddieBtn" class="caddiebtn" aria-label="Ask your caddie"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-cap"/></svg><span>Caddie</span></button><div id="caddieTip" class="caddietip hidden" role="status" aria-live="polite"></div><canvas id="pMini" class="pmini" width="240" height="300" aria-label="Map of this hole"></canvas><div id="pClubs" class="pclubs" aria-label="Clubs"></div><button id="shotBtn" class="shotbtn" aria-label="Shot shape"></button><div id="shotPad" class="shotpad hidden"><div class="spread" style="margin:0 0 6px"><b>Shot shape</b><button class="x" data-shclose="1" aria-label="Close">✕</button></div><div class="chips" id="shotHs"></div><div id="spinPad" class="spinpad" aria-label="Spin: drag the dot"><span class="sp-l">Draw</span><span class="sp-r">Fade</span><span class="sp-t">Top</span><span class="sp-b">Back</span><i id="spinDot"></i></div><p class="small" id="shotTip" style="margin:6px 0 0;min-height:2.6em"></p><button class="btn alt sm" data-shreset="1">Reset</button></div>
   <button class="pbtn view" id="viewBtn" aria-label="Switch view"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-map"/></svg></button>
   <div class="pbar"><button class="pbtn" id="aimL" aria-label="Aim left"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-back"/></svg></button><div class="pclub"><button id="clubPrev" aria-label="Longer club">‹</button><span id="clubName">Driver</span><button id="clubNext" aria-label="Shorter club">›</button></div><button class="pbtn" id="aimR" aria-label="Aim right"><svg class="gi flip" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-back"/></svg></button><button class="pbtn swing" id="swingBtn">Swing</button></div>
 </div><button id="eventChip" class="hidden"></button><div id="tvBug" class="hidden" aria-live="polite"></div><div id="savedPill" class="savedpill hidden" role="status" aria-live="polite"></div><div id="fpsChip" class="fpschip hidden"></div><div id="landBar" class="landbar hidden"><div id="landBarTxt"></div><div class="btns" style="margin-top:8px"><button class="btn" id="landBuy" disabled>Buy</button><button class="btn alt" id="landDone">Done</button></div></div><div id="toast" role="status" aria-live="polite"></div></main>
@@ -818,6 +895,7 @@ h3.sec .gi{width:26px;height:26px}
   <div class="btns" style="margin:4px 0 8px"><button class="btn alt sm installbtn">💻 Install app</button></div>
   <div id="empireStats" class="estats"></div>
   <div id="levelList"></div>
+  <button class="btn onlinebtn" id="openOnline"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-friends"/></svg><span>Friends &amp; courses</span><i id="onBadge" class="onbadge hidden"></i></button>
   <div class="btns"><button class="btn" id="openCloud">👤 Account</button><button class="btn alt" id="openBackup">Back up or restore saves</button></div>
 </div></div>
 
@@ -884,6 +962,12 @@ h3.sec .gi{width:26px;height:26px}
 <div id="signin" class="overlay signin hidden"><div class="card">
   <img class="logo" id="signinLogo" alt="Fairways Tycoon">
   <div id="signinBody"></div>
+</div></div>
+
+<div id="online" class="overlay hidden"><div class="card wide">
+  <h2>Friends &amp; courses</h2>
+  <div id="onlineBody"></div>
+  <div class="btns"><button class="btn alt" id="onlineClose">Close</button></div>
 </div></div>
 
 <div id="cloud" class="overlay hidden"><div class="card">
@@ -1031,10 +1115,12 @@ const TOOLS = {
   ...Object.fromEntries(Object.entries({ snack:'🌭', drinks:'🥤', bench:'🪑', restroom:'🚻', proshop:'🛍️', range:'🎯', putting:'⛳', carts:'🚗', restaurant:'🍽️', tennis:'🎾', pickle:'🏓', pool:'🏊', parking:'🅿️', shortgame:'⛳', halfway:'🏡', fitness:'💪', eventlawn:'💒', windmill:1, lighthouse:1, gazebo:1, fountain:1, statue:1, scoreboard:1, grandstand:1 }).map(([k]) => ['f_' + k, { fac:k }])),
   raise:   { name:'Raise',   cost:40,  elev:1,  icon:'⛰️' },
   lower:   { name:'Lower',   cost:40,  elev:-1, icon:'🔻' },
+  smooth:  { name:'Smooth',  cost:20,  elev:'smooth', icon:'〰️' },
+  level:   { name:'Level',   cost:30,  elev:'level', icon:'➖' },
   clear:   { name:'Clear',   cost:10,  paint:T.ROUGH, sw:'#5d9a45' }
 };
 const UPKEEP = { [T.FAIR]:1, [T.GREEN]:3, [T.SAND]:.5, [T.TEE]:1, [T.FLOWERS]:1, [T.PATH]:.2, [T.POT]:.8, [T.GBUNK]:.7, [T.WASTE]:.2, [T.FCUT]:.6, [T.DEEP]:.1, [T.SHRUB]:.3 };
-const ALL_TOOLS = ['hole','dogleg','fairway','green','sand','pot','gbunk','waste','fcut','deep','fescue','path','bridge','trees','flowers','water','raise','lower','clear'];
+const ALL_TOOLS = ['hole','dogleg','fairway','green','sand','pot','gbunk','waste','fcut','deep','fescue','path','bridge','trees','flowers','water','raise','lower','smooth','level','clear'];
 const NATIVE_STYLE = {
   desert:    { rim:'#c79f6e', fill:'#dcbb8c', tuft:'#8a7a4a', name:'desert', dots:true },
   sandhills: { rim:'#d3bf8c', fill:'#e8d8aa', tuft:'#9a8f52', name:'waste area' },
@@ -1222,6 +1308,8 @@ const GI = {
   water:`<path d="M24 5C17 15 11 22 11 30a13 13 0 0 0 26 0c0-8-6-15-13-25z" fill="#45aef0" ${giS('stroke-width="3"')}/><path d="M17 30c0 4 3 7 7 7" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" opacity=".75"/>`,
   river:`<path d="M4 16c6-5 10 5 16 0s10-5 16 0 8 0 8 0M4 26c6-5 10 5 16 0s10-5 16 0 8 0 8 0M4 36c6-5 10 5 16 0s10-5 16 0 8 0 8 0" fill="none" stroke="#3f9ee8" stroke-width="4.5" stroke-linecap="round"/>`,
   hills:`<path d="M2 40 17 14l9 13 6-8 14 21z" fill="#6cbf4a" ${giS()}/><path d="M17 14l-5 8 3 1 2-2 3 3 2-3z" fill="#fff" ${giS('stroke-width="2"')}/><path d="M2 40h44" stroke="${GI_O}" stroke-width="2.6"/>`,
+  hsmooth:`<path d="M3 40c6-10 12-14 21-14s15 4 21 14z" fill="#6cbf4a" ${giS()}/><path d="M6 16c5-6 9-6 13 0s8 6 13 0 8-6 11 0" fill="none" stroke="#2f8a3e" stroke-width="4.5" stroke-linecap="round"/>`,
+  hlevel:`<path d="M3 30h42v12H3z" fill="#6cbf4a" ${giS()}/><path d="M6 20h36" stroke="#f2bd44" stroke-width="5" stroke-linecap="round"/><circle cx="24" cy="20" r="4" fill="#fff" ${giS('stroke-width="2"')}/>`,
   raise:`<path d="M2 42 16 18l8 11 6-7 16 20z" fill="#6cbf4a" ${giS()}/><path d="M36 22V6M30 12l6-6 6 6" fill="none" stroke="#2fa84f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`,
   lower:`<path d="M3 30h12l9 8 9-8h12v12H3z" fill="#6cbf4a" ${giS()}/><path d="M24 6v20M17 19l7 7 7-7" fill="none" stroke="#e2483d" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`,
   marks:`<path d="M18 42 20 12h8l2 30z" fill="#fff" ${giS()}/><path d="M19.4 22h9.2l.6 8H18.8z" fill="#e2483d"/><path d="M18.2 36h11.6" stroke="#e2483d" stroke-width="4"/><rect x="17" y="6" width="14" height="7" rx="2" fill="#ffd23f" ${giS()}/><path d="M16 6l8-4 8 4" fill="#e2483d" ${giS()}/><path d="M12 42h24" stroke="${GI_O}" stroke-width="3" stroke-linecap="round"/>`,
@@ -1271,6 +1359,7 @@ const GI = {
   shield:`<path d="M24 4l17 6v12c0 11-7 18-17 22C14 40 7 33 7 22V10z" fill="#1f5c35" ${giS()}/><path d="M22 13v22" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M23 13l10 4-10 4z" fill="#f2bd44"/>${giHi(16, 14, 4, 2.5)}`,
   chat:`<path d="M8 9h32a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4H22l-9 8v-8H8a4 4 0 0 1-4-4V13a4 4 0 0 1 4-4z" fill="#fff" ${giS()}/><circle cx="15" cy="21" r="2.6" fill="${GI_O}"/><circle cx="24" cy="21" r="2.6" fill="${GI_O}"/><circle cx="33" cy="21" r="2.6" fill="${GI_O}"/>`,
   install:`<rect x="13" y="4" width="22" height="40" rx="5" fill="#2f6fd6" ${giS()}/><rect x="17" y="9" width="14" height="27" rx="2" fill="#fff"/><path d="M24 13v14M19 22l5 5 5-5" fill="none" ${giS('stroke-width="3"')}/>`,
+  friends:`<circle cx="16" cy="16" r="7" fill="#f2c9a0" ${giS()}/><circle cx="32" cy="16" r="7" fill="#e0ac80" ${giS()}/><path d="M3 42c0-10 6-16 13-16s13 6 13 16z" fill="#2f6fd6" ${giS()}/><path d="M19 42c0-10 6-16 13-16s13 6 13 16z" fill="#2fa84f" ${giS()}/>`,
   crowd:`<circle cx="14" cy="17" r="6" fill="#e0ac80" ${giS()}/><circle cx="34" cy="17" r="6" fill="#f2c9a0" ${giS()}/><path d="M4 40c0-8 4-13 10-13s10 5 10 13z" fill="#2f6fd6" ${giS()}/><path d="M24 40c0-8 4-13 10-13s10 5 10 13z" fill="#e2483d" ${giS()}/><circle cx="24" cy="14" r="6.5" fill="#f6d8bb" ${giS()}/><path d="M13 41c0-9 5-15 11-15s11 6 11 15z" fill="#2fa84f" ${giS()}/>`,
   lock:`<rect x="10" y="21" width="28" height="22" rx="4" fill="#f2bd44" ${giS()}/><path d="M16 21v-6a8 8 0 0 1 16 0v6" fill="none" ${giS('stroke-width="3.5"')}/><circle cx="24" cy="31" r="3" fill="${GI_O}"/>`
 };
@@ -1299,7 +1388,7 @@ function iconText(msg){
   const k = GI_EMOJI[m[1]] || GI_EMOJI[m[1].replace(/\uFE0F/g, '')] || GI_EMOJI[m[1].replace(/\uFE0F/g, '') + '\uFE0F'];
   return (k ? gi(k) : gi('flag')) + esc(t.slice(m[0].length));
 }
-const GI_TOOL = { putting:'greens', tree_round:'tree_round', tree_pine:'tree_pine', tree_autumn:'tree_autumn', tree_blossom:'tree_blossom', tree_willow:'tree_willow', tree_palm:'tree_palm', tree_cypress:'tree_cypress', trees:'tree', shrubs:'shrub', flowers:'flower', river:'river', water:'water', raise:'raise', lower:'lower', hole:'flag', edit:'pencil', dogleg:'dogleg', house:'house', move:'move', bridge:'bridge', upgrade:'upg' };
+const GI_TOOL = { putting:'greens', tree_round:'tree_round', tree_pine:'tree_pine', tree_autumn:'tree_autumn', tree_blossom:'tree_blossom', tree_willow:'tree_willow', tree_palm:'tree_palm', tree_cypress:'tree_cypress', trees:'tree', shrubs:'shrub', flowers:'flower', river:'river', water:'water', raise:'raise', lower:'lower', smooth:'hsmooth', level:'hlevel', hole:'flag', edit:'pencil', dogleg:'dogleg', house:'house', move:'move', bridge:'bridge', upgrade:'upg' };
 function gi(name, cls){ return GI[name] ? `<svg class="gi${cls ? ' ' + cls : ''}" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-${name}"/></svg>` : ''; }
 // an icon for anything that used to show an emoji: tool id, facility type, or the emoji itself
 function giFor(x){ if (!x) return ''; if (GI[x]) return gi(x); if (GI_TOOL[x]) return gi(GI_TOOL[x]); const k = GI_EMOJI[x] || GI_EMOJI[String(x).replace(/️/g, '') + '️'] || GI_EMOJI[String(x).replace(/️/g, '')]; return k ? gi(k) : x; }
@@ -1334,6 +1423,7 @@ for (const k of Object.keys(store.saves)) { try { migrateSave(+k, store.saves[k]
 ensureEmpire();
 function saveStore(fromCloud){ if (!fromCloud) store.savedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(store)); } catch(e){} if (!fromCloud) cloudQueue(); }
 function saveGame(){
+  if (S.visit || S.visitGhost) return;   // never save someone else's course over your own
   store.saves[S.level] = { species:Array.from(TS), grid:Array.from(G), elev:Array.from(E), bridges:Array.from(BR), facilities:S.facilities, holes:S.holes.map(h => ({ tee:h.tee, pin:h.pin, bend:h.bend || null, plays:h.plays, strokes:h.strokes, gshape:h.gshape || null, grot:h.grot ?? null, stadium:!!h.stadium, contour:h.contour || 'flat', island:!!h.island })),
     money:S.money, earned:S.earned, day:S.day, fee:S.fee, feeWE:S.feeWE, feeTW:S.feeTW, turned:S.turned || 0, recent:S.recent, won:S.won,
     members:S.members, mid:S.mid, dues:S.dues, prestige:S.prestige, eventLast:S.eventLast, history:S.history, clubName:S.clubName, trophy:S.trophy, clubTheme:S.clubTheme || null, matchLog:S.matchLog, matchId:S.matchId, records:S.records, typeSat:S.typeSat, pro:S.pro, offers:S.offers, offerId:S.offerId, books:S.books, lastBooks:S.lastBooks, coins:S.coins, lessonsLeft:S.lessonsLeft, staff:S.staff, staffId:S.staffId, cond:S.cond, water:S.water, fert:S.fert, gear:S.gear, houseLv:S.houseLv || 1, daily:S.daily || [], month:S.month || {}, report:S.report || null, conf:S.conf || null, awards:S.awards || [], awardBoost:S.awardBoost || 0, awardHit:S.awardHit || 0, bevLv:S.bevLv || 1, bridgeSpans:S.bridges || [], shopPrices:S.shopPrices || {}, shopSold:S.shopSold || {}, pinDaily:!!S.pinDaily, house:S.house, fb:S.fb, reviews:S.reviews, cupLast:S.cupLast, parcels:S.parcels || [], land:S.land || null, diff:S.diff || 'standard', news:(S.news || []).slice(0, 40), weather:S.weather, forecast:S.forecast, loan:S.loan, stars:S.course.stars, value:propertyValue() };
@@ -2457,7 +2547,7 @@ function syncGolfers(){
 
 // --- wildlife: ducks on ponds, alligators in warm-climate water, deer near the trees ---
 const WARM_LV = [2, 3, 5, 6, 10], DEER_LV = [0, 1, 3, 4, 5, 8, 9], SHEEP_LV = [11];
-const onLand = a => ['deer','sheep','goose','rabbit','fox','heron'].includes(a.kind);
+const onLand = a => ['deer','sheep','goose','rabbit','fox','heron','gosling'].includes(a.kind);
 let animals = [];
 function makeAnimal(kind){
   const g = new TH.Group();
@@ -2475,6 +2565,14 @@ function makeAnimal(kind){
     add('cyl','#c8642a',[0,.1,0],[.04,.18,.04],[Math.PI/2,0,0]); for (const [x,z] of [[-.025,.06],[.025,.06],[-.025,-.06],[.025,-.06]]) add('cyl','#2a2420',[x,.04,z],[.009,.08,.009]); add('sphere','#c8642a',[0,.13,.11],[.03,.028,.035]); add('cone','#f4f1ea',[0,.12,.15],[.014,.04,.014],[Math.PI/2,0,0]); for (const x of [-.015,.015]) add('cone','#2a2420',[x,.165,.1],[.008,.02,.006]); add('cone','#c8642a',[0,.1,-.16],[.026,.12,.026],[-Math.PI/2.6,0,0]); add('sphere','#f4f1ea',[0,.075,-.22],[.013,.013,.013]);
   } else if (kind === 'heron') {
     add('sphere','#9aa3ad',[0,.2,0],[.045,.04,.08]); for (const x of [-.012,.012]) add('cyl','#c9a64a',[x,.09,0],[.004,.18,.004]); add('cyl','#c8ced4',[0,.28,.05],[.01,.12,.01],[-.3,0,0]); add('sphere','#f4f4ef',[0,.34,.07],[.018,.018,.022]); add('cone','#e0b23a',[0,.335,.1],[.006,.05,.006],[Math.PI/2,0,0]); add('box','#2a2a2a',[0,.345,.055],[.004,.004,.03]);
+  } else if (kind === 'turtle') {   // pond turtle: domed shell, head and four flippers
+    const sh = pick(['#4a5a32','#5a5a34','#3f5236']); add('hemi', sh, [0,0,0], [.07,.045,.085]); add('cyl','#6b6a3a',[0,.004,0],[.074,.01,.089]);
+    add('sphere','#7a8a4a',[0,.014,.1],[.022,.02,.03]); for (const [x,z] of [[-.06,.05],[.06,.05],[-.055,-.055],[.055,-.055]]) add('sphere','#7a8a4a',[x,.006,z],[.025,.008,.016]);
+  } else if (kind === 'swan') {    // white swan with an S-curved neck
+    add('sphere','#f7f7f2',[0,.05,0],[.07,.05,.12]); add('sphere','#ffffff',[0,.08,-.06],[.05,.03,.06],[.4,0,0]);
+    add('cyl','#f7f7f2',[0,.13,.07],[.012,.1,.012],[.35,0,0]); add('cyl','#f7f7f2',[0,.2,.09],[.011,.07,.011],[-.3,0,0]); add('sphere','#f7f7f2',[0,.24,.1],[.02,.018,.026]); add('cone','#e8742a',[0,.235,.135],[.008,.03,.008],[Math.PI/2,0,0]); add('sphere','#1f1f1f',[0,.243,.118],[.007,.007,.007]);
+  } else if (kind === 'gosling') { // fluffy yellow-gray baby goose
+    add('sphere','#cdbb62',[0,.04,0],[.032,.028,.04]); add('sphere','#d8c86e',[0,.075,.03],[.02,.02,.02]); add('cone','#3a3a3a',[0,.072,.055],[.005,.014,.005],[Math.PI/2,0,0]);
   } else if (kind === 'sheep') {
     const face = Math.random() < .7 ? '#2a2420' : '#f4f1ea';
     add('ico1','#f4f1ea',[0,.17,0],[.1,.08,.14]); add('ico1','#ebe6db',[0,.2,-.02],[.08,.06,.1]);
@@ -2489,7 +2587,7 @@ function makeAnimal(kind){
     add('sphere','#f4f4ef',[0,.22,-.135],[.02,.025,.015]);
     if (buck) for (const x of [-.02,.02]) add('cyl','#d8c8a8',[x,.41,.16],[.005,.08,.005],[0,0,x*14]);
   }
-  g.scale.setScalar(1.3); scene.add(g); return g;
+  g.scale.setScalar(kind === 'turtle' ? 1.7 : kind === 'swan' ? 1.5 : 1.3); scene.add(g); return g;
 }
 const waterAt = (x, y) => at(x, y) === T.WATER;
 const landOk = (x, y) => { const t = at(x, y); return t >= 0 && t !== T.WATER && t !== T.HOUSE && t !== T.ROCK && t !== T.GREEN && t !== T.TEE; };
@@ -2501,35 +2599,46 @@ function ensureAnimals(){
   if (!S.active) return;
   let water = 0, trees = 0; for (const t of G) { if (t === T.WATER) water++; else if (t === T.TREES) trees++; }
   const want = { duck: Math.min(10, Math.floor(water/14)), gator: WARM_LV.includes(S.level) ? Math.min(4, Math.floor(water/40)) : 0, deer: DEER_LV.includes(S.level) && trees > 30 ? Math.min(6, 2 + Math.floor(trees/250)) : 0, sheep: SHEEP_LV.includes(S.level) ? 12 : 0,
-    goose: (() => { let f = 0; for (const t of G) if (t === T.FAIR) f++; return f > 40 && !LEVELS[S.level].desert ? 6 : 0; })(), rabbit: trees > 20 ? Math.min(6, 2 + Math.floor(trees/120)) : 0, fox: trees > 60 && !LEVELS[S.level].desert ? 1 : 0, heron: water > 12 ? Math.min(3, 1 + Math.floor(water/60)) : 0 };
-  animals = animals.filter(a => { const ok = onLand(a) ? landOk(a.x, a.y) : waterAt(a.x, a.y) || (a.kind === 'gator' && a.bask && landOk(a.x, a.y)); if (!ok) scene.remove(a.mesh); return ok; });
+    goose: (() => { let f = 0; for (const t of G) if (t === T.FAIR) f++; return f > 40 && !LEVELS[S.level].desert ? 6 : 0; })(), rabbit: trees > 20 ? Math.min(6, 2 + Math.floor(trees/120)) : 0, fox: trees > 60 && !LEVELS[S.level].desert ? 1 : 0, heron: water > 12 ? Math.min(3, 1 + Math.floor(water/60)) : 0,
+    turtle: water > 8 && !LEVELS[S.level].desert ? Math.min(5, 1 + Math.floor(water/35)) : 0, swan: water > 40 && !LEVELS[S.level].desert && !WARM_LV.includes(S.level) ? Math.min(2, Math.floor(water/50)) : 0 };
+  animals = animals.filter(a => { const ok = a.kind === 'gosling' ? animals.includes(a.mom) && a.mom.kind === 'goose' && landOk(a.mom.x, a.mom.y) : onLand(a) ? landOk(a.x, a.y) : waterAt(a.x, a.y) || ((a.kind === 'gator' || a.kind === 'turtle') && a.bask && landOk(a.x, a.y)); if (!ok) scene.remove(a.mesh); return ok; });
   for (const k of Object.keys(want)) {
     const have = animals.filter(a => a.kind === k);
     while (have.length > want[k]) { const a = have.pop(); scene.remove(a.mesh); animals.splice(animals.indexOf(a), 1); }
     for (let i = have.length; i < want[k]; i++) { const p = randSpot(k === 'deer' || k === 'fox' ? (x,y) => landOk(x,y) && nearTrees(x,y) : k === 'sheep' ? (x,y) => landOk(x,y) && at(x,y) !== T.FAIR && at(x,y) !== T.SAND : k === 'goose' ? (x,y) => at(x,y) === T.FAIR : k === 'rabbit' ? (x,y) => landOk(x,y) && nearTrees(x,y) && at(x,y) !== T.FAIR : k === 'heron' ? shoreAt : waterAt); if (!p) break; animals.push({ kind:k, x:p.x, y:p.y, tx:p.x, ty:p.y, t:Math.random()*5, head:Math.random()*6.28, mesh:makeAnimal(k) }); }
   }
+  // goose families: the first two geese each lead a short line of goslings
+  animals.filter(a => a.kind === 'goose').slice(0, 2).forEach(mom => { const kids = animals.filter(a => a.kind === 'gosling' && a.mom === mom).length;
+    for (let i = kids; i < 3; i++) { const m = makeAnimal('gosling'); m.scale.setScalar(1.6); animals.push({ kind:'gosling', mom, slot:i, x:mom.x, y:mom.y, tx:mom.x, ty:mom.y, t:0, head:mom.head, mesh:m }); } });
 }
 function stepAnimals(dt, now){
   for (const a of animals) {
+    if (a.kind === 'gosling') {   // follow mom in a line, scurrying to keep up
+      const m = a.mom, bx = m.x - Math.sin(m.head)*(.32 + a.slot*.26), by = m.y - Math.cos(m.head)*(.32 + a.slot*.26), d = Math.hypot(bx - a.x, by - a.y);
+      if (d > .03) { const st = Math.min(d, (d > 1.5 ? 2.6 : .55)*dt*(1 + d)); a.x += (bx - a.x)/d*st; a.y += (by - a.y)/d*st; a.head = Math.atan2(bx - a.x, by - a.y); }
+      const gy = waterAt(a.x, a.y) ? -.1 : heightAt(a.x, a.y); a.mesh.position.set(W2(a.x), gy, Z2(a.y)); animateAnimal(a, d, gy, now); continue;
+    }
     a.t -= dt; if (a.flee > 0) a.flee -= dt;
+    if (a.kind === 'turtle' && a.bask && !(a.flee > 0) && S.golfers.some(g => Math.hypot(g.x - a.x, g.y - a.y) < 2.4)) {   // basking turtles slip back into the water
+      for (let i=0; i<16; i++) { const x = a.x + (Math.random()-.5)*2.4, y = a.y + (Math.random()-.5)*2.4; if (waterAt(x, y)) { a.tx = x; a.ty = y; a.flee = 3; a.bask = 'leaving'; break; } } }
     if (onLand(a) && !(a.flee > 0)) {
       const g = S.golfers.find(g => Math.hypot(g.x - a.x, g.y - a.y) < ({ sheep:1.3, rabbit:1.8, fox:3.2, heron:2, goose:2.2 }[a.kind] || 2.4));
       if (g && (a.kind === 'goose' || a.kind === 'heron')) { const sp = randSpot(a.kind === 'goose' ? (x,y) => at(x,y) === T.FAIR && Math.hypot(x - g.x, y - g.y) > 8 : (x,y) => shoreAt(x,y) && Math.hypot(x - g.x, y - g.y) > 6); if (sp) { a.tx = sp.x; a.ty = sp.y; a.flee = 8; a.fly = { d0: Math.max(.5, Math.hypot(sp.x - a.x, sp.y - a.y)) }; } }
       else if (g) { const fd = a.kind === 'sheep' ? 1.8 : 4, an = Math.atan2(a.y - g.y, a.x - g.x), nx = a.x + Math.cos(an)*fd, ny = a.y + Math.sin(an)*fd; if (landOk(nx, ny)) { a.tx = nx; a.ty = ny; a.flee = 2; } }
     }
-    const d = Math.hypot(a.tx - a.x, a.ty - a.y), sp = a.fly ? 3.2 : a.kind === 'duck' ? .35 : a.kind === 'gator' ? .22 : a.kind === 'sheep' ? (a.flee > 0 ? 1 : .25) : a.kind === 'goose' ? .22 : a.kind === 'rabbit' ? (a.flee > 0 ? 3 : .6) : a.kind === 'fox' ? (a.flee > 0 ? 2 : .8) : a.kind === 'heron' ? .1 : a.flee > 0 ? 2.4 : .55;
+    const d = Math.hypot(a.tx - a.x, a.ty - a.y), sp = a.fly ? 3.2 : a.kind === 'duck' ? .35 : a.kind === 'gator' ? .22 : a.kind === 'sheep' ? (a.flee > 0 ? 1 : .25) : a.kind === 'goose' ? .22 : a.kind === 'rabbit' ? (a.flee > 0 ? 3 : .6) : a.kind === 'fox' ? (a.flee > 0 ? 2 : .8) : a.kind === 'heron' ? .1 : a.kind === 'turtle' ? (a.flee > 0 ? .5 : .12) : a.kind === 'swan' ? .2 : a.flee > 0 ? 2.4 : .55;
     if (d > .05) {
       const st = Math.min(d, sp*dt), nx = a.x + (a.tx - a.x)/d*st, ny = a.y + (a.ty - a.y)/d*st;
       const ok = a.fly ? true : onLand(a) ? landOk(nx, ny) : a.kind === 'duck' ? waterAt(nx, ny) : waterAt(nx, ny) || (a.bask && landOk(nx, ny));
-      if (ok) { a.x = nx; a.y = ny; a.head = Math.atan2(a.tx - a.x, a.ty - a.y); } else { a.tx = a.x; a.ty = a.y; }
+      if (ok) { a.x = nx; a.y = ny; a.head = Math.atan2(a.tx - a.x, a.ty - a.y); if (a.bask === 'leaving' && waterAt(a.x, a.y)) a.bask = false; } else { a.tx = a.x; a.ty = a.y; }
     } else if (a.fly) { a.fly = null; a.t = 2; }
     else if (a.t <= 0) {
-      const r = a.kind === 'duck' ? 1.5 : a.kind === 'gator' ? 2.5 : a.kind === 'sheep' ? 1.5 : a.kind === 'goose' ? 1.2 : a.kind === 'rabbit' ? 1.5 : a.kind === 'heron' ? .5 : 4;
-      a.t = a.kind === 'duck' ? 2 + Math.random()*4 : a.kind === 'gator' ? 6 + Math.random()*12 : 3 + Math.random()*7;
-      if (a.kind === 'gator' && !a.bask && Math.random() < .3) { for (let i=0; i<20; i++) { const x = a.x + (Math.random()-.5)*3, y = a.y + (Math.random()-.5)*3; if (shoreAt(x, y)) { a.tx = x; a.ty = y; a.bask = true; break; } } }
-      else { if (a.bask) a.bask = false; for (let i=0; i<12; i++) { const x = a.x + (Math.random()-.5)*2*r, y = a.y + (Math.random()-.5)*2*r; if (onLand(a) ? landOk(x, y) : waterAt(x, y)) { a.tx = x; a.ty = y; break; } } }
+      const r = a.kind === 'duck' ? 1.5 : a.kind === 'gator' ? 2.5 : a.kind === 'sheep' ? 1.5 : a.kind === 'goose' ? 1.2 : a.kind === 'rabbit' ? 1.5 : a.kind === 'heron' ? .5 : a.kind === 'turtle' ? 1.2 : a.kind === 'swan' ? 2.2 : 4;
+      a.t = a.kind === 'duck' ? 2 + Math.random()*4 : a.kind === 'gator' ? 6 + Math.random()*12 : a.kind === 'turtle' ? 5 + Math.random()*10 : 3 + Math.random()*7;
+      if ((a.kind === 'gator' || a.kind === 'turtle') && !a.bask && Math.random() < (a.kind === 'turtle' ? .45 : .3)) { for (let i=0; i<20; i++) { const x = a.x + (Math.random()-.5)*3, y = a.y + (Math.random()-.5)*3; if (shoreAt(x, y)) { a.tx = x; a.ty = y; a.bask = true; break; } } }
+      else { if (a.bask) a.bask = waterAt(a.x, a.y) ? false : 'leaving'; for (let i=0; i<12; i++) { const x = a.x + (Math.random()-.5)*2*r, y = a.y + (Math.random()-.5)*2*r; if (onLand(a) ? landOk(x, y) : waterAt(x, y)) { a.tx = x; a.ty = y; break; } } }
     }
-    const dd = Math.hypot(a.tx - a.x, a.ty - a.y), wet = !onLand(a) && waterAt(a.x, a.y), y = wet ? (a.kind === 'duck' ? -.1 + Math.sin(now/480 + a.x*3)*.008 : -.125) : heightAt(a.x, a.y) + (a.fly ? Math.sin(clamp(1 - dd/a.fly.d0, 0, 1)*Math.PI)*1.6 + .05 : 0) + (a.kind === 'rabbit' && dd > .05 ? Math.abs(Math.sin(now/90))*.06 : 0);
+    const dd = Math.hypot(a.tx - a.x, a.ty - a.y), wet = !onLand(a) && waterAt(a.x, a.y), y = wet ? (a.kind === 'duck' || a.kind === 'swan' ? -.1 + Math.sin(now/480 + a.x*3)*.008 : a.kind === 'turtle' ? -.112 + Math.sin(now/700 + a.y)*.004 : -.125) : heightAt(a.x, a.y) + (a.fly ? Math.sin(clamp(1 - dd/a.fly.d0, 0, 1)*Math.PI)*1.6 + .05 : 0) + (a.kind === 'rabbit' && dd > .05 ? Math.abs(Math.sin(now/90))*.06 : 0);
     a.mesh.position.set(W2(a.x), y, Z2(a.y)); animateAnimal(a, dd, y, now);
   }
 }
@@ -2793,7 +2902,7 @@ function nextInterval(){
   const st = S.course.stars, n = S.holes.length;
   const fair = 12 + st*10 + n*2;
   const pf = clamp(1.45 - .55*feeNow()/(fair*FEE_FAIR[feeKey()]*diffOf().fair), .1, 1.4);
-  const perDay = diffOf().crowd*n*2.5*(.35 + st/5)*pf*(1 + Math.min(S.prestige, 20)*.04)*WX[wx().k].golf*(isPar3() ? 1.3 : 1)*awardMul()*(houseLv() >= 4 ? 1.15 : 1)*(isWeekend() ? 1.35 : 1)*(isTwilight() ? 1.1 : 1);
+  const perDay = diffOf().crowd*n*2.5*(.35 + st/5)*pf*(1 + Math.min(S.prestige, 20)*.04)*WX[wx().k].golf*(isPar3() ? 1.3 : 1)*awardMul()*(houseLv() >= 4 ? 1.15 : 1)*(isWeekend() ? 1.5 : 1)*(isTwilight() ? 1.1 : 1)*rushMul();
   return DAY / Math.max(.25, perDay) * (.6 + Math.random()*.8);
 }
 function makeGolfer(o){
@@ -2805,7 +2914,7 @@ function makeGolfer(o){
 function spawn(){
   if (S.golfers.length >= MAXG || !S.holes.length || S.event) return 0;
   if (S.dayGolfers >= parkCap()) { if (S.parkFull !== S.day) { S.parkFull = S.day; toast('🅿️ The parking lot is full, so golfers are being turned away. Build or upgrade a Parking Lot.', 3800); } S.turned = (S.turned || 0) + 1; return 0; }
-  const r = Math.random(), want = r < .35 ? 2 : r < .7 ? 3 : 4, n = Math.min(want, MAXG - S.golfers.length), grp = n > 1 ? (S.grpId = (S.grpId || 0) + 1) : 0;
+  const r = Math.random(), want = isWeekend() ? (r < .15 ? 2 : r < .4 ? 3 : 4) : r < .35 ? 2 : r < .7 ? 3 : 4, n = Math.min(want, MAXG - S.golfers.length), grp = n > 1 ? (S.grpId = (S.grpId || 0) + 1) : 0;
   for (let i=0; i<n; i++) {
     arriveExtras(makeGolfer({ ...visitor(), name: randName(), grp, slot:i }));
     const fee = feeNow(); S.money += fee; book('fees', fee); S.earned += fee; S.dayFees += fee; S.dayGolfers++;
@@ -3051,6 +3160,7 @@ function holeOut(g){
   else if (!text && !g.sawGoose && Math.random() < .3 && animals.some(a => a.kind === 'goose' && Math.hypot(a.x - g.x, a.y - g.y) < 4)) { g.sawGoose = true; text = pick(['Geese on the fairway!', 'Honk! Out of the way, geese.', 'Watch out for the geese!']); }
   else if (!text && !g.sawBunny && Math.random() < .35 && animals.some(a => (a.kind === 'rabbit' || a.kind === 'fox' || a.kind === 'heron') && Math.hypot(a.x - g.x, a.y - g.y) < 4)) { g.sawBunny = true; const a = animals.find(a => (a.kind === 'rabbit' || a.kind === 'fox' || a.kind === 'heron') && Math.hypot(a.x - g.x, a.y - g.y) < 4); text = a.kind === 'rabbit' ? pick(['Look, a bunny!', 'Aww, a rabbit!']) : a.kind === 'fox' ? pick(['Was that a fox?!', 'A fox by the trees!']) : pick(['A heron by the pond. Beautiful.', 'Look at that heron!']); g.sat += 1; }
   else if (!text && !g.sawSheep && Math.random() < .35 && animals.some(a => a.kind === 'sheep' && Math.hypot(a.x - g.x, a.y - g.y) < 4)) { g.sawSheep = true; text = pick(['Watch out for the sheep!', 'Baa!', 'Sheep on the fairway again.']); g.sat += 1; }
+  else if (!text && !g.sawWild && Math.random() < .3 && animals.some(a => (a.kind === 'gosling' || a.kind === 'turtle' || a.kind === 'swan') && Math.hypot(a.x - g.x, a.y - g.y) < 4)) { g.sawWild = true; const a = animals.find(a => (a.kind === 'gosling' || a.kind === 'turtle' || a.kind === 'swan') && Math.hypot(a.x - g.x, a.y - g.y) < 4); text = a.kind === 'gosling' ? pick(['Baby geese! So cute.', 'Look at the goslings!', 'A whole goose family!']) : a.kind === 'turtle' ? pick(['A turtle sunning itself!', 'Look, a turtle!', 'Turtle on the bank!']) : pick(['Swans! Fancy.', 'Look at that swan.']); g.sat += 1; }
   else if (!text && !g.sawDuck && Math.random() < .15 && animals.some(a => a.kind === 'duck' && Math.hypot(a.x - g.x, a.y - g.y) < 4)) { g.sawDuck = true; text = 'Aww, ducks!'; g.sat += .5; }
   if (h.info.notes.includes('Needs more fairway') && Math.random() < .5) text = 'Where’s the fairway?';
   g.energy = Math.max(0, (g.energy ?? 100) - (g.cart || g.cartOn || g.boarded ? 2 : 5)); g.hunger = Math.min(100, (g.hunger || 0) + 6); g.thirst = Math.min(100, (g.thirst || 0) + 7); g.bladder = Math.min(100, (g.bladder || 0) + 5);
@@ -3088,7 +3198,7 @@ function sim(dt){
   if (S.event) eventStep(dt);
   else if (S.cup) cupStep(dt);
   else if (S.holes.length) {
-    S.spawnT -= dt; if (S.spawnT <= 0) { const n = spawn(); S.spawnT = nextInterval()*Math.max(1, n); }
+    S.spawnT -= dt; if (S.spawnT <= 0) { const n = spawn(); S.spawnT = nextInterval()*Math.max(1, n); } rushNote();
     while (S.memberQueue.length && S.memberQueue[0].t <= S.dayT) {
       const q = S.memberQueue.shift(), m = q.away != null ? (((store.saves[q.away] || {}).members) || []).find(x => x.id === q.mid) : S.members.find(m => m.id === q.mid);
       if (q.away != null) { if (m && S.golfers.length < MAXG) arriveExtras(makeGolfer({ ...memberGolfer(m), mid:'a' + q.away + '-' + m.id, away:q.away })); continue; }
@@ -3980,6 +4090,9 @@ function removeHole(i){
   toast(`Hole ${i+1} removed`);
 }
 let warnedCash = false;
+// Smooth: move a tile one level toward the average of its dry neighbors. Level: match the height where the stroke began.
+let levelTo = null;
+function smoothE(src, x, y){ let s = 0, n = 0; for (let dy=-1; dy<=1; dy++) for (let dx=-1; dx<=1; dx++) { const t = tile(x+dx, y+dy); if (t < 0 || t === T.WATER) continue; s += src[(y+dy)*COLS + x+dx]; n++; } const i = y*COLS + x, avg = Math.round(s/Math.max(1, n)); return clamp(src[i] + Math.sign(avg - src[i]), 0, EMAX); }
 function paintAt(tx, ty){
   if (S.event) { if (!warnedCash) { toast('The course is locked while an event is on'); warnedCash = true; } return; }
   const tool = TOOLS[S.tool], cells = [];
@@ -3999,11 +4112,14 @@ function paintAt(tx, ty){
     return;
   }
   if (tool.elev) {
+    if (tool.elev === 'level' && levelTo == null) levelTo = E[ty*COLS + tx];
+    const src = tool.elev === 'smooth' ? E.slice() : null;
     for (const [x,y] of cells) {
       const cur = tile(x,y); if (cur < 0 || cur === T.HOUSE || cur === T.WATER) continue;
-      const i = y*COLS+x, ne = clamp(E[i] + tool.elev, 0, EMAX); if (ne === E[i]) continue;
-      if (S.money < tool.cost) { if (!warnedCash) { toast('Not enough cash for that'); warnedCash = true; } continue; }
-      S.money -= tool.cost; book('build', -tool.cost); spend(tool.cost); E[i] = ne; changed = true;
+      const i = y*COLS+x, ne = tool.elev === 'smooth' ? smoothE(src, x, y) : tool.elev === 'level' ? levelTo : clamp(E[i] + tool.elev, 0, EMAX); if (ne === E[i]) continue;
+      const cost = tool.cost*(tool.elev === 'level' ? Math.abs(ne - E[i]) : 1);
+      if (S.money < cost) { if (!warnedCash) { toast('Not enough cash for that'); warnedCash = true; } continue; }
+      S.money -= cost; book('build', -cost); spend(cost); E[i] = ne; changed = true;
     }
     if (changed) { terrainDirty = true; recompute(); }
     return;
@@ -4053,6 +4169,7 @@ function restore(sn){
   S.pendingTee = null; terrainDirty = true; recompute(); saveGame(); updateHint(); updateHUD();
 }
 function checkpoint(){
+  levelTo = null;
   if (S.event || S.mode !== 'build') return;
   if (curAct && curAct.cost === 0 && hist[hist.length-1] === curAct) hist.pop();
   curAct = { s:snap(), cost:0 }; hist.push(curAct); if (hist.length > 40) hist.shift(); future = [];
@@ -4118,16 +4235,94 @@ function startRound(opts = {}){
   $('goals').classList.add('hidden'); $('round').classList.add('hidden');
   buildTools(); teeUp(0);
 }
+let playTipShown = false;
 function teeUp(i){
   const h = S.holes[i]; P.hole = i; P.strokes = 0; P.bx = h.tee.x+.5; P.by = h.tee.y+.5; P.busy = false; P.fl = null; P.camInit = false; resetShot();
-  toast(`Hole ${i+1}: par ${h.info.par}, ${h.info.plays} yards${h.info.dog ? ', dogleg ' + h.info.dog : ''}`); updateHint();
+  if (!document.body.classList.contains('playmode')) toast(`Hole ${i+1}: par ${h.info.par}, ${h.info.plays} yards${h.info.dog ? ', dogleg ' + h.info.dog : ''}`); updateHint();
+  if (!(store.opts && store.opts.caddie === 'off')) setTimeout(() => { if (S.mode === 'play' && P.hole === i && !P.strokes) showCaddie(true); }, 600);
 }
+// ---------- caddie tips ----------
+// Reads the hole like a caddie: trouble by side of the line of play, elevation, wind, the green and the club to hit.
+function caddieScan(px, py, tx, ty, R){
+  const d = Math.hypot(tx - px, ty - py) || 1, ux = (tx - px)/d, uy = (ty - py)/d, hits = {};
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    if (dx*dx + dy*dy > R*R + .5) continue; const x = Math.floor(tx) + dx, y = Math.floor(ty) + dy, t = tile(x, y);
+    const kind = t === T.WATER ? 'water' : isBunker(t) ? 'sand' : t === T.TREES ? 'trees' : t < 0 || t === T.ROCK || t === T.HOUSE ? 'out of bounds' : t === T.DEEP || t === T.FESCUE ? 'deep rough' : null; if (!kind) continue;
+    const vx = x + .5 - tx, vy = y + .5 - ty, along = vx*ux + vy*uy, lat = vx*uy - vy*ux;
+    const side = Math.abs(along) > Math.abs(lat)*1.2 ? (along < 0 ? 'short' : 'long') : lat > 0 ? 'left' : 'right';
+    const w = { water:3, 'out of bounds':3, sand:1.5, trees:1, 'deep rough':.7 }[kind]*(1.4 - Math.hypot(vx, vy)/(R + 1)), k = kind + '|' + side; hits[k] = (hits[k] || 0) + w;
+  }
+  return Object.entries(hits).sort((a, b) => b[1] - a[1]).filter(([, w]) => w > 1.2).slice(0, 2).map(([k]) => { const [kind, side] = k.split('|'); return { kind, side }; });
+}
+const CAD_OPP = { left:'right', right:'left', short:'long', long:'short' };
+function cadTrouble(list, where){
+  if (!list.length) return '';
+  const a = list[0], b = list[1], nm = k => k === 'sand' ? 'Bunkers' : k === 'trees' ? 'Trees' : k === 'water' ? 'Water' : k === 'deep rough' ? 'Deep rough' : 'Out of bounds';
+  let t = `${nm(a.kind)} ${a.side} ${where}`; if (b && b.kind !== a.kind) t += `, ${nm(b.kind).toLowerCase()} ${b.side}`; else if (b) t += ` and ${b.side}`;
+  const safe = CAD_OPP[a.side], both = b && CAD_OPP[b.side] === a.side;
+  t += both ? '. Stay right down the middle.' : a.side === 'short' ? '. Take enough club to carry it.' : a.side === 'long' ? '. Don’t go past the pin.' : `. Favor the ${safe} side.`;
+  return t;
+}
+function cadWind(aim, len){
+  const w = wx(); if (w.mph < 6) return '';
+  const h = Math.cos(w.dir - aim), c = Math.sin(aim - w.dir), yd = Math.round(w.mph*len*.06/5)*5;
+  if (h > .6) return `Wind is helping, ${w.mph} mph${yd >= 5 ? `: it’ll go about ${yd} yards farther` : ''}.`;
+  if (h < -.6) return `Into the wind, ${w.mph} mph${yd >= 5 ? `: take about ${yd} more yards of club` : ''}.`;
+  return `${w.mph} mph wind ${c > 0 ? 'right to left' : 'left to right'}. Aim a little ${c > 0 ? 'right' : 'left'}.`;
+}
+function caddieTips(atTee){
+  const h = S.holes[P.hole], p = pinOf(), tips = [], dPin = Math.hypot(p.x - P.bx, p.y - P.by), lie = playLie();
+  if (onGreenP()) {   // read the putt
+    const ft = Math.round(dPin*75), dh = heightAt(p.x, p.y) - heightAt(P.bx, P.by), mx = (p.x + P.bx)/2, my = (p.y + P.by)/2, ux = (p.x - P.bx)/(dPin || 1), uy = (p.y - P.by)/(dPin || 1);
+    const sl = heightAt(mx + uy*.5, my - ux*.5) - heightAt(mx - uy*.5, my + ux*.5);
+    tips.push(`${ft} feet${Math.abs(dh) > .015 ? (dh > 0 ? ', uphill. Give it a firm stroke' : ', downhill. Just get it rolling') : ', fairly flat'}.`);
+    if (Math.abs(sl) > .01 && ft > 4) tips.push(`It breaks ${sl > 0 ? 'right' : 'left'}${Math.abs(sl) > .03 ? ' a lot' : ' a little'}. Start it ${sl > 0 ? 'left' : 'right'} of the cup.`);
+    else if (ft > 4) tips.push('Not much break. Hit it straight at the cup.');
+    if (h.contour && h.contour !== 'flat' && CONTOURS[h.contour]) tips.push(CONTOURS[h.contour].blurb);
+    return tips;
+  }
+  const aim = Math.atan2(p.y - P.by, p.x - P.bx), yds = Math.round(dPin*YD), plays = Math.round((dPin + (elevAt(p.x, p.y) - elevAt(P.bx, P.by))*ELH)*YD/5)*5;
+  if (atTee && h.info.par > 3) {   // drive: where does a good one land?
+    let tx = p.x, ty = p.y; if (h.bend) { tx = h.bend.x + .5; ty = h.bend.y + .5; }
+    const dT = Math.hypot(tx - P.bx, ty - P.by) || 1, drive = Math.min(clubMaxP(0)*.95, dT + (h.bend ? 0 : -2)), lx = P.bx + (tx - P.bx)/dT*drive, ly = P.by + (ty - P.by)/dT*drive;
+    tips.push(`Par ${h.info.par}, ${h.info.plays} yards${h.info.drop >= 1 ? ', playing downhill' : h.info.drop <= -1 ? ', playing uphill' : ''}.${h.info.dog ? ` Dogleg ${h.info.dog}: aim at the corner.` : ''}`);
+    const land = caddieScan(P.bx, P.by, lx, ly, 3), ln = cadTrouble(land, 'of the landing area');
+    if (ln) tips.push(ln); else if (at(lx, ly) === T.FAIR) tips.push(`Wide open off the tee. A good drive leaves about ${Math.round(Math.hypot(p.x - lx, p.y - ly)*YD/5)*5} in.`);
+    else tips.push(`Not much fairway out there. Keep it in play; a good drive leaves about ${Math.round(Math.hypot(p.x - lx, p.y - ly)*YD/5)*5} in.`);
+    const lc = at(lx, ly); if (h.info.par === 4 && lc === T.WATER) tips.push(`Driver reaches the water. Club down to a ${CLUBS[Math.max(1, autoClubFor(dT*.75))].name}.`);
+    const g = cadTrouble(caddieScan(lx, ly, p.x, p.y, 3), 'of the green'); if (g) tips.push(g);
+  } else {
+    const club = CLUBS[autoClub()].name;
+    tips.push(`${yds} yards to the pin${Math.abs(plays - yds) >= 5 ? `, plays ${plays}` : ''}. ${dPin > clubMaxP(0)*1.02 ? `Too far to reach. Lay up with your ${club}.` : `That’s your ${club}.`}`);
+    if (isBunker(lie)) tips.push('From the sand: open the face and swing through it.');
+    else if (lie === T.TREES) tips.push('You’re in the trees. Punch it back to the fairway; no hero shots.');
+    else if (lie === T.DEEP || lie === T.FESCUE) tips.push('Thick stuff. Take an extra club and just get it out.');
+    const g = cadTrouble(caddieScan(P.bx, P.by, p.x, p.y, 3), 'of the green'); if (g && dPin <= clubMaxP(0)*1.1) tips.push(g);
+    else if (dPin <= clubMaxP(0)*1.1 && !g) tips.push('No trouble around the green. Fire at the flag.');
+    if (h.contour && h.contour !== 'flat' && CONTOURS[h.contour] && dPin < 9) tips.push(CONTOURS[h.contour].blurb);
+  }
+  const wnd = cadWind(aim, Math.min(dPin, clubMaxP(0))); if (wnd) tips.push(wnd);
+  return tips.slice(0, 4);
+}
+function autoClubFor(d){ for (let i = PUTTER - 1; i >= 0; i--) if (clubMaxP(i) >= d) return i; return 0; }
+let caddieT = 0;
+function showCaddie(atTee){
+  if (S.mode !== 'play' || !S.holes[P.hole]) return;
+  const tips = caddieTips(atTee), el = $('caddieTip'), name = (S.caddieName = S.caddieName || pick(['Benny','Mac','Lou','Dot','Gus','Ruthie','Hank','Pip']));
+  const howTo = atTee && !playTipShown; if (howTo) playTipShown = true;
+  if (S.visit && atTee && P.hole === 0 && !S.visit.greeted) { S.visit.greeted = true; const ch = S.visit.chal;
+    tips.unshift(ch && ch.mode === 'answer' ? `Challenge from ${esc(ch.fromName)} at ${esc(S.visit.club)} (${ch.format === 'stroke' ? 'stroke play' : 'match play'}). They shot ${ch.card.reduce((a, b) => a + b, 0)}. Beat their ghost!` : ch ? `Challenge round at ${esc(S.visit.club)}. Your score is what your friend has to beat.` : `Welcome to ${esc(S.visit.club)}! ${esc(S.visit.ownerName)} built this course. Finish the round to post your score.`); }
+  el.innerHTML = `<b class="ct">${gi('cap')}${name}, your caddie</b><ul>${tips.map(t => `<li>${t}</li>`).join('')}${howTo ? '<li class="how">Hold <b>Swing</b>, let go at the white line, then tap on the gold line. Tap the hole card for the map.</li>' : ''}</ul>`;
+  el.classList.remove('hidden'); $('caddieBtn').classList.add('hidden'); clearTimeout(caddieT); caddieT = setTimeout(hideCaddie, (howTo ? 7000 : 4500) + tips.join(' ').length*45);
+}
+function hideCaddie(){ clearTimeout(caddieT); $('caddieTip').classList.add('hidden'); $('caddieBtn').classList.remove('hidden'); }
 function endRound(){
   if (P.ev && !P.ev.done) { P.ev.card = P.scores.concat(S.holes.slice(P.scores.length).map(h => h.info.par + 2)); P.ev.done = true; toast('Your pro picked up on the remaining holes (par + 2 each). The field tees off now.', 3400); }
   if (P.ev && S.event) { S.speed = 1; updateSpeed(); }
-  P.ev = null; P.match = null;
-  if (S.mode === 'play') screenWipe('Back to building', 'build');
-  $('playUI').classList.add('hidden'); $('stage').classList.remove('playing'); S.mode = 'build'; P.fl = null; P.drag = null; buildTools(); updateHint(); }
+  P.ev = null; P.match = null; hideCaddie();
+  if (S.mode === 'play' && !S.visit) screenWipe('Back to building', 'build');
+  $('playUI').classList.add('hidden'); $('stage').classList.remove('playing'); S.mode = 'build'; P.fl = null; P.drag = null; buildTools(); updateHint();
+  if (S.visit) exitVisit(); }
 // A quick striped wipe across the course when switching between building and playing (under 1s, skipped with reduced motion).
 function screenWipe(label, icon){
   const old = $('wipe'); if (old) old.remove();
@@ -4193,6 +4388,7 @@ function sweetW(){ return .02 + .075*clamp(shotSkill(), .2, 1.1); }
 // Better players get a calmer meter: up to ~25% slower.
 const meterTimes = () => { const k = clamp(shotSkill(), .3, 1.1); return { up: 1.35 + .55*k, down: 1.05 + .45*k }; };
 function hitP(acc){
+  hideCaddie();
   const putting = CLUBS[P.club].putter, lie = playLie(), p = pinOf(), m = P.meter, dToPin = Math.hypot(p.x-P.bx, p.y-P.by);
   const chip = !putting && dToPin < 2.5, sk = putting ? A(S.pro,'pt') : chip ? A(S.pro,'ch') : A(S.pro, dToPin < 8 ? 'ir' : 'ac');
   const lieErr = putting ? 1 : lieAdj(lie, S.pro).err, sw = sweetW(), over = Math.max(0, m.power - 1);
@@ -4240,7 +4436,7 @@ function updatePlayUI(){
   if (P.lastPow != null) { mp.style.bottom = Y(P.lastPow); mp.classList.remove('hidden'); } else mp.classList.add('hidden');
   if (P.lastAcc != null) { ma.style.bottom = Y(P.lastAcc); ma.classList.toggle('miss', Math.abs(P.lastAcc) > (P.lastSw || sw)/2); ma.classList.remove('hidden'); } else ma.classList.add('hidden');
   { const done = P.scores.length, par = S.holes.slice(0, done).reduce((a, h) => a + h.info.par, 0), tot = P.scores.reduce((a, b) => a + b, 0), tp = tot - par;
-    $('liveScore').innerHTML = P.match ? `<b>Hole ${P.hole + 1}</b> · vs ${esc(P.match.name.split(' ')[0])} · <b>${matchTxt(P.match.up)}</b> <span class="lsi">📋</span>` : `<b>Hole ${P.hole + 1}</b> · ${done ? `<span class="${tp < 0 ? 'under' : tp > 0 ? 'over' : ''}">${toParStr(tp)}</span> thru ${done}` : 'E'} · Stroke ${P.strokes + (P.fl ? 0 : 1)} <span class="lsi">📋</span>`; }
+    $('liveScore').innerHTML = P.match ? `<b>Hole ${P.hole + 1}</b> · vs ${esc(P.match.name.split(' ')[0])} · <b>${P.match.stroke ? strokeShort(P.match) : matchTxt(P.match.up)}</b> <span class="lsi">📋</span>` : `${S.visit ? `<span class="lsvis">${esc(S.visit.ownerName.split(' ')[0])}’s</span> · ` : ''}<b>Hole ${P.hole + 1}</b> · ${done ? `<span class="${tp < 0 ? 'under' : tp > 0 ? 'over' : ''}">${toParStr(tp)}</span> thru ${done}` : 'E'} · Stroke ${P.strokes + (P.fl ? 0 : 1)} <span class="lsi">📋</span>`; }
   { const PY = v => (clamp(v, 0, 1.1)/1.1*100).toFixed(2) + '%', AX = v => ((ACC_A - clamp(v, -ACC_A, ACC_A))/(2*ACC_A)*100).toFixed(2) + '%';
     const pw = m.phase === 'power' ? m.v : m.phase === 'acc' ? m.power : (P.lastPow ?? 0), dPin = Math.hypot(p.x - P.bx, p.y - P.by), need = dPin/Math.max(.1, clubMaxP());
     $('smFill').style.height = PY(pw); $('smFill').classList.toggle('red', pw > 1);
@@ -4325,8 +4521,9 @@ function holeOutP(){
   if (P.ev && S.event && diff < 0) { crowdCheer = 2.5; mNote = h.stadium ? ' 🏟️ The stadium ERUPTS!' : ' 👏 The gallery roars!'; }
   else if (P.ev && S.event && h.stadium && diff > 0) mNote = ' 🏟️ The stadium lets you hear about it…';
   if (P.match && !P.match.over) {
-    const mm = P.match, m = S.members.find(x => x.id === mm.mid) || { skill:.5 }, os = oppScore(m, h), r = P.strokes < os ? 1 : P.strokes > os ? -1 : 0, left = S.holes.length - P.scores.length;
-    mm.opp.push(os); mm.res.push(r); mm.up += r; if (Math.abs(mm.up) > left || !left) mm.over = true;
+    const mm = P.match, m = S.members.find(x => x.id === mm.mid) || { skill:.5 }, os = mm.ghost ? (mm.ghost[P.hole] ?? h.info.par + 2) : oppScore(m, h), r = P.strokes < os ? 1 : P.strokes > os ? -1 : 0, left = S.holes.length - P.scores.length;
+    mm.opp.push(os); mm.res.push(r); mm.up += r; if ((!mm.stroke && Math.abs(mm.up) > left) || !left) mm.over = true;
+    if (mm.stroke) mNote = ` ${mm.name.split(' ')[0]} made ${os}. ${strokeTxt(mm)}.`; else
     mNote = ` ${mm.name.split(' ')[0]} made ${os}: ${r > 0 ? 'you win the hole!' : r < 0 ? 'they win the hole.' : 'halved.'} ${mm.over && left ? (mm.up > 0 ? `You win the match ${mm.up}&${left}!` : `${mm.name.split(' ')[0]} wins the match ${-mm.up}&${left}.`) : matchTxt(mm.up) + '.'}`;
   }
   toast(`${P.puttNote || ''}${name} ${P.strokes} on hole ${P.hole+1}.${c ? ` +${c} 🪙` : ''}${mNote}`, mNote ? 3800 : 2600); P.puttNote = '';
@@ -4340,7 +4537,11 @@ function showCard(){
   $('roundText').textContent = !done ? 'No holes finished yet.' : `${finished ? 'You shot' : 'Through ' + done + (done === 1 ? ' hole' : ' holes') + ', you’re at'} ${tot} on par ${par}, ${d === 0 ? 'even par' : d > 0 ? d + ' over' : (-d) + ' under'}.`;
   if (finished && P.ev && !P.ev.done) { P.ev.card = P.scores.slice(); P.ev.done = true; }
   if (P.ev && P.ev.done) $('roundText').textContent += ' Your round is in. Go back to the course and the rest of the field will tee off.';
-  if (P.match) {
+  if (P.match && P.match.ghost) {
+    const mm = P.match, first = mm.name.split(' ')[0];
+    if (finished) { const res = chalResult(mm); $('roundText').textContent = res.text; if (S.visit && S.visit.chal && S.visit.chal.mode === 'answer' && !S.visit.chal.done) finishChallenge(res); }
+    else $('roundText').textContent = mm.stroke ? `${strokeTxt(mm)} through ${done}.` : `You’re ${matchTxt(mm.up).toLowerCase()} against ${first} through ${done}.`;
+  } else if (P.match) {
     const mm = P.match, first = mm.name.split(' ')[0];
     if (mm.over && !mm.recorded) {
       mm.recorded = true; const m = S.members.find(x => x.id === mm.mid), c = mm.up > 0 ? 8 : mm.up === 0 ? 4 : 2;
@@ -4359,9 +4560,11 @@ function showCard(){
     `</tbody><tfoot><tr><td colspan="3"><b>Total</b></td><td><b>${done ? tot : '–'}</b></td>${P.match ? `<td><b>${matchTxt(P.match.up)}</b></td>` : ''}<td><b>${done ? toParStr(d) : ''}</b></td></tr></tfoot></table><p class="small muted"><span class="sc sc-birdie">3</span> birdie or better · <span class="sc sc-bogey">5</span> bogey · <span class="sc sc-dbl">6</span> double or worse</p>`;
   if (finished && !P.paid) { S.pro.bestRounds = S.pro.bestRounds || {}; const k = S.holes.length; if (S.pro.bestRounds[k] == null || d < S.pro.bestRounds[k]) { if (S.pro.bestRounds[k] != null) $('roundText').textContent += ` A new personal best for ${S.pro.name}!`; S.pro.bestRounds[k] = d; } }
   if (finished && !P.paid) { const rr = recordRound(P.scores, S.pro.name, 'Your club pro', S.pro.country); if (rr) $('roundText').textContent += rr.beat ? ' That’s a new course record!' : ' That’s the first course record here!'; }
+  if (finished && !P.paid && S.visit) postVisitScore(tot, d);
+  if (finished && !P.paid && S.visit && S.visit.chal && S.visit.chal.mode === 'create' && !S.visit.chal.done) { sendChallenge(tot, d); $('roundText').textContent += ' Sending your challenge…'; }
   if (finished && !P.paid) { P.paid = true; const bonus = 5 + (d < 0 ? 5 : 0); P.coins += bonus; S.coins += bonus; saveGame(); }
   if (P.coins) $('roundText').textContent += ` ${S.pro.name} earned ${P.coins} coin${P.coins === 1 ? '' : 's'} this round${finished ? ', including a round bonus' : ''}.`;
-  $('roundBack').textContent = finished ? 'Back to building' : 'Keep playing';
+  $('roundBack').textContent = finished ? (S.visit ? 'Leave course' : 'Back to building') : 'Keep playing';
   $('round').classList.remove('hidden');
 }
 $('playRound').addEventListener('click', startRound);
@@ -5267,6 +5470,10 @@ function challengeMember(mid){
   toast(`⚔️ Match play vs ${m.name}. Win holes, not strokes. Their score shows after each hole.`, 3600);
 }
 const matchTxt = up => up === 0 ? 'All square' : up > 0 ? `${up} UP` : `${-up} DOWN`;
+// stroke-play ghost matches: positive = you're ahead
+const strokeLead = mm => mm.opp.reduce((a, b) => a + b, 0) - P.scores.slice(0, mm.opp.length).reduce((a, b) => a + b, 0);
+const strokeTxt = mm => { const d = strokeLead(mm), f = mm.name.split(' ')[0]; return d > 0 ? `You lead by ${d}` : d < 0 ? `${f} leads by ${-d}` : 'All square'; };
+const strokeShort = mm => { const d = strokeLead(mm); return d > 0 ? `${d} ahead` : d < 0 ? `${-d} behind` : 'Level'; };
 
 // ---------- event tickets and gallery crowds ----------
 const WX_FANS = { sunny:1.1, cloudy:1, windy:.9, rain:.6 };
@@ -6402,7 +6609,7 @@ function playExtras(){
   if (mk !== pxMini) { pxMini = mk; drawMini(h, p); }
   const key = [P.hole, P.club, P.bx.toFixed(2), P.by.toFixed(2), P.strokes].join('|'); if (key === pxKey) return; pxKey = key;
   const dPin = Math.hypot(p.x - P.bx, p.y - P.by), gr = onGreenP();
-  $('pHole').innerHTML = `<b>${P.hole + 1}</b><span>Par ${h.info.par} · ${h.info.yards} yd</span><span class="pdist">${gr ? Math.round(dPin*75) + ' ft to the cup' : Math.round(dPin*YD) + ' yd to the pin'}</span>`;
+  $('pHole').innerHTML = `<b>${P.hole + 1}</b><span>Par ${h.info.par} · ${h.info.yards} yd</span><span class="pdist">${gr ? Math.round(dPin*75) + ' ft to cup' : Math.round(dPin*YD) + ' yd to pin'}</span>`;
   const best = autoClub();
   $('pClubs').innerHTML = CLUBS.map((c, i) => `<button class="pcl${i === P.club ? ' on' : ''}" data-pcl="${i}"><span>${i === best ? '★ ' : ''}${c.name}</span><b>${c.putter ? (gr ? Math.round(dPin*75) + ' ft' : '–') : Math.round(clubMaxP(i)*YD) + ' yd'}</b></button>`).join('');
 }
@@ -6437,10 +6644,12 @@ function shapeLabel(){ const s = P.shape, h = SHOT_H[s.h].name, lr = s.sx < -.15
 function renderShotPad(){
   const s = P.shape;
   $('shotBtn').innerHTML = `<i class="sb-ball"><i style="left:${50 + s.sx*38}%;top:${50 - s.sy*38}%"></i></i><span>${shapeLabel()}</span>`;
+  const sd = $('shotDock'); if (sd) { sd.innerHTML = `<span class="di"><i class="sb-ball"><i style="left:${50 + s.sx*38}%;top:${50 - s.sy*38}%"></i></i></span><span>${shapeLabel() === 'Normal' ? 'Shot' : shapeLabel()}</span>`; sd.classList.toggle('off', !shapeOn()); }
   $('shotHs').innerHTML = Object.entries(SHOT_H).map(([k, v]) => `<button class="chip${s.h === k ? ' on' : ''}" data-shh="${k}">${k === 'high' ? '⤴️' : k === 'low' ? '➡️' : '↗️'} ${v.name}</button>`).join('');
   $('spinDot').style.left = (50 + s.sx*40) + '%'; $('spinDot').style.top = (50 - s.sy*40) + '%';
   $('shotTip').textContent = (s.h === 'high' ? 'High: stops quickly, rides the wind more. ' : s.h === 'low' ? 'Low: stays under the wind and runs out. ' : '') + (s.sx < -.15 ? 'Curves left. ' : s.sx > .15 ? 'Curves right. ' : '') + (s.sy < -.15 ? 'Backspin checks up on the green.' : s.sy > .15 ? 'Topspin rolls out further.' : '');
 }
+$('caddieBtn').addEventListener('click', () => showCaddie(false)); $('caddieTip').addEventListener('click', hideCaddie);
 $('shotBtn').addEventListener('click', () => { if (!shapeOn()) return toast('Putts roll straight. Shot shapes are for full shots and chips.'); $('shotPad').classList.toggle('hidden'); renderShotPad(); });
 $('shotPad').addEventListener('click', e => { const b = e.target.closest('[data-shh]'); if (b) { P.shape.h = b.dataset.shh; renderShotPad(); pxMini = ''; updatePlayUI(); } if (e.target.closest('[data-shreset]')) { P.shape = { h:'normal', sx:0, sy:0 }; renderShotPad(); pxMini = ''; updatePlayUI(); } if (e.target.closest('[data-shclose]')) $('shotPad').classList.add('hidden'); });
 { const pad = $('spinPad'); let on = false;
@@ -6461,9 +6670,12 @@ function animateAnimal(a, dd, y, now){
   const m = a.mesh; if (m.rotation.order !== 'YXZ') m.rotation.order = 'YXZ';
   if (a.bs == null) a.bs = m.scale.x; a.seed = a.seed ?? Math.random()*10;
   const moved = a.lx == null ? 0 : Math.hypot(a.x - a.lx, a.y - a.ly); a.lx = a.x; a.ly = a.y; a.ph = (a.ph || 0) + moved*16;
-  const mv = moved > .0005 && !a.fly, t = now/1000 + a.seed, wet = (a.kind === 'duck' || a.kind === 'gator') && waterAt(a.x, a.y);
+  const mv = moved > .0005 && !a.fly, t = now/1000 + a.seed, wet = (a.kind === 'duck' || a.kind === 'gator' || a.kind === 'turtle' || a.kind === 'swan') && waterAt(a.x, a.y);
   let bob = 0, roll = 0, pitch = 0, sy = 1, sway = 0;
   switch (a.kind) {
+    case 'gosling': if (mv) { roll = Math.sin(a.ph*1.6)*.28; bob = Math.abs(Math.sin(a.ph*1.6))*.01; } else pitch = Math.pow(Math.max(0, Math.sin(t*2.1)), 8)*.5; break;   // quick little waddle, pecks at the grass
+    case 'turtle': if (wet) { pitch = Math.sin(t*1.3)*.05; roll = Math.sin(t*.9)*.04; } else if (mv) roll = Math.sin(a.ph*.7)*.06; else sy = 1 + Math.pow(Math.max(0, Math.sin(t*.3)), 10)*.12; break;   // paddles, or basks and stretches now and then
+    case 'swan': roll = Math.sin(t*.9)*.03; pitch = Math.pow(Math.max(0, Math.sin(t*.4 + 1)), 14)*.45; sway = Math.sin(t*.5)*.08; break;   // glides, preens now and then
     case 'duck': case 'goose':
       if (a.fly) { pitch = -.25; roll = Math.sin(t*9)*.12; }
       else if (mv && !wet) { roll = Math.sin(a.ph)*.2; bob = Math.abs(Math.sin(a.ph))*.012; }
@@ -6650,6 +6862,16 @@ const dowOf = d => DOW[(d - 1) % 7], isWeekend = () => (S.day - 1) % 7 >= 5, isT
 const feeNow = () => isTwilight() ? (S.feeTW || S.fee) : isWeekend() ? (S.feeWE || S.fee) : S.fee;
 const feeKey = () => isTwilight() ? 'feeTW' : isWeekend() ? 'feeWE' : 'fee';
 const feeTag = () => isTwilight() ? 'Twilight' : isWeekend() ? 'Weekend' : 'Weekday';
+// tee-time rushes: busy weekend mornings, weekday early birds and the after-work wave; a quiet lull at midday
+function rushNow(){
+  const f = S.dayT/DAY;
+  if (isWeekend()) return f >= .03 && f < .3 ? { k:'we', mul:1.9, txt:`${dowOf(S.day)} morning rush! Foursomes are lining up at the 1st tee.` } : null;
+  if (f >= .05 && f < .17) return { k:'early', mul:1.4, txt:'Early birds are out. Morning tee times are filling up.' };
+  if (f >= .55 && f < .68) return { k:'after', mul:1.6, txt:'After-work rush! Golfers are heading out for a quick round.' };
+  return null;
+}
+const rushMul = () => { const r = rushNow(), f = S.dayT/DAY; return r ? r.mul : !isWeekend() && f > .3 && f < .5 ? .8 : 1; };
+function rushNote(){ const r = rushNow(); if (!r || S.rushSeen === S.day + r.k || S.event) return; S.rushSeen = S.day + r.k; toast('⛳ ' + r.txt, 3200); }
 const fairBase = () => 12 + S.course.stars*10 + S.holes.length*2;
 const FEE_FAIR = { fee:1, feeWE:1.25, feeTW:.6 };
 function ensureFees(){ if (!S.feeWE) S.feeWE = Math.round(S.fee*1.3/5)*5; if (!S.feeTW) S.feeTW = Math.max(10, Math.round(S.fee*.6/5)*5); }
@@ -7036,6 +7258,9 @@ function renderClub(){
       h += `<div class="chips">${ATTRS.map(([k,l]) => `<button class="chip${ls.k === k ? ' on' : ''}" data-act="lk" data-k="${k}">${l}</button>`).join('')}</div>`;
       h += `<div class="btns"><button class="btn" data-act="giveLesson" ${S.lessonsLeft > 0 ? '' : 'disabled'}>${S.lessonsLeft > 0 ? 'Give lesson' : 'No lessons left today'}</button></div>`;
     }
+    { const cur = onStore().vis[S.level] || 'private';
+      h += `<h3 class="sec">Share this course</h3><p class="small muted">Private courses are yours alone. Share with friends (or everyone) and they can play it and post scores. You earn ${fmt(VISIT_PAY)} each time someone plays it.</p><div class="chips">` +
+        VIS_OPTS.map(([v, l, ic]) => `<button class="chip ${cur === v ? 'on' : ''}" data-act="shareVis" data-v="${v}">${gi(ic)} ${l}</button>`).join('') + `</div><div class="btns" style="margin-top:6px">${cur !== 'private' ? '<button class="btn alt sm" data-act="shareUpd">Update shared copy</button>' : ''}<button class="btn sm" data-act="openOnline">Friends &amp; courses</button></div>`; }
     h += `<h3 class="sec">Difficulty</h3>` + diffChips('data-cdiff');
     h += `<h3 class="sec">Green fees</h3><p class="small muted">Set what public golfers pay for each tee time. Members play free.</p>` + feeRowsHtml('data-feeadj') +
       `<div class="chips" style="margin-top:6px"><button class="chip" data-act="feeFair">Set all to fair</button></div>`;
@@ -7186,6 +7411,9 @@ $('clubBody').addEventListener('click', e => {
   else if (a === 'loan') { takeLoan(+b.dataset.amt); updateHUD(); }
   else if (a === 'payLoan') { if (S.loan && S.money >= S.loan.balance) { S.money -= S.loan.balance; book('loan', -S.loan.balance); S.loan = null; toast('Loan paid off!'); updateHUD(); } }
   else if (a === 'send') { sendMoney(S.sendTo, +b.dataset.amt); updateHUD(); }
+  else if (a === 'shareVis' || a === 'shareUpd') { const v = a === 'shareUpd' ? onStore().vis[S.level] : b.dataset.v; if (!cloud.user) { toast('Sign in first to share courses.'); return openCloud(); }
+    toast(v === 'private' ? 'Making this course private…' : 'Sharing your course…', 1500); meReady().then(() => shareCourse(S.level, v)).then(() => { toast(v === 'private' ? 'This course is private now.' : a === 'shareUpd' ? 'Shared copy updated.' : `Shared with ${v === 'public' ? 'everyone' : 'your friends'}.`); renderClub(); }).catch(e => toast(onErr(e), 4200)); return; }
+  else if (a === 'openOnline') { openOnline(); return; }
   else if (a === 'feeFair') { for (const [k] of FEE_KINDS) S[k] = Math.max(5, fairFee(k)); toast('Green fees set to fair prices.'); updateHUD(); }
   else if (a === 'empire') { closeClub(); saveGame(); showLevels(); return; }
   else if (a === 'decline') { S.offers = S.offers.filter(o => o.id !== b.dataset.type); }
@@ -7611,6 +7839,8 @@ function updateHint(){
   else if (S.tool === 'edit') h = S.editMove ? `Tap where the new ${S.editMove.which === 'tee' ? 'tee box' : 'pin'} for hole ${S.editMove.hole+1} goes.` : 'Tap a tee box or pin to edit that hole: move it, reorder it or delete it.';
   else if (S.tool === 'dogleg') h = 'Tap near a hole to bend it there, $100. Line the corner with trees or bunkers. Tap a bend again to straighten the hole.';
   else if (S.tool === 'hole') h = S.pendingTee ? `Now tap where the pin goes, 100 to ${isPar3() ? PAR3_MAX : 700} yards away. Tap the tee again to cancel.` : `Tap where the tee box goes. A hole costs $200 plus one green tile at the pin. Paint the rest of the green yourself.${isPar3() ? ` Par 3 course: holes are 100 to ${PAR3_MAX} yards.` : ''}`;
+  else if (S.tool === 'smooth') h = `Drag over bumps to round them off, ${fmt(TOOLS.smooth.cost)} a tile. Each pass moves the land one level toward its neighbors.`;
+  else if (S.tool === 'level') h = `Start on the height you want, then drag: everything you touch matches it. ${fmt(TOOLS.level.cost)} a level per tile. Great for tee boxes and greens.`;
   else if (TOOLS[S.tool].elev) h = `Drag to ${S.tool === 'raise' ? 'raise' : 'lower'} the land one level, ${fmt(TOOLS[S.tool].cost)} a tile. Use the large brush for smooth hills. Water stays flat.`;
   else if (S.tool === 'move' && !S.tray) h = 'Drag to look around, pinch to zoom. Tap a golfer for their card, or open 🏗️ Build to design.';
   else if (S.tool === 'move') h = 'Drag to move around. Pinch, scroll or use + and − to zoom.';
@@ -7634,7 +7864,7 @@ const TRAYS = {
   trees:   { icon:'🌲', name:'Trees', parent:'land', sub:'Pick a kind', tools:['trees','tree_round','tree_pine','tree_autumn','tree_blossom','tree_willow','tree_palm','tree_cypress'] },
   plants:  { icon:'🌸', name:'Plants', parent:'land', sub:'Shrubs, flowers', tools:['shrubs','flowers'] },
   waterT:  { icon:'💧', name:'Water', parent:'land', sub:'Creek, pond', tools:['river','water'] },
-  terrain: { icon:'⛰️', name:'Hills', parent:'land', sub:'Raise, lower', tools:['raise','lower'] },
+  terrain: { icon:'⛰️', name:'Hills', parent:'land', sub:'Raise, lower, smooth', tools:['raise','lower','smooth','level'] },
   marks:   { icon:'🗼', name:'Landmarks', parent:'land', sub:'Windmill, more', tools:['f_grandstand','f_scoreboard','f_windmill','f_lighthouse','f_gazebo','f_fountain','f_statue'] }
 };
 const trayRoot = id => id && TRAYS[id] ? (TRAYS[id].parent || id) : null;
@@ -7647,12 +7877,20 @@ function openTray(id){
 $('undoBtn').addEventListener('click', () => { undo(); updateUndo(); });
 $('redoBtn').addEventListener('click', () => { redo(); updateUndo(); });
 function closeTray(){ S.cursor = null; S.tray = null; S.tool = 'move'; S.pendingTee = null; buildTools(); updateHint(); }
+const LAND_PHONE = matchMedia('(orientation: landscape) and (max-height: 520px)');
 function buildTools(){
-  const nav = $('tools'); nav.innerHTML = '';
+  const nav = $('tools'), pb = $('swingBtn').closest('.pbar'), vb = $('viewBtn');
+  if (pb.parentNode !== $('playUI')) { $('playUI').appendChild(pb); $('playUI').appendChild(vb); }   // put the play bar back before the toolbar is cleared
+  nav.innerHTML = '';
+  const clean = S.mode === 'play'; document.body.classList.toggle('playmode', clean);
+  document.body.classList.toggle('showmini', !!(store.opts && store.opts.playMini));
   if (S.mode === 'play') {
-    const dock = document.createElement('div'); dock.className = 'dock three'; nav.appendChild(dock);
-    const mk = (ic, nm, fn) => { const b = document.createElement('button'); b.className = 'dockbtn'; b.innerHTML = `<span class="di">${gi(ic)}</span><span>${nm}</span>`; b.addEventListener('click', fn); dock.appendChild(b); };
-    mk('scorecard', 'Scorecard', showCard); mk('restart', 'Restart', startRound); mk('quit', 'Quit round', endRound);
+    if (clean) { pb.appendChild(vb); nav.appendChild(pb); }   // clean layout: swing controls sit below the view, so the golfer stays in sight
+    const dock = document.createElement('div'); dock.className = clean ? 'dock play' : 'dock three'; nav.appendChild(dock);
+    const mk = (ic, nm, fn, id) => { const b = document.createElement('button'); b.className = 'dockbtn'; if (id) b.id = id; b.innerHTML = `<span class="di">${ic.startsWith('<') ? ic : gi(ic)}</span><span>${nm}</span>`; b.addEventListener('click', fn); dock.appendChild(b); return b; };
+    if (clean) { mk('<i class="sb-ball"><i style="left:50%;top:50%"></i></i>', 'Shot', () => $('shotBtn').click(), 'shotDock'); mk('cap', 'Caddie', () => showCaddie(false)); }
+    mk('scorecard', clean ? 'Card' : 'Scorecard', showCard); mk('restart', 'Restart', startRound); mk('quit', clean ? 'Quit' : 'Quit round', endRound);
+    if (clean) updatePlayUI();
     return;
   }
   if (S.tray && TRAYS[S.tray]) {
@@ -7697,14 +7935,14 @@ $('feeUp').addEventListener('click', () => { ensureFees(); const k = feeKey(); S
 function updateUndo(){ const u = $('undoBtn'), r = $('redoBtn'); if (u) u.disabled = !hist.length; if (r) r.disabled = !future.length; }
 function updateHUD(){
   updateUndo();
-  const cp = $('clubPr'); if (cp) { const na = S.active ? clubAttention().length : 0; cp.textContent = na; cp.classList.toggle('hidden', !na); }
+  const cp = $('clubPr'); if (cp) { const na = (S.active ? clubAttention().length : 0) + (ON.unread || 0); cp.textContent = na; cp.classList.toggle('hidden', !na); }
   setMoney(S.money);
   $('stars').innerHTML = gi('star') + `<span>${S.course.stars.toFixed(1)}</span>`;
   $('coins').innerHTML = gi('coin') + `<span>${S.coins}</span>`;
   { const w = wx(); $('dayLbl').innerHTML = `${dayLight().night > .5 && w.k !== 'rain' ? gi('moon') : giFor(WX[w.k].icon)}<span>${dowOf(S.day)} ${S.day} · ${w.temp}°</span>`; $('dayLbl').title = `${WX[w.k].name}, ${w.temp}°, wind ${w.mph} mph. ${S.golfers.length} golfers on the course.`; }
   if (S.active && S.mode === 'build') { const short = crewShort().any || condScore() < 50; $('crewChip').classList.toggle('hidden', !short); }
   $('dayFill').style.width = (S.dayT/DAY*100) + '%';
-  ensureFees(); $('feeLbl').innerHTML = `<small>${feeTag()}</small>${fmt(feeNow())}`;
+  ensureFees(); $('feeLbl').innerHTML = `<small>${feeTag()}${rushNow() ? ' rush' : ''}</small>${fmt(feeNow())}`;
   $('lvlName').textContent = S.clubName || LEVELS[S.level].name;
   const met = goalState().filter(g => g.met).length;
   $('goalMini').textContent = `Goals ${met} of 3`;
@@ -7855,7 +8093,7 @@ function startLevel(i, cont){
     if (store.saves[i].grid.length !== COLS*ROWS) { toast('This course’s save couldn’t be converted to the new map, so it wasn’t opened (nothing was changed). Tell Claude!', 6000); return; }
     saveStore();
   }
-  const L = LEVELS[i]; S.level = i; const sv = cont && store.saves[i]; applyTheme(i);
+  const L = LEVELS[i]; S.level = i; S.visitGhost = false; const sv = cont && store.saves[i]; applyTheme(i);
   if (sv) {
     TS = sv.species && sv.species.length === COLS*ROWS ? Uint8Array.from(sv.species) : new Uint8Array(COLS*ROWS); G = Uint8Array.from(sv.grid); E = sv.elev ? Int8Array.from(sv.elev) : new Int8Array(COLS*ROWS); const spansOld = Array.isArray(sv.bridges) && sv.bridges.length && typeof sv.bridges[0] === 'object'; BR = sv.bridges && !spansOld && sv.bridges.length === COLS*ROWS ? Uint8Array.from(sv.bridges) : new Uint8Array(COLS*ROWS); S.facilities = (sv.facilities || []).filter(f => FACS[f.type]); S.holes = sv.holes.map(h => ({ tee:h.tee, pin:h.pin, bend:h.bend || null, plays:h.plays||0, strokes:h.strokes||0, gshape:h.gshape || null, grot:h.grot ?? null, stadium:!!h.stadium, contour:h.contour || 'flat', island:!!h.island }));
     S.money = sv.money; S.earned = sv.earned; S.day = sv.day; S.fee = sv.fee; S.feeWE = sv.feeWE || 0; S.feeTW = sv.feeTW || 0; S.turned = sv.turned || 0; S.recent = sv.recent || []; S.won = !!sv.won;
@@ -8070,9 +8308,352 @@ $('signinBody').addEventListener('click', cloudClick);
 const FB_EMAIL = 'fairway-tycoon-cloud-email';
 const signinOpen = () => !$('signin').classList.contains('hidden');
 function showSignin(){ cloud.guest = false; renderSignin(); $('signin').classList.remove('hidden'); }
+// ---------- online: friends & shared courses ----------
+// Firestore: players/{uid} {name, code, club, friends[]} · codes/{CODE} {uid} · friendReqs/{from}_{to} {from, to, status}
+// courses/{uid}_{level} {owner, ownerName, club, level, vis:'friends'|'public', friends[], holes, par, yards, stars, plays, updated, z|data} · courses/{id}/scores/{uid}
+// Private courses are never uploaded. Visiting loads a snapshot without touching your own saves (saveGame is blocked while S.visit is set).
+const VISIT_PAY = 150, VIS_OPTS = [['private','Private','lock'], ['friends','Friends','friends'], ['public','Public','crowd']];
+const ON = { tab:'inbox', inbox:[], unread:0, chals:[], form:null, result:null, me:null, friends:[], reqIn:[], reqOut:[], fcourses:[], pcourses:[], mine:[], filter:null, board:null, busy:false, err:'', msg:'', ready:null };
+const onStore = () => { store.online = store.online || {}; store.online.vis = store.online.vis || {}; store.online.seen = store.online.seen || {}; return store.online; };
+const CODE_CH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', mkCode = () => Array.from({ length:6 }, () => CODE_CH[Math.floor(Math.random()*CODE_CH.length)]).join('');
+function onErr(e){ const c = (e && e.code) || ''; return c.includes('permission-denied') ? 'Firebase blocked that. The online rules need to be added in Firebase (see firestore.rules in the GitHub package).' : !navigator.onLine || c.includes('unavailable') ? 'You’re offline. Friends and shared courses need internet.' : (e && e.message) || 'Something went wrong.'; }
+const pdoc = uid => cloud.db.collection('players').doc(uid), CDB = () => cloud.db.collection('courses'), RQ = () => cloud.db.collection('friendReqs');
+const homeLevel = () => S.active && !S.visit ? S.level : ((store.empire && store.empire.owned) || []).concat(Object.keys(store.saves).map(Number)).find(i => store.saves[i] && store.saves[i].grid);
+const homeClub = () => { const h = homeLevel(); return h == null ? '' : S.active && !S.visit && S.level === h ? S.clubName : (store.saves[h].clubName || LEVELS[h].name + ' Golf Club'); };
+function meReady(){ if (!cloud.user || !cloud.db) return Promise.reject(new Error('Sign in first.')); if (!ON.ready || ON.readyUid !== cloud.user.uid) { ON.readyUid = cloud.user.uid; ON.ready = ensureMe().catch(e => { ON.ready = null; throw e; }); } return ON.ready; }
+async function ensureMe(){
+  const uid = cloud.user.uid, ref = pdoc(uid), snap = await ref.get(), o = onStore(); let me = snap.exists ? snap.data() : null, dirty = !me;
+  if (!me) me = { name: ((cloud.user.email || 'Golfer').split('@')[0]).slice(0, 24), friends: [], created: Date.now() };
+  if (!me.code) { dirty = true; for (let k = 0; k < 6 && !me.code; k++) { const c = mkCode(); try { await cloud.db.collection('codes').doc(c).set({ uid }); me.code = c; } catch(e) { if (k === 5) throw e; } } }
+  me.friends = me.friends || []; const club = homeClub(); if (club && me.club !== club) { me.club = club; dirty = true; }
+  if (dirty) await ref.set({ ...me, updated: Date.now() }, { merge:true });
+  ON.me = me; o.name = me.name; o.code = me.code; return me;
+}
+async function setFriends(list){
+  ON.me.friends = list; await pdoc(cloud.user.uid).set({ friends:list, updated:Date.now() }, { merge:true });
+  const mine = await CDB().where('owner', '==', cloud.user.uid).get(); await Promise.all(mine.docs.map(d => d.ref.update({ friends:list })));   // keeps "Friends" courses visible to the right people
+}
+async function syncFriends(){
+  const uid = cloud.user.uid, fr = new Set(ON.me.friends); let changed = false;
+  const [inc, out] = await Promise.all([RQ().where('to', '==', uid).get(), RQ().where('from', '==', uid).get()]);
+  ON.reqIn = []; ON.reqOut = [];
+  for (const d of inc.docs) { const r = d.data(); if (r.status === 'pending') ON.reqIn.push({ id:d.id, ...r }); else if (r.status === 'removed') { if (fr.delete(r.from)) changed = true; d.ref.delete().catch(() => {}); } }
+  for (const d of out.docs) { const r = d.data();
+    if (r.status === 'accepted') { if (!fr.has(r.to)) { fr.add(r.to); changed = true; } d.ref.delete().catch(() => {}); }
+    else if (r.status === 'declined') d.ref.delete().catch(() => {});
+    else if (r.status === 'pending') ON.reqOut.push({ id:d.id, ...r }); }
+  if (changed) await setFriends([...fr]);
+  ON.friends = (await Promise.all(ON.me.friends.map(f => pdoc(f).get().then(x => x.exists ? { uid:f, ...x.data() } : null).catch(() => null)))).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+}
+async function addFriend(raw){
+  const code = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 6) throw new Error('Friend codes have 6 letters and numbers.');
+  if (code === ON.me.code) throw new Error('That’s your own code. Send it to a friend instead.');
+  const c = await cloud.db.collection('codes').doc(code).get(); if (!c.exists) throw new Error('No player has that code. Check it and try again.');
+  const to = c.data().uid; if (ON.me.friends.includes(to)) throw new Error('You’re already friends.');
+  const back = ON.reqIn.find(r => r.from === to); if (back) { await acceptReq(back); return `You and ${back.fromName} are now friends.`; }
+  const p = await pdoc(to).get(), toName = p.exists ? p.data().name : 'your friend', ref = RQ().doc(cloud.user.uid + '_' + to);
+  await ref.delete().catch(() => {});
+  await ref.set({ from:cloud.user.uid, to, fromName:ON.me.name, fromCode:ON.me.code, fromClub:homeClub(), toName, status:'pending', at:Date.now() });
+  notify(to, { type:'friend', text:`${ON.me.name} sent you a friend request.` });
+  return `Friend request sent to ${toName}.`;
+}
+async function acceptReq(r){ await setFriends([...new Set([...ON.me.friends, r.from])]); await RQ().doc(r.id).update({ status:'accepted' }); notify(r.from, { type:'friendOk', text:`${ON.me.name} accepted your friend request. Check out their courses!` }); }
+async function declineReq(r){ await RQ().doc(r.id).update({ status:'declined' }); }
+async function removeFriend(uid){
+  await setFriends(ON.me.friends.filter(f => f !== uid)); const ref = RQ().doc(cloud.user.uid + '_' + uid);
+  await ref.delete().catch(() => {}); await ref.set({ from:cloud.user.uid, to:uid, fromName:ON.me.name, status:'removed', at:Date.now() });
+}
+async function shareCourse(lvl, vis){
+  const o = onStore(), ref = CDB().doc(cloud.user.uid + '_' + lvl);
+  if (vis === 'private') { await ref.delete().catch(() => {}); o.vis[lvl] = 'private'; saveStore(); return; }   // a missing doc can't be read under the rules, so just try the delete
+  const live = S.active && !S.visit && S.level === lvl; if (live) saveGame();
+  const sv = store.saves[lvl]; if (!sv || !sv.holes || !sv.holes.length) throw new Error('Build at least one hole before sharing this course.');
+  const snap = { ...sv, money:0, earned:0, members:[], history:[], matchLog:[], offers:[], books:{}, lastBooks:{}, coins:0, pro:null, loan:null };
+  const json = JSON.stringify(snap), payload = canZip ? { z: await zipText(json) } : { data: json }; if ((payload.z || payload.data).length > 900000) throw new Error('This course is too big to share.');
+  const old = await ref.get().catch(() => ({ exists:false })), od = old.exists ? old.data() : {};
+  await ref.set({ owner:cloud.user.uid, ownerName:ON.me.name, ownerCode:ON.me.code, club: sv.clubName || LEVELS[lvl].name + ' Golf Club', level:lvl, setting:LEVELS[lvl].name, vis, friends:ON.me.friends,
+    holes: sv.holes.length, par: live ? S.holes.reduce((a, h) => a + h.info.par, 0) : od.par || null, yards: live ? S.holes.reduce((a, h) => a + h.info.yards, 0) : od.yards || null,
+    stars: live ? Math.round(S.course.stars*10)/10 : od.stars || null, plays: od.plays || 0, updated: Date.now(), ...payload });
+  o.vis[lvl] = vis; if (o.seen[ref.id] == null) o.seen[ref.id] = od.plays || 0; saveStore();
+}
+async function loadCourses(){
+  const uid = cloud.user.uid, meta = d => { const x = d.data(); delete x.z; delete x.data; return { id:d.id, ...x }; };
+  const [f, p, m] = await Promise.all([CDB().where('friends', 'array-contains', uid).get(), CDB().where('vis', '==', 'public').limit(40).get(), CDB().where('owner', '==', uid).get()]);
+  ON.fcourses = f.docs.map(meta).filter(c => c.owner !== uid).sort((a, b) => b.updated - a.updated);
+  ON.pcourses = p.docs.map(meta).filter(c => c.owner !== uid && !ON.fcourses.some(x => x.id === c.id)).sort((a, b) => (b.plays || 0) - (a.plays || 0));
+  ON.mine = m.docs.map(meta); const o = onStore(); for (const c of ON.mine) o.vis[c.level] = c.vis;
+}
+function payVisits(){   // you earn money when friends play your shared courses
+  const o = onStore(); let n = 0, total = 0;
+  for (const c of ON.mine) {
+    const seen = o.seen[c.id], plays = c.plays || 0; if (seen == null) { o.seen[c.id] = plays; continue; }
+    const k = plays - seen; if (k <= 0) continue; const amt = k*VISIT_PAY; n += k; total += amt; o.seen[c.id] = plays;
+    if (S.active && !S.visit && S.level === c.level) { S.money += amt; book('fees', amt); } else if (store.saves[c.level]) store.saves[c.level].money = (store.saves[c.level].money || 0) + amt;
+  }
+  if (n) { saveStore(); if (S.active && !S.visit) { saveGame(); updateHUD(); } toast(`${n} round${n === 1 ? '' : 's'} played on your shared courses: +${fmt(total)}`, 3600); }
+}
+async function onlineRefresh(){
+  if (!cloud.user || !cloud.db) return renderOnline();
+  ON.busy = true; ON.err = ''; renderOnline();
+  try { await meReady(); await Promise.all([syncFriends(), loadInbox(), loadMatches()]); await loadCourses(); payVisits(); } catch(e) { ON.err = onErr(e); }
+  ON.busy = false; if (ON.tab === 'inbox' && !$('online').classList.contains('hidden')) markRead(); renderOnline(); onBadge();
+}
+function onBadge(){ const b = $('onBadge'), n = ON.unread || 0; if (b) { b.textContent = n; b.classList.toggle('hidden', !n); } if (S.active) updateHUD(); }
+function openOnline(){ $('online').classList.remove('hidden'); ON.board = null; ON.msg = ''; if (!cloud.user && cloudConfig() && !cloud.auth && !cloud.loading && navigator.onLine) cloudInit().then(() => onlineRefresh()).catch(() => renderOnline()); else onlineRefresh(); }
+async function openBoard(id){
+  const c = [...ON.fcourses, ...ON.pcourses, ...ON.mine].find(x => x.id === id) || { id, club:'Course' };
+  ON.board = { id, club:c.club, owner:c.ownerName, rows:null }; renderOnline();
+  try { const q = await CDB().doc(id).collection('scores').orderBy('toPar').limit(25).get(); ON.board.rows = q.docs.map(d => ({ uid:d.id, ...d.data() })); } catch(e) { ON.board.rows = []; ON.err = onErr(e); }
+  renderOnline();
+}
+let visitBusy = false;
+async function visitCourse(id, chal){
+  if (visitBusy) return; visitBusy = true; ON.msg = 'Loading the course…'; renderOnline();
+  try {
+    const answer = chal && chal.mode === 'answer', d = await (answer ? CH() : CDB()).doc(id).get(); if (!d.exists) throw new Error(answer ? 'That challenge was cancelled.' : 'That course isn’t shared anymore.');
+    const c = d.data(); if (!LEVELS[c.level]) throw new Error('Update your game to play this course.');
+    if (answer) { chal = { ...chal, from:c.from, fromName:c.fromName, format:c.format, card:c.fromCard }; id = c.courseId; c.owner = c.courseOwner; }
+    const sv = JSON.parse(await docJson(c)), wasActive = S.active && !S.visit, home = homeLevel();
+    if (wasActive) saveGame();
+    const myPro = home != null && store.saves[home] ? store.saves[home].pro : null; sv.pro = myPro ? JSON.parse(JSON.stringify(myPro)) : null;   // your own pro plays the round
+    const keep = store.saves[c.level]; store.saves[c.level] = sv;
+    try { startLevel(c.level, true); } finally { if (keep) store.saves[c.level] = keep; else delete store.saves[c.level]; }
+    S.visit = { id, owner:c.owner, ownerName:c.ownerName || 'A friend', club:c.club, home: wasActive ? home : null, chal: chal || null, snap: chal && !answer ? (c.z ? { z:c.z } : { data:c.data }) : null };
+    $('online').classList.add('hidden'); $('levels').classList.add('hidden'); ON.msg = '';
+    CDB().doc(id).update({ plays: firebase.firestore.FieldValue.increment(1) }).catch(() => {});
+    if (answer) startRound({ match:{ name:chal.fromName, ghost:chal.card, stroke:chal.format === 'stroke', mid:null, opp:[], res:[], up:0, over:false, recorded:false } }); else startRound();
+  } catch(e) { ON.msg = ''; ON.err = onErr(e); renderOnline(); }
+  visitBusy = false;
+}
+function exitVisit(){
+  const home = S.visit && S.visit.home; S.visit = null; S.visitGhost = true; S.active = false;
+  if (home != null && store.saves[home]) startLevel(home, true);
+  else { showLevels(); }
+  openOnline();
+}
+async function postVisitScore(tot, d){
+  if (!cloud.user || !S.visit) return; const ref = CDB().doc(S.visit.id).collection('scores').doc(cloud.user.uid), holes = S.holes.length;
+  try {
+    const old = await ref.get(); if (old.exists && old.data().holes === holes && old.data().toPar <= d) { toast(`Nice round! Your best here is still ${toParStr(old.data().toPar)}.`, 3000); return; }
+    const top = await CDB().doc(S.visit.id).collection('scores').orderBy('toPar').limit(1).get().catch(() => ({ docs:[] })), rec = top.docs[0] && top.docs[0].data(), isRec = !rec || (rec.holes === holes && d < rec.toPar);
+    await ref.set({ name: ON.me ? ON.me.name : 'Golfer', club: homeClub(), pro: S.pro.name, strokes: tot, toPar: d, holes, at: Date.now() });
+    const nm = ON.me ? ON.me.name : 'A friend';
+    if (S.visit.owner && S.visit.owner !== cloud.user.uid && !(S.visit.chal && S.visit.chal.from === S.visit.owner)) notify(S.visit.owner, { type:'played', course:S.visit.id, text:`${nm} played ${S.visit.club} and shot ${toParStr(d)}${isRec ? ', a new course record!' : '.'}` });
+    if (isRec && rec && top.docs[0].id !== cloud.user.uid) notify(top.docs[0].id, { type:'record', course:S.visit.id, text:`${nm} broke your course record at ${S.visit.club} with ${toParStr(d)}.` });
+    toast(old.exists ? 'New personal best posted to the leaderboard!' : 'Your score is on the course leaderboard!', 3000);
+  } catch(e) { toast(onErr(e), 4000); }
+}
+// Inbox: other players drop short notes into inbox/{uid}/items (friend requests, challenges, results, course records).
+const INBOX = uid => cloud.db.collection('inbox').doc(uid).collection('items'), CH = () => cloud.db.collection('challenges');
+function notify(to, item){ if (!cloud.user || !to || to === cloud.user.uid) return Promise.resolve(); return INBOX(to).add({ ...item, from:cloud.user.uid, fromName: ON.me ? ON.me.name : 'A friend', at:Date.now(), read:false }).catch(() => {}); }
+async function loadInbox(){ const q = await INBOX(cloud.user.uid).orderBy('at', 'desc').limit(40).get(); ON.inbox = q.docs.map(d => ({ id:d.id, ...d.data() })); ON.unread = ON.inbox.filter(x => !x.read).length; }
+async function loadMatches(){ const q = await CH().where('players', 'array-contains', cloud.user.uid).get(); ON.chals = q.docs.map(d => { const x = d.data(); delete x.z; delete x.data; return { id:d.id, ...x }; }).sort((a, b) => (b.doneAt || b.at) - (a.doneAt || a.at)); }
+function markRead(){ const un = ON.inbox.filter(x => !x.read); for (const x of un) { x.read = true; x.fresh = true; INBOX(cloud.user.uid).doc(x.id).update({ read:true }).catch(() => {}); } ON.unread = 0; onBadge(); if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); }
+let inboxT = 0;
+async function checkInbox(){
+  if (!cloud.user || !cloud.db || !navigator.onLine) return;
+  try { await meReady(); await loadInbox(); } catch(e) { return; }
+  const o = onStore(), fresh = ON.inbox.filter(x => !x.read && x.at > (o.lastInbox || 0));
+  if (fresh.length) { o.lastInbox = Math.max(...fresh.map(x => x.at)); saveStore(); if (S.mode !== 'play') toast(`📬 ${fresh[0].text}${fresh.length > 1 ? ` (+${fresh.length - 1} more in Friends & courses)` : ''}`, 4500); }
+  onBadge();
+}
+function startInboxPoll(){ clearInterval(inboxT); inboxT = setInterval(() => { if (document.visibilityState === 'visible') checkInbox(); }, 90000); checkInbox(); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cloud.user) checkInbox(); });
+// Challenges: you play first (your card becomes the ghost), your friend plays the same frozen copy of the course later.
+const sum = a => a.reduce((x, y) => x + y, 0);
+async function sendChallenge(tot, d){
+  const v = S.visit, ch = v.chal; ch.done = true; const f = ON.friends.find(x => x.uid === ch.to) || {};
+  try {
+    const ref = await CH().add({ from:cloud.user.uid, to:ch.to, players:[cloud.user.uid, ch.to], fromName:ON.me.name, toName:f.name || 'Friend', courseId:v.id, courseOwner:v.owner, club:v.club, ownerName:v.ownerName, level:S.level,
+      holes:S.holes.length, pars:S.holes.map(h => h.info.par), format:ch.format, fromCard:P.scores.slice(), fromTot:tot, fromPar:d, status:'open', at:Date.now(), ...v.snap });
+    notify(ch.to, { type:'challenge', chal:ref.id, text:`${ON.me.name} challenged you to ${ch.format === 'stroke' ? 'stroke play' : 'match play'} at ${v.club}. They shot ${toParStr(d)}.` });
+    toast(`Challenge sent to ${f.name || 'your friend'}! You’ll get a message when they’ve played.`, 3600);
+  } catch(e) { ch.done = false; toast(onErr(e), 4000); }
+}
+function chalResult(mm){
+  const f = mm.name.split(' ')[0], left = S.holes.length - P.scores.length;
+  if (mm.stroke) { const me = sum(P.scores), them = sum(mm.ghost), m = Math.abs(me - them), mt = `${m} stroke${m === 1 ? '' : 's'}`;
+    return me < them ? { win:1, margin:mt, text:`You beat ${f} by ${mt} (${me} to ${them})!` } : me > them ? { win:-1, margin:mt, text:`${f} wins by ${mt} (${them} to ${me}). Ask for a rematch!` } : { win:0, margin:'tied', text:`You tied ${f} at ${me}. What a match!` }; }
+  const up = mm.up, mt = up && left ? `${Math.abs(up)}&${left}` : up ? `${Math.abs(up)} up` : 'all square';
+  return up > 0 ? { win:1, margin:mt, text:`You beat ${f}, ${mt}!` } : up < 0 ? { win:-1, margin:mt, text:`${f} beat you, ${mt}. Ask for a rematch!` } : { win:0, margin:mt, text:`All square with ${f}. A fair result.` };
+}
+async function finishChallenge(res){
+  const ch = S.visit.chal; ch.done = true; const me = cloud.user.uid, nm = ON.me ? ON.me.name : 'Your friend', club = S.visit.club;
+  try {
+    await CH().doc(ch.id).update({ toCard:P.scores.slice(), toTot:sum(P.scores), status:'done', winner: res.win > 0 ? me : res.win < 0 ? ch.from : 'tie', margin:res.margin, doneAt:Date.now() });
+    notify(ch.from, { type:'result', chal:ch.id, text: res.win > 0 ? `${nm} beat you ${res.margin} at ${club}.` : res.win < 0 ? `You beat ${nm} ${res.margin} at ${club}!` : `You and ${nm} tied at ${club}.` });
+  } catch(e) { ch.done = false; toast(onErr(e), 4000); }
+}
+async function declineChal(c){ await CH().doc(c.id).update({ status:'declined', doneAt:Date.now() }); notify(c.from, { type:'declined', chal:c.id, text:`${ON.me.name} passed on your challenge at ${c.club}.` }); }
+async function cancelChal(c){ await CH().doc(c.id).delete(); }
+const chalLine = c => { const me = cloud.user.uid, mine = c.from === me, opp = mine ? c.toName : c.fromName, fmtN = c.format === 'stroke' ? 'Stroke play' : 'Match play';
+  if (c.status === 'declined') return `${mine ? esc(opp) + ' passed on your challenge' : 'You passed'}`;
+  if (c.status !== 'done') return mine ? `Waiting for ${esc(opp)} · you shot ${toParStr(c.fromPar)}` : `${esc(opp)} shot ${toParStr(c.fromPar)} · ${fmtN}`;
+  return c.winner === 'tie' ? `You tied ${esc(opp)} (${c.margin})` : c.winner === me ? `You beat ${esc(opp)}, ${esc(c.margin)}` : `${esc(opp)} beat you, ${esc(c.margin)}`; };
+const ago = t => { const m = Math.round((Date.now() - t)/60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m/60) + ' h ago' : Math.round(m/1440) + ' d ago'; };
+function chalResultHtml(c){
+  const me = cloud.user.uid, mine = c.from === me, a = mine ? c.fromCard : c.toCard || [], b = mine ? c.toCard || [] : c.fromCard, opp = mine ? c.toName : c.fromName, pars = c.pars || a.map(() => 4);
+  let ra = 0, rb = 0; const rows = pars.map((p, i) => { const x = a[i], y = b[i]; if (x != null) ra += x; if (y != null) rb += y; const w = x == null || y == null ? '' : x < y ? ' ✅' : x > y ? ' ❌' : ' ➖'; return `<tr><td>${i + 1}</td><td>${p}</td><td>${x ?? '–'}${w}</td><td>${y ?? '–'}</td></tr>`; }).join('');
+  return `<button class="btn alt sm" data-on="resBack">${gi('back')} Back</button><h3 class="sec">${esc(c.club)}</h3><p class="onmsg">${chalLine(c)}${c.status === 'done' ? '' : ''}</p>
+    <table class="scoretbl"><thead><tr><th>Hole</th><th>Par</th><th>You</th><th>${esc(opp.split(' ')[0])}</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="2"><b>Total</b></td><td><b>${ra || '–'}</b></td><td><b>${rb || '–'}</b></td></tr></tfoot></table>
+    <div class="btns">${c.status !== 'open' && ON.friends.some(f => f.uid === (mine ? c.to : c.from)) ? `<button class="btn" data-on="rematch" data-k="${c.id}">Rematch</button>` : ''}</div>`;
+}
+function chalFormHtml(){
+  const F = ON.form, courses = [...ON.mine.map(c => ({ ...c, ownerName:'You' })), ...ON.fcourses, ...ON.pcourses.slice(0, 10)];
+  let h = `<button class="btn alt sm" data-on="formBack">${gi('back')} Back</button><h3 class="sec">New challenge</h3>`;
+  if (!ON.friends.length) return h + '<p class="muted">Add a friend first, then challenge them here.</p>';
+  h += `<p class="small muted">You play first. Your round becomes the score your friend has to beat on the same course.</p><label class="small muted">Friend</label><div class="chips">${ON.friends.map(f => `<button class="chip ${F.to === f.uid ? 'on' : ''}" data-on="fto" data-u="${f.uid}">${esc(f.name)}</button>`).join('')}</div>`;
+  h += `<label class="small muted">Format</label><div class="chips">${[['match', 'Match play'], ['stroke', 'Stroke play']].map(([k, l]) => `<button class="chip ${F.format === k ? 'on' : ''}" data-on="ffmt" data-f="${k}">${l}</button>`).join('')}</div>`;
+  h += `<label class="small muted">Course</label>` + (courses.length ? courses.map(c => `<button class="onrow onpick ${F.course === c.id ? 'on' : ''}" data-on="fcourse" data-c="${c.id}"><span class="ot"><b>${esc(c.club)}</b><small>${esc(c.ownerName || '')} · ${c.holes} hole${c.holes === 1 ? '' : 's'}${c.par ? ' · par ' + c.par : ''}</small></span></button>`).join('')
+    : '<p class="small muted">No shared courses yet. Share one of yours (Mine tab) to play it in a challenge.</p>');
+  h += `<div class="btns"><button class="btn" data-on="fgo" ${F.to && F.course ? '' : 'disabled'}>Play your round</button></div>`;
+  return h;
+}
+function inboxHtml(){
+  if (!ON.inbox.length) return '<p class="muted">Nothing yet. Friend requests, challenges and results show up here.</p>';
+  const act = x => x.type === 'challenge' ? `<button class="btn sm" data-on="tab" data-t="matches">Matches</button>` : x.type === 'result' || x.type === 'declined' ? `<button class="btn sm" data-on="res" data-k="${x.chal}">Result</button>` : x.type === 'friend' || x.type === 'friendOk' ? `<button class="btn sm" data-on="tab" data-t="friends">Friends</button>` : x.course ? `<button class="btn alt sm" data-on="board" data-c="${x.course}">Scores</button>` : '';
+  return ON.inbox.map(x => `<div class="onrow ${x.fresh ? 'fresh' : ''}"><div class="ot"><b>${esc(x.text)}</b><small>${ago(x.at)}</small></div><div class="ob">${act(x)}</div></div>`).join('');
+}
+function matchesHtml(){
+  const me = cloud.user.uid, turn = ON.chals.filter(c => c.status === 'open' && c.to === me), wait = ON.chals.filter(c => c.status === 'open' && c.from === me), done = ON.chals.filter(c => c.status !== 'open');
+  let h = `<div class="btns" style="margin:0 0 6px"><button class="btn" data-on="newc">New challenge</button></div>`;
+  h += `<h3 class="sec">Your turn</h3>` + (turn.length ? turn.map(c => `<div class="onrow"><div class="ot"><b>${esc(c.fromName)} at ${esc(c.club)}</b><small>${chalLine(c)} · ${ago(c.at)}</small></div><div class="ob"><button class="btn sm" data-on="answer" data-k="${c.id}">Play</button><button class="btn alt sm" data-on="decl" data-k="${c.id}">Pass</button></div></div>`).join('') : '<p class="small muted">No challenges waiting for you.</p>');
+  if (wait.length) h += `<h3 class="sec">Waiting on friends</h3>` + wait.map(c => `<div class="onrow"><div class="ot"><b>${esc(c.toName)} at ${esc(c.club)}</b><small>${chalLine(c)} · ${ago(c.at)}</small></div><div class="ob"><button class="btn alt sm" data-on="cancelc" data-k="${c.id}">Cancel</button></div></div>`).join('');
+  const wl = done.filter(c => c.status === 'done'), w = wl.filter(c => c.winner === me).length, l = wl.filter(c => c.winner !== me && c.winner !== 'tie').length, t = wl.length - w - l;
+  h += `<h3 class="sec">Results${wl.length ? ` · ${w}-${l}${t ? '-' + t : ''}` : ''}</h3>` + (done.length ? done.slice(0, 25).map(c => `<div class="onrow"><div class="ot"><b>${chalLine(c)}</b><small>${esc(c.club)} · ${c.format === 'stroke' ? 'Stroke' : 'Match'} play · ${ago(c.doneAt || c.at)}</small></div><div class="ob">${c.status === 'done' ? `<button class="btn alt sm" data-on="res" data-k="${c.id}">Card</button>` : ''}</div></div>`).join('') : '<p class="small muted">Finished matches show up here.</p>');
+  return h;
+}
+// Phone notifications: web push through Firebase Cloud Messaging. A Cloud Function (firebase/functions in the GitHub package)
+// sends a push for each new inbox item; tokens and on/off choices live in private/{uid} (only you can read it).
+const FB_VAPID = '';   // Firebase console → Project settings → Cloud Messaging → Web Push certificates (a public key, safe to share)
+const PUSH_KINDS = [['chal', 'Challenges & results'], ['friends', 'Friend requests'], ['course', 'Your courses: plays & records']], PUSH_TOK = 'fairway-tycoon-push';
+const PRIV = () => cloud.db.collection('private').doc(cloud.user.uid), vapidKey = () => FB_VAPID || (store.opts && store.opts.vapid) || '';
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pushTok = () => { try { return localStorage.getItem(PUSH_TOK) || ''; } catch(e) { return ''; } };
+const pushPrefs = () => { const o = onStore(); o.pushPrefs = o.pushPrefs || { chal:true, friends:true, course:true }; return o.pushPrefs; };
+function pushSupport(){ if (isIOS && !standalone()) return 'ios-install'; if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'none'; return 'ok'; }
+async function pushOn(){
+  const sup = pushSupport();
+  if (sup === 'ios-install') throw new Error('On iPhone, add the game to your Home Screen first (Share → Add to Home Screen), open it from there, then turn this on.');
+  if (sup !== 'ok') throw new Error('This browser can’t show phone notifications.');
+  if (!vapidKey()) throw new Error('The Web Push key isn’t set yet. Paste it below first.');
+  const perm = await Notification.requestPermission();   // asked first, straight from the tap (iPhone requires that)
+  if (perm !== 'granted') throw new Error('Notifications are blocked. Turn them on for Fairways Tycoon in your phone’s Settings → Notifications.');
+  const reg = await navigator.serviceWorker.getRegistration(); if (!reg) throw new Error('Phone notifications only work in the installed app from GitHub, not in this preview.');
+  if (!firebase.messaging) await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-messaging-compat.js`);
+  const tok = await firebase.messaging().getToken({ vapidKey: vapidKey(), serviceWorkerRegistration: reg }); if (!tok) throw new Error('Couldn’t set up notifications. Try again.');
+  await PRIV().set({ tokens: firebase.firestore.FieldValue.arrayUnion(tok), prefs: pushPrefs(), updated: Date.now() }, { merge:true });
+  try { localStorage.setItem(PUSH_TOK, tok); } catch(e) {}
+  return 'Phone notifications are on for this device.';
+}
+async function pushOff(){
+  const tok = pushTok();
+  if (tok) { await PRIV().set({ tokens: firebase.firestore.FieldValue.arrayRemove(tok), updated: Date.now() }, { merge:true }); try { if (firebase.messaging) await firebase.messaging().deleteToken(); } catch(e) {} }
+  try { localStorage.removeItem(PUSH_TOK); } catch(e) {}
+  return 'Phone notifications are off for this device.';
+}
+function pushCardHtml(){
+  const on = !!pushTok() && typeof Notification !== 'undefined' && Notification.permission === 'granted', sup = pushSupport(), P = pushPrefs();
+  let h = `<div class="pushcard"><div class="spread" style="margin:0"><b>${gi('chat')} Phone notifications</b><span class="small ${on ? 'okc' : 'muted'}">${on ? 'On' : 'Off'} on this device</span></div>`;
+  if (sup === 'ios-install') h += `<p class="small muted">Add the game to your Home Screen (Share → Add to Home Screen) and open it from there to get notifications on iPhone.</p>`;
+  else if (sup !== 'ok') h += `<p class="small muted">This browser can’t show notifications. Use the installed app.</p>`;
+  else {
+    if (!vapidKey()) h += `<label class="small muted" for="vapidIn">Web Push key (Firebase → Project settings → Cloud Messaging)</label><div class="onadd"><input id="vapidIn" class="namebox" autocomplete="off" spellcheck="false" style="text-transform:none;letter-spacing:0;font-size:.8rem"><button class="btn sm" data-on="vapid">Save</button></div>`;
+    h += `<div class="chips">${PUSH_KINDS.map(([k, l]) => `<button class="chip ${P[k] !== false ? 'on' : ''}" data-on="ppref" data-k="${k}">${l}</button>`).join('')}</div>`;
+    h += `<div class="btns" style="margin-top:6px">${on ? `<button class="btn alt sm" data-on="pushOff">Turn off</button><button class="btn alt sm" data-on="pushTest">Send a test</button>` : `<button class="btn sm" data-on="pushOn" ${vapidKey() ? '' : 'disabled'}>Turn on</button>`}</div>`;
+  }
+  return h + '</div>';
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
+  const t = e.data && e.data.type; if (t === 'inbox') checkInbox(); else if (t === 'openInbox') { ON.tab = 'inbox'; openOnline(); }
+});
+const onCourseRow = (c, mine) => `<div class="onrow"><div class="ot"><b>${esc(c.club)}${mine ? '' : ''}</b><small>${mine ? '' : esc(c.ownerName || '') + ' · '}${esc(c.setting || '')}</small><small>${c.holes} hole${c.holes === 1 ? '' : 's'}${c.par ? ' · par ' + c.par : ''}${c.yards ? ' · ' + c.yards.toLocaleString() + ' yd' : ''}${c.stars ? ' · ★ ' + c.stars : ''} · ${c.plays || 0} round${c.plays === 1 ? '' : 's'} played</small></div><div class="ob">${mine ? '' : `<button class="btn sm" data-on="play" data-c="${c.id}">Play</button>`}${ON.friends.length ? `<button class="btn alt sm" data-on="newc" data-c="${c.id}">Challenge</button>` : ''}<button class="btn alt sm" data-on="board" data-c="${c.id}">Scores</button></div></div>`;
+function renderOnline(){
+  const el = $('onlineBody'); if (!el || $('online').classList.contains('hidden')) return; let h = '';
+  const note = (ON.err ? `<p class="onmsg err">${esc(ON.err)}</p>` : '') + (ON.msg ? `<p class="onmsg">${esc(ON.msg)}</p>` : '');
+  if (!cloud.user) { el.innerHTML = `<p>Sign in to add friends, share your courses and play theirs.</p>${note}<div class="btns"><button class="btn" data-on="account">Sign in</button></div>`; return; }
+  if (!ON.me) { el.innerHTML = note + `<p class="muted">${ON.busy ? 'Connecting…' : ''}</p>` + (ON.busy ? '' : `<div class="btns"><button class="btn" data-on="refresh">Try again</button></div>`); return; }
+  if (ON.result) { const c = ON.chals.find(x => x.id === ON.result); el.innerHTML = c ? chalResultHtml(c) : `<button class="btn alt sm" data-on="resBack">${gi('back')} Back</button><p class="muted">That match isn’t available anymore.</p>`; return; }
+  if (ON.form) { el.innerHTML = chalFormHtml() + note; return; }
+  if (ON.board) {
+    const B = ON.board; h += `<button class="btn alt sm" data-on="boardBack">${gi('back')} Back</button><h3 class="sec">${esc(B.club)} leaderboard</h3>` + note;
+    h += !B.rows ? '<p class="muted">Loading…</p>' : !B.rows.length ? '<p class="muted">No scores yet. Be the first!</p>' :
+      `<table class="onboard">${B.rows.map((r, i) => `<tr class="${r.uid === cloud.user.uid ? 'me' : ''}"><td>${i + 1}</td><td><b>${esc(r.name)}</b><br><small class="muted">${esc(r.club || '')}${r.pro ? ' · ' + esc(r.pro) : ''} · ${r.holes} holes</small></td><td style="text-align:right"><b>${toParStr(r.toPar)}</b><br><small class="muted">${r.strokes}</small></td></tr>`).join('')}</table>`;
+    el.innerHTML = h; return;
+  }
+  h += `<div class="onme"><div><small>You</small><b>${esc(ON.me.name)}</b><button class="chip" data-on="rename" style="margin-top:4px">${gi('pencil')} Edit name</button></div><div class="code"><small>Your friend code</small><b>${esc(ON.me.code)}</b><button class="chip" data-on="copy" style="margin-top:4px">Copy</button></div></div>` + note;
+  const turn = ON.chals.filter(c => c.status === 'open' && c.to === cloud.user.uid).length;
+  const T = [['inbox', `Inbox${ON.unread ? ' (' + ON.unread + ')' : ''}`], ['matches', `Matches${turn ? ' (' + turn + ')' : ''}`], ['friends', `Friends${ON.reqIn.length ? ' (' + ON.reqIn.length + ')' : ''}`], ['courses', 'Courses'], ['mine', 'Mine']];
+  h += `<div class="tabs">${T.map(([k, l]) => `<button data-on="tab" data-t="${k}" class="${ON.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  if (ON.busy) h += '<p class="small muted">Updating…</p>';
+  if (ON.tab === 'inbox') h += pushCardHtml() + inboxHtml();
+  else if (ON.tab === 'matches') h += matchesHtml();
+  else if (ON.tab === 'friends') {
+    h += `<label class="small muted" for="fCode">Add a friend with their code</label><div class="onadd"><input id="fCode" class="namebox" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123"><button class="btn sm" data-on="add">Add</button></div>`;
+    if (ON.reqIn.length) h += `<h3 class="sec">Friend requests</h3>` + ON.reqIn.map(r => `<div class="onrow"><div class="ot"><b>${esc(r.fromName || 'A golfer')}</b><small>${esc(r.fromClub || '')}</small></div><div class="ob"><button class="btn sm" data-on="accept" data-r="${r.id}">Accept</button><button class="btn alt sm" data-on="decline" data-r="${r.id}">No thanks</button></div></div>`).join('');
+    if (ON.reqOut.length) h += ON.reqOut.map(r => `<p class="small muted">Waiting for ${esc(r.toName || 'your friend')} to accept.</p>`).join('');
+    h += `<h3 class="sec">Your friends (${ON.friends.length})</h3>`;
+    h += !ON.friends.length ? '<p class="small muted">No friends yet. Send your code to a friend, or type theirs above.</p>' : ON.friends.map(f => { const n = ON.fcourses.filter(c => c.owner === f.uid).length;
+      return `<div class="onrow"><div class="ot"><b>${esc(f.name)}</b><small>${esc(f.club || '')}${f.code ? ' · ' + esc(f.code) : ''}</small></div><div class="ob"><button class="btn sm" data-on="fcourses" data-u="${f.uid}" ${n ? '' : 'disabled'}>${n ? n + ' course' + (n === 1 ? '' : 's') : 'No courses yet'}</button><button class="btn sm" data-on="newc" data-u="${f.uid}">Challenge</button><button class="btn alt sm" data-on="unfriend" data-u="${f.uid}">Remove</button></div></div>`; }).join('');
+  } else if (ON.tab === 'courses') {
+    const fl = ON.filter ? ON.fcourses.filter(c => c.owner === ON.filter) : ON.fcourses, fn = ON.filter && (ON.friends.find(f => f.uid === ON.filter) || {}).name;
+    h += ON.filter ? `<h3 class="sec">${esc(fn || 'Friend')}’s courses</h3><div class="chips"><button class="chip" data-on="allc">Show all courses</button></div>` : `<h3 class="sec">Friends’ courses</h3>`;
+    h += fl.length ? fl.map(c => onCourseRow(c)).join('') : `<p class="small muted">${ON.friends.length ? 'Your friends haven’t shared any courses yet.' : 'Add friends to see the courses they share.'}</p>`;
+    if (!ON.filter) h += `<h3 class="sec">Public courses</h3>` + (ON.pcourses.length ? ON.pcourses.map(c => onCourseRow(c)).join('') : '<p class="small muted">No public courses yet.</p>');
+  } else {
+    const o = onStore(), lv = Object.keys(store.saves).map(Number).filter(i => store.saves[i] && store.saves[i].grid && LEVELS[i]);
+    h += `<p class="small muted">Private courses stay on your account only. Friends or Public uploads a copy others can play; update it after big changes. You earn ${fmt(VISIT_PAY)} each time someone plays one.</p>`;
+    h += lv.map(i => { const sv = store.saves[i], v = o.vis[i] || 'private', c = ON.mine.find(x => x.level === i), nh = (sv.holes || []).length;
+      return `<div class="onrow" style="flex-wrap:wrap"><div class="ot"><b>${esc(sv.clubName || LEVELS[i].name + ' Golf Club')}</b><small>${esc(LEVELS[i].name)} · ${nh} hole${nh === 1 ? '' : 's'}${c ? ' · ' + (c.plays || 0) + ((c.plays || 0) === 1 ? ' round' : ' rounds') + ' by others · shared ' + when(c.updated) : ''}</small></div>
+        <div class="chips" style="width:100%;margin:6px 0 0">${VIS_OPTS.map(([k, l, ic]) => `<button class="chip ${v === k ? 'on' : ''}" data-on="vis" data-l="${i}" data-v="${k}" ${!nh && k !== 'private' ? 'disabled' : ''}>${gi(ic)} ${l}</button>`).join('')}${c ? `<button class="chip" data-on="upd" data-l="${i}">Update copy</button><button class="chip" data-on="board" data-c="${c.id}">Scores</button>` : ''}</div></div>`; }).join('') || '<p class="muted">Build a course first.</p>';
+  }
+  el.innerHTML = h;
+}
+$('openOnline').addEventListener('click', openOnline);
+$('onlineClose').addEventListener('click', () => { $('online').classList.add('hidden'); if (S.active && $('club') && !$('club').classList.contains('hidden')) renderClub(); });
+$('onlineBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-on]'); if (!b || b.disabled) return; const a = b.dataset.on;
+  const run = (p, okMsg) => { ON.err = ''; ON.busy = true; renderOnline(); return p.then(m => { ON.msg = typeof m === 'string' ? m : okMsg || ''; return onlineRefresh(); }).catch(err => { ON.busy = false; ON.err = onErr(err); renderOnline(); }); };
+  if (a === 'account') { $('online').classList.add('hidden'); openCloud(); }
+  else if (a === 'refresh') onlineRefresh();
+  else if (a === 'tab') { ON.tab = b.dataset.t; ON.filter = null; ON.msg = ''; ON.err = ''; ON.result = null; ON.form = null; if (ON.tab === 'inbox') markRead(); renderOnline(); }
+  else if (a === 'pushOn') { ON.err = ''; pushOn().then(m => { ON.msg = m; renderOnline(); }).catch(err => { ON.err = err.message || onErr(err); renderOnline(); }); }
+  else if (a === 'pushOff') run(pushOff());
+  else if (a === 'pushTest') run(INBOX(cloud.user.uid).add({ type:'test', from:cloud.user.uid, fromName:ON.me.name, text:'Test notification: you’re all set!', at:Date.now(), read:false }).then(() => 'Test sent. It should pop up in a few seconds.'));
+  else if (a === 'ppref') { const P = pushPrefs(); P[b.dataset.k] = P[b.dataset.k] === false; saveStore(); renderOnline(); PRIV().set({ prefs:P, updated:Date.now() }, { merge:true }).catch(() => {}); }
+  else if (a === 'vapid') { const v = ($('vapidIn').value || '').trim(); if (v.length < 60) { ON.err = 'That key looks too short. Copy the whole Key pair value.'; return renderOnline(); } store.opts = store.opts || {}; store.opts.vapid = v; saveStore(); ON.err = ''; ON.msg = 'Key saved. Now tap Turn on.'; renderOnline(); }
+  else if (a === 'newc') { ON.form = { to: b.dataset.u || (ON.friends.length === 1 ? ON.friends[0].uid : null), course: b.dataset.c || null, format:'match' }; ON.msg = ''; renderOnline(); }
+  else if (a === 'formBack') { ON.form = null; renderOnline(); }
+  else if (a === 'fto') { ON.form.to = b.dataset.u; renderOnline(); }
+  else if (a === 'ffmt') { ON.form.format = b.dataset.f; renderOnline(); }
+  else if (a === 'fcourse') { ON.form.course = b.dataset.c; renderOnline(); }
+  else if (a === 'fgo') { const F = ON.form; ON.form = null; visitCourse(F.course, { mode:'create', to:F.to, format:F.format }); }
+  else if (a === 'answer') { const c = ON.chals.find(x => x.id === b.dataset.k); if (c) visitCourse(c.id, { mode:'answer', id:c.id }); }
+  else if (a === 'decl') { const c = ON.chals.find(x => x.id === b.dataset.k); if (c && confirm(`Pass on ${c.fromName}’s challenge?`)) run(declineChal(c), 'Challenge passed.'); }
+  else if (a === 'cancelc') { const c = ON.chals.find(x => x.id === b.dataset.k); if (c && confirm(`Cancel your challenge to ${c.toName}?`)) run(cancelChal(c), 'Challenge cancelled.'); }
+  else if (a === 'res') { ON.result = b.dataset.k; ON.tab = 'matches'; renderOnline(); }
+  else if (a === 'resBack') { ON.result = null; renderOnline(); }
+  else if (a === 'rematch') { const c = ON.chals.find(x => x.id === b.dataset.k); if (c) { ON.result = null; ON.form = { to: c.from === cloud.user.uid ? c.to : c.from, course: c.courseId, format: c.format }; renderOnline(); } }
+  else if (a === 'copy') { const t = `Add me in Fairways Tycoon! My friend code is ${ON.me.code}`; (navigator.share ? navigator.share({ text:t }) : navigator.clipboard.writeText(ON.me.code).then(() => toast('Code copied'))).catch(() => {}); }
+  else if (a === 'rename') { const n = prompt('Your name for friends and leaderboards:', ON.me.name); if (n && n.trim()) { const nm = n.trim().slice(0, 24); run(pdoc(cloud.user.uid).set({ name:nm }, { merge:true }).then(() => { ON.me.name = nm; onStore().name = nm; saveStore(); }), 'Name updated.'); } }
+  else if (a === 'add') run(addFriend($('fCode').value));
+  else if (a === 'accept') { const r = ON.reqIn.find(x => x.id === b.dataset.r); if (r) run(acceptReq(r), `You and ${r.fromName} are now friends.`); }
+  else if (a === 'decline') { const r = ON.reqIn.find(x => x.id === b.dataset.r); if (r) run(declineReq(r), ''); }
+  else if (a === 'unfriend') { const f = ON.friends.find(x => x.uid === b.dataset.u); if (f && confirm(`Remove ${f.name} from your friends? They won’t see your Friends courses anymore.`)) run(removeFriend(f.uid), `${f.name} was removed.`); }
+  else if (a === 'fcourses') { ON.tab = 'courses'; ON.filter = b.dataset.u; renderOnline(); }
+  else if (a === 'allc') { ON.filter = null; renderOnline(); }
+  else if (a === 'play') visitCourse(b.dataset.c);
+  else if (a === 'board') openBoard(b.dataset.c);
+  else if (a === 'boardBack') { ON.board = null; renderOnline(); }
+  else if (a === 'vis' || a === 'upd') { const lvl = +b.dataset.l, v = a === 'upd' ? onStore().vis[lvl] : b.dataset.v; run(shareCourse(lvl, v), v === 'private' ? 'That course is private now.' : a === 'upd' ? 'Shared copy updated.' : `Shared with ${v === 'public' ? 'everyone' : 'your friends'}.`); }
+});
+$('onlineBody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'fCode') { e.preventDefault(); $('onlineBody').querySelector('[data-on="add"]').click(); } });
+
 function enterGame(){
   if (!signinOpen()) { renderAcct(); return; }
   $('signin').classList.add('hidden'); cloud.pass = ''; showLevels();
+  if (cloud.user) setTimeout(startInboxPoll, 1500);
+  if (cloud.user && /[?&]inbox=1/.test(location.search)) setTimeout(() => { ON.tab = 'inbox'; openOnline(); }, 600);   // opened from a notification
 }
 function renderSignin(){
   const body = $('signinBody'); if (!body) return;
@@ -8200,6 +8781,8 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 new ResizeObserver(() => layout()).observe(stage);
+LAND_PHONE.addEventListener ? LAND_PHONE.addEventListener('change', () => { if (S.mode === 'play') buildTools(); }) : LAND_PHONE.addListener(() => { if (S.mode === 'play') buildTools(); });
+$('pHole').addEventListener('click', () => { if (!document.body.classList.contains('playmode')) return; store.opts = store.opts || {}; store.opts.playMini = !store.opts.playMini; document.body.classList.toggle('showmini', store.opts.playMini); saveStore(); });
 G = genMap(LEVELS[0]); computeOwn(); layout(); showLevels(); requestAnimationFrame(frame); window.__ftReady = true; $('signinLogo').src = document.querySelector('#levels img.logo').src; startFlow();
 })();
 </script>
