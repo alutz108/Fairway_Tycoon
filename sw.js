@@ -1,5 +1,5 @@
 // Fairways Tycoon service worker. Bump VERSION on every release so phones pick up the new game.
-const VERSION = 'fairway-v93';
+const VERSION = 'fairway-v97';
 const CORE = ['./', 'index.html', 'manifest.webmanifest?v=82', 'vendor/three.min.js', 'icons/icon-192.png?v=82', 'icons/icon-512.png?v=82', 'icons/apple-touch-icon.png?v=82'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
