@@ -14,7 +14,7 @@ A SimGolf-style golf course builder and club management sim. Runs in the browser
 | `vendor/three-LICENSE.txt` | three.js MIT license |
 | `VISUAL_STANDARD.md` | The art and UI rulebook every new feature follows |
 
-Current release: **v91** (`fairway-v91`). Next release: `fairway-v92`.
+Current release: **v93** (`fairway-v93`). Next release: `fairway-v94`.
 
 ## Install as an app
 
@@ -50,7 +50,7 @@ Never put passwords, service-account keys or signing credentials in this repo.
 
 ## Online: friends, shared courses, challenges and inbox (v89–v90)
 
-Friends, shared courses and leaderboards use the same Firebase project as cloud saves. They need the rules in `firestore.rules`:
+Friends, shared courses and leaderboards use the same Firebase project as cloud saves. They need the rules in `firestore.rules` (the same text is in `firestore-rules.txt`, which opens on a phone):
 
 1. Open the Firebase console, pick the **fairway-tycoon** project.
 2. Go to **Firestore Database → Rules**.
