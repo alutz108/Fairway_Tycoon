@@ -2797,12 +2797,15 @@ function drawAim(){
   ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
   if (m.phase === 'acc' && !swingEasy()) drawSwingArrow(m, d);
 }
-function puttCardTxt(){ const r = puttRead(); return `${Math.round(r.ft)} ft${r.slope ? ' · ' + r.slope : ''}${r.inches >= 2 ? ` · breaks ${r.inches > 24 ? Math.round(r.inches/12) + ' ft' : r.inches + ' in'} ${r.dir}` : ' · straight'}`; }
+function puttCardTxt(){ const r = puttRead(); return `${Math.round(r.ft)} ft${Math.abs(r.plays - r.ft) >= 2 ? ` · plays ${r.plays}` : r.slope ? ' · ' + r.slope : ''}${r.inches >= 2 ? ` · breaks ${r.inches > 24 ? Math.round(r.inches/12) + ' ft' : r.inches + ' in'} ${r.dir}` : ' · straight'}`; }
 function drawPuttAim(){
   const p = pinOf(), m = P.meter, d = Math.hypot(p.x - P.bx, p.y - P.by), pw = m.phase === 'power' ? Math.min(m.v, 1.1) : 0, gy = (x, y) => heightAt(x, y) + .012;
-  const L = Math.min(d*.55, .9), ex = P.bx + Math.cos(P.aim)*L, ey = P.by + Math.sin(P.aim)*L, a = proj(P.bx, P.by, gy(P.bx, P.by)), b = proj(ex, ey, gy(ex, ey));
+  const L = d, ex = P.bx + Math.cos(P.aim)*L, ey = P.by + Math.sin(P.aim)*L, a = proj(P.bx, P.by, gy(P.bx, P.by)), b = proj(ex, ey, gy(ex, ey));
   ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.setLineDash([2, 6]); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt';
+  { const pa = Math.atan2(p.y - P.by, p.x - P.bx), offIn = Math.sin(P.aim - pa)*d*PFT*12, nx = -Math.sin(P.aim), ny = Math.cos(P.aim), t0 = proj(ex - nx*.035, ey - ny*.035, gy(ex, ey)), t1 = proj(ex + nx*.035, ey + ny*.035, gy(ex, ey));
+    ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(t0.x, t0.y); ctx.lineTo(t1.x, t1.y); ctx.stroke();
+    if (m.phase === 'idle' && !P.busy) { const q = proj(ex, ey, gy(ex, ey) + .03), txt = Math.abs(offIn) < 1 ? 'At the cup' : `${Math.round(Math.abs(offIn))} in ${offIn > 0 ? 'right' : 'left'}`; ctx.font = '700 12px Rubik, system-ui, sans-serif'; ctx.textAlign = 'center'; const tw = ctx.measureText(txt).width + 12; ctx.fillStyle = 'rgba(14,34,22,.8)'; ctx.fillRect(q.x - tw/2, q.y - 34, tw, 19); ctx.fillStyle = '#fff'; ctx.fillText(txt, q.x, q.y - 20); } }
   // slope chevrons along the way to the cup: they point downhill and get bolder on steeper ground
   for (let i = 1; i <= 4; i++) { const t = i/5, x = lerp(P.bx, p.x, t), y = lerp(P.by, p.y, t); if (at(x, y) !== T.GREEN) continue; const g = greenAcc(x, y), mg = Math.hypot(g.x, g.y); if (mg < .08) continue;
     const ux = g.x/mg, uy = g.y/mg, s = clamp(.06 + mg*.07, .07, .16), c0 = proj(x - ux*s, y - uy*s, gy(x, y)), c1 = proj(x + ux*s, y + uy*s, gy(x, y)), l = proj(x - uy*s*.8, y + ux*s*.8, gy(x, y)), r = proj(x + uy*s*.8, y - ux*s*.8, gy(x, y));
@@ -4478,7 +4481,7 @@ function caddieTips(atTee){
   const wnd = cadWind(aim, Math.min(dPin, clubMaxP(0))); if (wnd) tips.push(wnd);
   return tips.slice(0, 4);
 }
-function autoClubFor(d){ for (let i = PUTTER - 1; i >= 0; i--) if (clubMaxP(i) >= d) return i; return 0; }
+function autoClubFor(d){ for (let i = PUTTER - 1; i >= 0; i--) if (clubOk(i) && clubMaxP(i) >= d) return i; return 0; }
 let caddieT = 0;
 function showCaddie(atTee){
   if (S.mode !== 'play' || !S.holes[P.hole]) return;
@@ -4506,11 +4509,28 @@ function screenWipe(label, icon){
 const playLie = () => lieAt(P.bx, P.by);
 function pinOf(){ const h = S.holes[P.hole]; return { x:h.pin.x+.5, y:h.pin.y+.5 }; }
 function onGreenP(){ const lie = playLie(), p = pinOf(); return lie === T.GREEN || (Math.hypot(p.x-P.bx, p.y-P.by) < 1.1 && !isBunker(lie) && lie !== T.WATER && lie !== T.TREES && lie !== T.DEEP && lie !== T.FESCUE); }
+// v102: a real 13-club bag. f = share of driver carry, e = spread (long clubs miss by more), sw = sweet spot size,
+// roll = run-out after landing, ap = ball flight height, rough = how well it gets out of rough (hybrids best, woods worst).
+// The driver is only for tee shots.
 const CLUBS = [
-  { name:'Driver', f:1 }, { name:'3 Wood', f:.86 }, { name:'5 Iron', f:.72 }, { name:'7 Iron', f:.6 },
-  { name:'9 Iron', f:.48 }, { name:'Wedge', f:.34 }, { name:'Sand Wedge', f:.22 }, { name:'Putter', f:0, putter:true }
+  { name:'Driver', f:1, e:1.25, sw:.82, roll:1.35, ap:.85, rough:.8, tee:true },
+  { name:'3 Wood', f:.89, e:1.15, sw:.88, roll:1.2, ap:.9, rough:.82 },
+  { name:'5 Wood', f:.83, e:1.1, sw:.92, roll:1.1, ap:1, rough:.88 },
+  { name:'4 Hybrid', f:.78, e:1, sw:1, roll:1, ap:1.02, rough:1 },
+  { name:'5 Iron', f:.72, e:1.02, sw:.95, roll:.9, ap:.95, rough:.9 },
+  { name:'6 Iron', f:.675, e:.98, sw:.98, roll:.82, ap:1, rough:.92 },
+  { name:'7 Iron', f:.63, e:.94, sw:1, roll:.74, ap:1.05, rough:.94 },
+  { name:'8 Iron', f:.585, e:.9, sw:1.04, roll:.66, ap:1.1, rough:.96 },
+  { name:'9 Iron', f:.535, e:.86, sw:1.08, roll:.58, ap:1.15, rough:.97 },
+  { name:'Pitching Wedge', short:'PW', f:.49, e:.8, sw:1.12, roll:.48, ap:1.22, rough:.98 },
+  { name:'Gap Wedge', short:'GW', f:.425, e:.76, sw:1.15, roll:.4, ap:1.28, rough:.98 },
+  { name:'Sand Wedge', short:'SW', f:.35, e:.72, sw:1.18, roll:.32, ap:1.35, rough:1, sand:true },
+  { name:'Lob Wedge', short:'LW', f:.28, e:.72, sw:1.12, roll:.24, ap:1.5, rough:1 },
+  { name:'Putter', f:0, putter:true }
 ];
 const PUTTER = CLUBS.length - 1;
+const clubOk = i => !CLUBS[i].tee || P.strokes === 0 || at(P.bx, P.by) === T.TEE;   // driver off the tee only
+const clubStep = (i, dir) => { let j = i; do { j = clamp(j + dir, 0, PUTTER - 1); } while (!clubOk(j) && j > 0 && j < PUTTER - 1); return clubOk(j) ? j : i; };
 // ---------- putting (v101): you putt every putt. 1 tile = 30 ft on the green; the ball rolls over the real green slope ----------
 const PFT = 30, PUTT_FR = 3.0, SLOPE_K = 18;
 function greenAcc(x, y){   // downhill pull on a rolling ball, ft/s²
@@ -4519,7 +4539,7 @@ function greenAcc(x, y){   // downhill pull on a rolling ball, ft/s²
   return { x:ax, y:ay };
 }
 // Roll a putt: friction slows it, the slope bends it, the cup catches it if it's slow enough when it gets there.
-function rollPutt(x0, y0, ang, v0){
+function rollPutt(x0, y0, ang, v0, noCup){
   const p = pinOf(), dt = 1/30, path = [{ x:x0, y:y0 }]; let x = x0, y = y0, vx = Math.cos(ang)*v0, vy = Math.sin(ang)*v0, holed = false, lip = false;
   for (let i = 0; i < 600; i++) {
     const sp = Math.hypot(vx, vy); if (sp < .08) break;
@@ -4527,24 +4547,35 @@ function rollPutt(x0, y0, ang, v0){
     vx += (-vx/sp*fr + g.x)*dt; vy += (-vy/sp*fr + g.y)*dt; if (vx*Math.cos(ang) + vy*Math.sin(ang) < -.5 && Math.hypot(vx, vy) < .3) break;
     const ox = x, oy = y; x += vx*dt/PFT; y += vy*dt/PFT; path.push({ x, y });
     const sx = x - ox, sy = y - oy, sl = sx*sx + sy*sy || 1e-9, u = clamp(((p.x - ox)*sx + (p.y - oy)*sy)/sl, 0, 1), dft = Math.hypot(ox + sx*u - p.x, oy + sy*u - p.y)*PFT;   // closest pass this step
-    if (dft < .3) { const s2 = Math.hypot(vx, vy); if (s2 < 4.5) { holed = true; path.push({ x:p.x, y:p.y }); break; } if (!lip && s2 < 7) { lip = true; const k = (Math.random() < .5 ? 1 : -1)*.9; const c = Math.cos(k), sn = Math.sin(k); [vx, vy] = [(vx*c - vy*sn)*.55, (vx*sn + vy*c)*.55]; } }
+    if (!noCup && dft < .3) { const s2 = Math.hypot(vx, vy); if (s2 < 5.5*(1 - .55*(dft/.3)**2)) { holed = true; path.push({ x:p.x, y:p.y }); break; } if (!lip && s2 < 7) { lip = true; const k = (Math.random() < .5 ? 1 : -1)*.9; const c = Math.cos(k), sn = Math.sin(k); [vx, vy] = [(vx*c - vy*sn)*.55, (vx*sn + vy*c)*.55]; } }
     if (at(x, y) === T.WATER || at(x, y) < 0) break;
   }
   return { path, holed, lip, x, y };
 }
 const puttV0 = ft => Math.sqrt(2*PUTT_FR*Math.max(.3, ft));
+// The pace (as flat-green feet) that rolls a straight putt about 18 inches past the cup on this slope. The white line on the bar sits here.
+let _pl = null;
+function puttLineFt(){
+  const p = pinOf(), key = [P.hole, P.bx.toFixed(3), P.by.toFixed(3), p.x, p.y].join('|'); if (_pl && _pl.k === key) return _pl.ft;
+  const d = Math.hypot(p.x - P.bx, p.y - P.by), a = Math.atan2(p.y - P.by, p.x - P.bx), goal = d*PFT + 1.5, ca = Math.cos(a), sa = Math.sin(a);
+  let lo = .3, hi = Math.max(10, goal*4);
+  for (let i = 0; i < 20; i++) { const mid = (lo + hi)/2, r = rollPutt(P.bx, P.by, a, puttV0(mid), true); if (((r.x - P.bx)*ca + (r.y - P.by)*sa)*PFT < goal) lo = mid; else hi = mid; }
+  _pl = { k:key, ft:(lo + hi)/2 }; return _pl.ft;
+}
 // How a straight putt at the right pace would miss: tells the player how much it breaks and if it's uphill.
 function puttRead(){
   const p = pinOf(), d = Math.hypot(p.x - P.bx, p.y - P.by), ft = d*PFT, a = Math.atan2(p.y - P.by, p.x - P.bx), dh = heightAt(p.x, p.y) - heightAt(P.bx, P.by);
-  const r = rollPutt(P.bx, P.by, a, puttV0(ft*1.05)); let best = null, bd = 1e9;
+  const r = rollPutt(P.bx, P.by, a, puttV0(puttLineFt()), true); let best = null, bd = 1e9;
   for (const q of r.path) { const dd = Math.hypot(q.x - p.x, q.y - p.y); if (dd < bd) { bd = dd; best = q; } }
   const side = best ? ((best.x - P.bx)*Math.sin(a) - (best.y - P.by)*Math.cos(a))*PFT*12 : 0;   // inches, + = ends up left of the line
-  return { ft, inches: Math.round(Math.abs(side)), dir: side > 0 ? 'left' : 'right', slope: dh > .012 ? 'uphill' : dh < -.012 ? 'downhill' : '' };
+  return { ft, plays: Math.round(puttLineFt() - 1.5), inches: Math.round(Math.abs(side)), dir: side > 0 ? 'left' : 'right', slope: dh > .012 ? 'uphill' : dh < -.012 ? 'downhill' : '' };
 }
 function clubMaxP(i = P.club){
   const c = CLUBS[i], p = pinOf(), d = Math.hypot(p.x-P.bx, p.y-P.by);
-  if (c.putter) return Math.max(d*1.6, 12/PFT);   // the putter bar always reaches past the cup
-  return 11*(.8 + .3*A(S.pro,'dr'))*c.f*lieAdj(playLie(), S.pro).mult;
+  if (c.putter) return Math.max(puttLineFt()*1.6, 12)/PFT;   // the white line sits at 62% of the bar
+  const lie = playLie(), la = lieAdj(lie, S.pro).mult, rough = [T.ROUGH, T.DEEP, T.FESCUE, T.NATIVE, T.SHRUB, T.FLOWERS].includes(lie);
+  const lm = rough ? 1 - (1 - la)*(c.rough >= 1 ? .7 : 1) : la;   // hybrids and wedges handle the rough better
+  return (9.4 + 1.9*A(S.pro,'dr'))*c.f*lm*(rough ? c.rough : 1)*(isBunker(lie) && !c.sand && c.f > .55 ? .85 : 1);   // ~270 yd driver for a 75 pro
 }
 function autoAim(){
   const h = S.holes[P.hole], p = pinOf(); let tx = p.x, ty = p.y;
@@ -4554,7 +4585,8 @@ function autoAim(){
 function autoClub(){
   if (onGreenP()) return PUTTER;
   const p = pinOf(), d = Math.hypot(p.x-P.bx, p.y-P.by) + (elevAt(p.x,p.y) - elevAt(P.bx,P.by))*ELH;
-  for (let i = PUTTER-1; i >= 0; i--) if (clubMaxP(i) >= d*1.02) return i;
+  for (let i = PUTTER-1; i >= 0; i--) if (clubOk(i) && clubMaxP(i)*.97 >= d) return i;   // the club whose normal full swing gets there
+  for (let i = 0; i < PUTTER; i++) if (clubOk(i)) return i;
   return 0;
 }
 function resetShot(){ P.aim = autoAim(); P.club = autoClub(); P.meter = { phase:'idle', v:0, power:0 }; updateHint(); updatePlayUI(); }
@@ -4603,7 +4635,7 @@ function stanceOf(){   // slope under the ball along the aim (up/down) and acros
   return { up:U, side:Sd, txt };
 }
 function shotSkill(){ const putt = CLUBS[P.club].putter, p = pinOf(), d = Math.hypot(p.x-P.bx, p.y-P.by), chip = !putt && d < 2.5; return A(S.pro, putt ? 'pt' : chip ? 'ch' : d < 8 ? 'ir' : 'ac'); }
-function sweetW(){ return (.02 + .075*clamp(shotSkill(), .2, 1.1))*lieDiff().narrow; }
+function sweetW(){ return (.02 + .075*clamp(shotSkill(), .2, 1.1))*lieDiff().narrow*(CLUBS[P.club].sw || 1); }
 // Better players get a calmer meter: up to ~25% slower.
 const meterTimes = () => { const k = clamp(shotSkill(), .3, 1.1), L = lieDiff(); if (CLUBS[P.club].putter) return { up: 2.2 + .6*k, down: 1.5 }; return { up: (1.35 + .55*k)/L.speed, down: (1.05 + .45*k)/L.speed }; };
 function hitP(acc){
@@ -4612,7 +4644,7 @@ function hitP(acc){
   const putting = CLUBS[P.club].putter, lie = playLie(), p = pinOf(), m = P.meter, dToPin = Math.hypot(p.x-P.bx, p.y-P.by);
   const chip = !putting && dToPin < 2.5, sk = putting ? A(S.pro,'pt') : chip ? A(S.pro,'ch') : A(S.pro, dToPin < 8 ? 'ir' : 'ac');
   const lieErr = putting ? 1 : lieAdj(lie, S.pro).err, sw = sweetW(), over = Math.max(0, m.power - 1);
-  const off = acc*.9, pf = Math.abs(acc) <= sw*.18 ? .4 : Math.abs(acc) <= sw/2 ? .75 : 1;
+  const off = acc*.9, CE = CLUBS[P.club].e || 1, pf = (Math.abs(acc) <= sw*.18 ? .4 : Math.abs(acc) <= sw/2 ? .75 : 1)*CE;
   const ang = P.aim + off*(putting ? .45 : 1.1)*lieErr + pf*gauss()*(putting ? .005 + .01*(1-sk) : (.008 + .02*Math.max(0, 1-sk))*lieErr) + (over ? gauss()*over*.7 : 0);
   const stn = stanceOf(), ang2 = ang + stn.side*.035;   // ball above the feet pulls it left, below pushes it right
   const dd = Math.max(.05, clubMaxP()*Math.min(m.power, 1.1)*(1 + pf*gauss()*(putting ? .025 + .03*(1-sk) : (.02 + .03*Math.max(0, 1-sk))*lieErr))*(1 - stn.up*.06));   // uphill plays shorter, downhill runs longer
@@ -4626,13 +4658,13 @@ function hitP(acc){
     if (Math.hypot(p.x-cx, p.y-cy)*75 < 1.4 && (dd-t)*75 < 6) { holed = true; x = p.x; y = p.y; }
   } else {
     carry = { x, y };
-    const lt = at(x,y), roll = rollOf(lt, .15)*(wx().k === 'rain' ? .5 : 1)*SH.roll*Math.max(-.35, 1 + (P.shape.sy || 0)*(lt === T.GREEN ? 1.1 : .8));
+    const lt = at(x,y), roll = rollOf(lt, .15)*(CLUBS[P.club].roll || 1)*(wx().k === 'rain' ? .5 : 1)*SH.roll*Math.max(-.35, 1 + (P.shape.sy || 0)*(lt === T.GREEN ? 1.1 : .8));
     x += Math.cos(ang)*roll*Math.min(1, m.power); y += Math.sin(ang)*roll*Math.min(1, m.power);
   }
   const aa = Math.abs(acc), tier = aa <= sw*.18 ? ['PERFECT!', 'perf'] : aa <= sw/2 ? [over ? 'Great! Big swing!' : 'Great!', 'great'] : aa <= sw ? ['Good', 'good'] : [acc > 0 ? 'Pushed right' : 'Pulled left', 'miss'];
   if (!putting) showSwingResult(swingEasy() && tier[1] !== 'miss' ? (over ? 'Big swing!' : 'Nice swing!') : tier[0], tier[1]);
   const rollTo = carry && !holed && Math.hypot(x - carry.x, y - carry.y) > .06 ? { x, y } : null;
-  P.fl = { fx:P.bx, fy:P.by, tx: rollTo ? carry.x : x, ty: rollTo ? carry.y : y, rollTo, t:0, T: putting ? .45 + dd*.2 : .5 + dd*.04, apex: putting ? 0 : Math.min(3.4, (.4 + dd*.13)*SH.ap), holed, putting, bow };
+  P.fl = { fx:P.bx, fy:P.by, tx: rollTo ? carry.x : x, ty: rollTo ? carry.y : y, rollTo, t:0, T: putting ? .45 + dd*.2 : .5 + dd*.04, apex: putting ? 0 : Math.min(3.4, (.4 + dd*.13)*SH.ap*(CLUBS[P.club].ap || 1)), holed, putting, bow };
   P.lastPow = m.power; P.lastAcc = acc; P.lastSw = sw; P.lastWord = tier[0];
   { const q = { perf:4, great:3, good:2, miss:1 }[tier[1]] || 1, tee = P.strokes === 0 && S.holes[P.hole].info.par > 3, xk = isBunker(lie) ? 'sd' : [T.ROUGH, T.DEEP, T.FESCUE, T.TREES, T.NATIVE, T.SHRUB].includes(lie) ? 'rc' : chip ? 'ch' : tee ? 'dr' : 'ir';
     proXp(xk, q); if (tee) proXp('ac', q); P.divot = false; }
@@ -4642,7 +4674,7 @@ function updatePlayUI(){
   if (S.mode !== 'play' || !S.holes[P.hole]) return;
   playExtras();
   const c = CLUBS[P.club], m = P.meter, p = pinOf();
-  { const ld = lieDiff(), stn = stanceOf(), note = [ld.name, stn.txt].filter(Boolean).join(' · '); $('clubName').innerHTML = c.putter ? `Putter<br><small>${Math.round(Math.hypot(p.x-P.bx, p.y-P.by)*PFT)} ft to cup</small>` : `${c.name}<br><small>${note ? `<span class="lienote">${esc(note)}</span>` : Math.round(clubMaxP()*YD) + ' yds max'}</small>`; }
+  { const ld = lieDiff(), stn = stanceOf(), note = [ld.name, stn.txt].filter(Boolean).join(' · '); $('clubName').innerHTML = c.putter ? `Putter<br><small>${Math.round(Math.hypot(p.x-P.bx, p.y-P.by)*PFT)} ft to cup</small>` : `${c.short || c.name}<br><small>${Math.round(clubMaxP()*YD)} yds${note ? ` · <span class="lienote">${esc(note)}</span>` : ''}</small>`; }
   const Y = v => ((v + .15)/1.25*100).toFixed(2) + '%', H = v => (v/1.25*100).toFixed(2) + '%', sw = sweetW();
   $('meterSweet').style.bottom = Y(-sw/2); $('meterSweet').style.height = H(sw);
   $('meterFull').style.bottom = Y(1); $('meterOver').style.bottom = Y(1);
@@ -4661,11 +4693,11 @@ function updatePlayUI(){
   { const done = P.scores.length, par = S.holes.slice(0, done).reduce((a, h) => a + h.info.par, 0), tot = P.scores.reduce((a, b) => a + b, 0), tp = tot - par;
     $('liveScore').innerHTML = P.match ? `<b>Hole ${P.hole + 1}</b> · vs ${esc(P.match.name.split(' ')[0])} · <b>${P.match.stroke ? strokeShort(P.match) : matchTxt(P.match.up)}</b> <span class="lsi">📋</span>` : `${S.visit ? `<span class="lsvis">${S.visit.ai ? esc(S.visit.ai.initials) : esc(S.visit.ownerName.split(' ')[0]) + '’s'}</span> · ` : ''}<b>Hole ${P.hole + 1}</b> · ${done ? `<span class="${tp < 0 ? 'under' : tp > 0 ? 'over' : ''}">${toParStr(tp)}</span> thru ${done}` : 'E'} · Stroke ${P.strokes + (P.fl ? 0 : 1)} <span class="lsi">📋</span>`; }
   { const PY = v => (clamp(v, 0, 1.1)/1.1*100).toFixed(2) + '%', AX = v => ((ACC_A - clamp(v, -ACC_A, ACC_A))/(2*ACC_A)*100).toFixed(2) + '%';
-    const pw = m.phase === 'power' ? m.v : m.phase === 'acc' ? m.power : (P.lastPow ?? 0), dPin = Math.hypot(p.x - P.bx, p.y - P.by), need = dPin/Math.max(.1, clubMaxP());
+    const pw = m.phase === 'power' ? m.v : m.phase === 'acc' ? m.power : (P.lastPow ?? 0), dPin = Math.hypot(p.x - P.bx, p.y - P.by), need = (c.putter ? puttLineFt()/PFT : dPin)/Math.max(.1, clubMaxP());
     $('smFill').style.height = PY(pw); $('smFill').classList.toggle('red', pw > 1);
     const tg = $('smTarget'); tg.style.bottom = PY(Math.min(1.1, need)); tg.classList.toggle('far', need > 1.1);
     const lp = $('smLastPow'); if (m.phase === 'idle' && P.lastPow != null) { lp.style.bottom = PY(P.lastPow); lp.classList.remove('hidden'); } else lp.classList.add('hidden');
-    const dist = v => c.putter ? Math.round(clubMaxP()*v*PFT) + ' ft' : Math.round(clubMaxP()*v*YD) + 'y', pinTxt = c.putter ? Math.round(dPin*PFT) + ' ft' : Math.round(dPin*YD) + 'y';
+    const dist = v => c.putter ? Math.round(clubMaxP()*v*PFT) + ' ft' : Math.round(clubMaxP()*v*YD) + 'y', pinTxt = c.putter ? (Math.abs(puttLineFt() - 1.5 - dPin*PFT) >= 2 ? `${Math.round(dPin*PFT)} ft · plays ${Math.round(puttLineFt() - 1.5)}` : Math.round(dPin*PFT) + ' ft') : Math.round(dPin*YD) + 'y';
     const yl = $('smYds');
     if (m.phase === 'power') { yl.innerHTML = `<b>${dist(Math.min(m.v, 1.1))}</b>`; yl.style.bottom = PY(m.v); yl.classList.toggle('red', m.v > 1); yl.classList.remove('hidden'); }
     else if (m.phase === 'idle' && !(P.busy || P.fl)) { yl.innerHTML = `🎯 ${pinTxt}`; yl.style.bottom = PY(Math.min(1.1, need)); yl.classList.remove('red'); yl.classList.remove('hidden'); }
@@ -4728,7 +4760,7 @@ function landP(){
   resetShot();   // on the green you putt yourself now
 }
 function puttP(acc){
-  const m = P.meter, sk = A(S.pro, 'pt'), ang = P.aim + acc*.35 + gauss()*(.004 + .012*(1 - sk)), want = clubMaxP()*Math.min(m.power, 1.1)*PFT*(1 + gauss()*(.02 + .05*(1 - sk)));
+  const m = P.meter, sk = A(S.pro, 'pt'), ang = P.aim + acc*.2 + gauss()*(.002 + .007*(1 - sk)), want = clubMaxP()*Math.min(m.power, 1.1)*PFT*(1 + gauss()*(.01 + .025*(1 - sk)));
   const r = rollPutt(P.bx, P.by, ang, puttV0(want)), dur = Math.max(.6, r.path.length/30*.8);
   P.fl = { fx:P.bx, fy:P.by, tx:r.x, ty:r.y, path:r.path, t:0, T:dur, apex:0, holed:r.holed, putting:true, lip:r.lip };
   if (r.lip) P.puttNote = 'Lipped out! ';
@@ -6959,7 +6991,7 @@ function playExtras(){
   const dPin = Math.hypot(p.x - P.bx, p.y - P.by), gr = onGreenP();
   $('pHole').innerHTML = `<b>${P.hole + 1}</b><span>Par ${h.info.par} · ${h.info.yards} yd</span><span class="pdist">${gr ? puttCardTxt() : Math.round(dPin*YD) + ' yd to pin'}</span>`;
   const best = autoClub();
-  $('pClubs').innerHTML = CLUBS.map((c, i) => `<button class="pcl${i === P.club ? ' on' : ''}" data-pcl="${i}"><span>${i === best ? '★ ' : ''}${c.name}</span><b>${c.putter ? (gr ? Math.round(dPin*75) + ' ft' : '–') : Math.round(clubMaxP(i)*YD) + ' yd'}</b></button>`).join('');
+  $('pClubs').innerHTML = CLUBS.map((c, i) => `<button class="pcl${i === P.club ? ' on' : ''}" data-pcl="${i}"><span>${i === best ? '★ ' : ''}${c.name}</span><b>${c.putter ? (gr ? Math.round(dPin*PFT) + ' ft' : '–') : Math.round(clubMaxP(i)*YD) + ' yd'}</b></button>`).join('');
 }
 // v100: the hole map is drawn sharp at the screen's pixel density, with tiles painted as overlapping round blobs
 // (smooth fairway and green shapes instead of square pixels): rough, native, fairway/tee, green, bunkers, water, path, then trees.
@@ -7012,7 +7044,7 @@ function drawMini(h, p){
   x.fillStyle = '#e2483d'; x.beginPath(); x.moveTo(fp.x + .8*u, fp.y - 15*u); x.lineTo(fp.x + 10*u, fp.y - 12*u); x.lineTo(fp.x + .8*u, fp.y - 9*u); x.closePath(); x.fill();
   const g = x.createRadialGradient(W/2, H/2, Math.min(W, H)*.35, W/2, H/2, Math.max(W, H)*.75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.28)'); x.fillStyle = g; x.fillRect(0, 0, W, H);   // soft vignette
 }
-$('pClubs').addEventListener('click', e => { const b = e.target.closest('[data-pcl]'); if (!b || P.meter.phase !== 'idle' || P.busy) return; P.club = +b.dataset.pcl; updatePlayUI(); });
+$('pClubs').addEventListener('click', e => { const b = e.target.closest('[data-pcl]'); if (!b || P.meter.phase !== 'idle' || P.busy || !clubOk(+b.dataset.pcl)) return; P.club = +b.dataset.pcl; updatePlayUI(); });
 
 // ---------- shot shaping: height and spin ----------
 const SHOT_H = { high:{ name:'High', ap:1.45, carry:.95, roll:.4, wind:1.35 }, normal:{ name:'Normal', ap:1, carry:1, roll:1, wind:1 }, low:{ name:'Low', ap:.6, carry:.93, roll:1.7, wind:.55 } };
@@ -8102,7 +8134,7 @@ window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (S.mode === 'play') {
     if (k === ' ') swingTap(); else if (k === 'arrowleft') { P.aim -= .03; updatePlayUI(); } else if (k === 'arrowright') { P.aim += .03; updatePlayUI(); }
-    else if (k === 'arrowup') { P.club = Math.max(0, P.club - 1); updatePlayUI(); } else if (k === 'arrowdown') { P.club = Math.min(PUTTER - 1, P.club + 1); updatePlayUI(); } else return;
+    else if (k === 'arrowup') { P.club = clubStep(P.club, -1); updatePlayUI(); } else if (k === 'arrowdown') { P.club = clubStep(P.club, 1); updatePlayUI(); } else return;
     e.preventDefault(); return;
   }
   if (k === 'q') rotateBy(Math.PI/4); else if (k === 'e') rotateBy(-Math.PI/4);
@@ -8528,8 +8560,8 @@ for (const [id, dir] of [['aimL', -1], ['aimR', 1]]) {
   b.addEventListener('pointerdown', e => { e.preventDefault(); clearInterval(aimHold); const st = () => { if (!P.busy) { P.aim += dir*(CLUBS[P.club].putter ? .004 : .012); updatePlayUI(); } }; st(); aimHold = setInterval(st, 30); });
   for (const ev of ['pointerup','pointerleave','pointercancel']) b.addEventListener(ev, () => clearInterval(aimHold));
 }
-$('clubPrev').addEventListener('click', () => { if (P.meter.phase === 'idle') { P.club = Math.max(0, P.club - 1); updatePlayUI(); } });
-$('clubNext').addEventListener('click', () => { if (P.meter.phase === 'idle') { P.club = Math.min(PUTTER - 1, P.club + 1); updatePlayUI(); } });
+$('clubPrev').addEventListener('click', () => { if (P.meter.phase === 'idle') { P.club = clubStep(P.club, -1); updatePlayUI(); } });
+$('clubNext').addEventListener('click', () => { if (P.meter.phase === 'idle') { P.club = clubStep(P.club, 1); updatePlayUI(); } });
 $('swingBtn').addEventListener('pointerdown', e => { e.preventDefault(); try { e.target.setPointerCapture(e.pointerId); } catch(_) {} swingDown(); });
 $('swingBtn').addEventListener('pointerup', swingUp);
 $('swingBtn').addEventListener('pointercancel', swingUp);
