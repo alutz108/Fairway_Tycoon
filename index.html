@@ -1548,9 +1548,9 @@ ensureEmpire();
 function saveStore(fromCloud){ if (!fromCloud) store.savedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(store)); } catch(e){} if (!fromCloud) cloudQueue(); }
 function saveGame(){
   if (S.visit || S.visitGhost) return;   // never save someone else's course over your own
-  store.saves[S.level] = { species:Array.from(TS), grid:Array.from(G), elev:Array.from(E), bridges:Array.from(BR), facilities:S.facilities, holes:S.holes.map(h => ({ tee:h.tee, pin:h.pin, bend:h.bend || null, plays:h.plays, strokes:h.strokes, gshape:h.gshape || null, grot:h.grot ?? null, stadium:!!h.stadium, contour:h.contour || 'flat', island:!!h.island, teeWear:Math.round(h.teeWear || 0), fwWear:Math.round(h.fwWear || 0) })),
+  store.saves[S.level] = { species:Array.from(TS), grid:Array.from(G), elev:Array.from(E), bridges:Array.from(BR), facilities:S.facilities, holes:S.holes.map(h => ({ tee:h.tee, pin:h.pin, bend:h.bend || null, plays:h.plays, strokes:h.strokes, gshape:h.gshape || null, grot:h.grot ?? null, stadium:!!h.stadium, contour:h.contour || 'flat', island:!!h.island, teeWear:Math.round(h.teeWear || 0), fwWear:Math.round(h.fwWear || 0), ...(h.c === 'B' ? { c:'B' } : {}) })),
     money:S.money, earned:S.earned, day:S.day, fee:S.fee, feeWE:S.feeWE, feeTW:S.feeTW, turned:S.turned || 0, recent:S.recent, won:S.won,
-    members:S.members, mid:S.mid, dues:S.dues, prestige:S.prestige, eventLast:S.eventLast, history:S.history, clubName:S.clubName, trophy:S.trophy, clubTheme:S.clubTheme || null, matchLog:S.matchLog, matchId:S.matchId, records:S.records, typeSat:S.typeSat, pro:S.pro, offers:S.offers, event: S.event ? JSON.parse(JSON.stringify(S.event)) : null, offerId:S.offerId, books:S.books, lastBooks:S.lastBooks, coins:S.coins, socialDay:S.socialDay ?? null, regulars:S.regulars || [], lessonsLeft:S.lessonsLeft, staff:S.staff, staffId:S.staffId, cond:S.cond, water:S.water, fert:S.fert, gear:S.gear, houseLv:S.houseLv || 1, daily:S.daily || [], month:S.month || {}, report:S.report || null, conf:S.conf || null, awards:S.awards || [], awardBoost:S.awardBoost || 0, awardHit:S.awardHit || 0, bevLv:S.bevLv || 1, bridgeSpans:S.bridges || [], shopPrices:S.shopPrices || {}, shopSold:S.shopSold || {}, pinDaily:!!S.pinDaily, pinV2:true, house:S.house, fb:S.fb, reviews:S.reviews, cupLast:S.cupLast, parcels:S.parcels || [], land:S.land || null, diff:S.diff || 'standard', news:(S.news || []).slice(0, 40), weather:S.weather, forecast:S.forecast, loan:S.loan, stars:S.course.stars, value:propertyValue() };
+    members:S.members, cnames:S.cnames || {}, mid:S.mid, dues:S.dues, prestige:S.prestige, eventLast:S.eventLast, history:S.history, clubName:S.clubName, trophy:S.trophy, clubTheme:S.clubTheme || null, matchLog:S.matchLog, matchId:S.matchId, records:S.records, typeSat:S.typeSat, pro:S.pro, offers:S.offers, event: S.event ? JSON.parse(JSON.stringify(S.event)) : null, offerId:S.offerId, books:S.books, lastBooks:S.lastBooks, coins:S.coins, socialDay:S.socialDay ?? null, regulars:S.regulars || [], lessonsLeft:S.lessonsLeft, staff:S.staff, staffId:S.staffId, cond:S.cond, water:S.water, fert:S.fert, gear:S.gear, houseLv:S.houseLv || 1, daily:S.daily || [], month:S.month || {}, report:S.report || null, conf:S.conf || null, awards:S.awards || [], awardBoost:S.awardBoost || 0, awardHit:S.awardHit || 0, bevLv:S.bevLv || 1, bridgeSpans:S.bridges || [], shopPrices:S.shopPrices || {}, shopSold:S.shopSold || {}, pinDaily:!!S.pinDaily, pinV2:true, house:S.house, fb:S.fb, reviews:S.reviews, cupLast:S.cupLast, parcels:S.parcels || [], land:S.land || null, diff:S.diff || 'standard', news:(S.news || []).slice(0, 40), weather:S.weather, forecast:S.forecast, loan:S.loan, stars:S.course.stars, value:propertyValue() };
   saveStore();
 }
 
@@ -1800,9 +1800,13 @@ function recompute(){
   S.holes.forEach(h => h.info = holeInfo(h));
   if (!S.holes.length) { S.course = { stars:0, avgQ:0 }; return; }
   const r = courseRatings(), avgQ = r.design;
+  S.course = { ...starsOf(r), avgQ, r };
+  if (hasB()) { S.course.crs = {}; for (const c of ['A', 'B']) if (cLen(c)) { const rc = courseRatings(cHoles(c)); S.course.crs[c] = { ...starsOf(rc), r:rc, n:cLen(c) }; } }   // v124: each 18 rated on its own; the club rating covers both
+}
+function starsOf(r){
   let tot = 0; for (const k in RATING_W) tot += r[k]*RATING_W[k];
   const raw = clamp(5*Math.pow(clamp(tot, 0, 10)/10, 1.2) + Math.min(.3, new Set(S.facilities.map(f => f.type)).size*.05) - clubGapPenalty(), 0, 5), stars = Math.min(raw, beautyCap(r.beauty), memberCapStars(r.memberMood));
-  S.course = { stars, avgQ, r, raw };
+  return { stars, raw };
 }
 
 // ---------- 3D rendering (three.js) ----------
@@ -2356,7 +2360,7 @@ FLAG_MAT.onBeforeCompile = sh => { sh.uniforms.uT = FLAG_U.uT; sh.vertexShader =
   transformed.y -= fk*fk*0.018;`); };
 FLAG_MAT.customProgramCacheKey = () => 'flagwave';
 function syncHoles(now){
-  const sig = S.holes.map(h => [h.tee.x,h.tee.y,h.pin.x,h.pin.y,h.bend ? h.bend.x+'/'+h.bend.y : '',h.info.par,h.info.plays].join(',')).join('|') + S.mode + P.hole;
+  const sig = S.holes.map(h => [h.tee.x,h.tee.y,h.pin.x,h.pin.y,h.bend ? h.bend.x+'/'+h.bend.y : '',h.info.par,h.info.plays].join(',')).join('|') + S.mode + P.hole + '|' + nA();
   if (sig !== holeSig) {
     holeSig = sig; scene.remove(holeGroup); holeGroup.traverse(o => { if (o.material && o.material.map) { o.material.map.dispose(); o.material.dispose(); } }); holeGroup = new TH.Group(); scene.add(holeGroup); flags = [];
     S.holes.forEach((h,i) => {
@@ -2366,7 +2370,7 @@ function syncHoles(now){
       const cup = new TH.Mesh(new TH.CircleGeometry(.055, 14), mat('#141c16')); cup.rotation.x = -Math.PI/2; cup.position.set(W2(px), gy+.012, Z2(py)); holeGroup.add(cup);
       { const sx = h.tee.x + 1.15, sy = h.tee.y + .5, gy2 = heightAt(sx, sy), cvs = document.createElement('canvas'); cvs.width = 128; cvs.height = 80;
         const c2 = cvs.getContext('2d'); c2.fillStyle = '#1f5c35'; c2.fillRect(0,0,128,80); c2.strokeStyle = '#f2e8cf'; c2.lineWidth = 4; c2.strokeRect(4,4,120,72);
-        c2.fillStyle = '#ffffff'; c2.font = 'bold 40px sans-serif'; c2.textAlign = 'left'; c2.textBaseline = 'middle'; c2.fillText(String(i+1), 12, 40);
+        c2.fillStyle = '#ffffff'; const hl = holeLabel(i); c2.font = `bold ${hl.length > 2 ? 26 : hl.length > 1 ? 34 : 40}px sans-serif`; c2.textAlign = 'left'; c2.textBaseline = 'middle'; c2.fillText(hl, 8, 40);
         c2.font = 'bold 20px sans-serif'; c2.fillText('Par ' + h.info.par, 58, 28); c2.font = '18px sans-serif'; c2.fillText(h.info.plays + ' yd', 58, 54);
         const tex = new TH.CanvasTexture(cvs), board = new TH.Mesh(new TH.PlaneGeometry(.46, .29), new TH.MeshBasicMaterial({ map:tex, side:TH.DoubleSide }));
         board.position.set(W2(sx), gy2 + .5, Z2(sy)); board.rotation.y = Math.PI/4; board.castShadow = true; holeGroup.add(board);
@@ -2918,7 +2922,7 @@ let FLY = null, FLY_NEW = -1;
 function startFly(i){
   const h = S.holes[i]; if (!h || S.mode !== 'build') return;
   const yaw0 = view.yaw, dx = h.tee.x - h.pin.x, dy = h.tee.y - h.pin.y; let yaw = Math.atan2(dx, dy); while (yaw - yaw0 > Math.PI) yaw -= Math.PI*2; while (yaw - yaw0 < -Math.PI) yaw += Math.PI*2;
-  FLY = { h, t0:performance.now(), yaw, d0:view.dist }; toast(`⛳ Hole ${i + 1}, par ${h.info.par}: ${h.info.yards} yards. Tap the map to skip.`, 2400);
+  FLY = { h, t0:performance.now(), yaw, d0:view.dist }; toast(`⛳ Hole ${holeLabel(i)}, par ${h.info.par}: ${h.info.yards} yards. Tap the map to skip.`, 2400);
 }
 function stepFly(now){
   if (!FLY) return; const f = FLY, h = f.h, k = (now - f.t0)/3600;
@@ -2989,10 +2993,11 @@ function drawSwingArrow(m, d){
   ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(l.x, l.y); ctx.lineTo(r.x, r.y); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 1.5; ctx.stroke();
 }
 function badge(x, y, n){
+  const t = String(n), big = t.length > 2;
   ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, big ? 11 : 9, 0, Math.PI*2); ctx.fill();
   ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-  ctx.fillStyle = '#1f5c35'; ctx.font = '700 11px Rubik, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(n), x, y+.5);
+  ctx.fillStyle = '#1f5c35'; ctx.font = `700 ${big ? 10 : 11}px Rubik, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(n), x, y+.5);
 }
 function drawThought(x, y, text){
   ctx.font = '600 12px Rubik, system-ui, sans-serif';
@@ -3052,7 +3057,7 @@ function draw(now){
   if (S.mode === 'play') drawAim();
   const crowd = S.mode === 'play' ? [] : S.golfers;
   for (const g of crowd) if (g.id === S.follow) { ringWorld(g.x, g.y, .32); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2.5; ctx.stroke(); }
-  S.holes.forEach((h,i) => { if (S.mode === 'play' && (i !== P.hole || !P.overview)) return; const p = toScreen(h.tee.x+.5, h.tee.y+.5, 26); badge(p.x, p.y, i+1); });
+  S.holes.forEach((h,i) => { if (S.mode === 'play' && (i !== P.hole || !P.overview)) return; const p = toScreen(h.tee.x+.5, h.tee.y+.5, 26); badge(p.x, p.y, holeLabel(i)); });
   const showTags = cam.z > cam.fit*1.7;
   const leaders = S.event ? new Set(standings(S.event).filter(r => r.played && !r.cut).slice(0,3).flatMap(r => r.ps)) : null;
   for (const g of crowd) if (g.name && (showTags || g.isPro || (g.ep && leaders.has(g.ep)))) { const p = toScreen(g.x, g.y, 25); nameTag(p.x, p.y, (g.isPro ? '🏌️ ' : '') + who(g), !!g.ep, !!g.isPro); }
@@ -3140,19 +3145,19 @@ function maybeSetback(){
 }
 function nextInterval(){
   const st = S.course.stars, n = S.holes.length;
-  const fair = 12 + st*10 + n*2;
+  const fair = 12 + st*10 + rN()*2;
   const pf = clamp(1.45 - .55*feeNow()/(fair*FEE_FAIR[feeKey()]*diffOf().fair), .1, 1.4);
   const perDay = (LEVELS[S.level].city ? 1.3 : 1)*diffOf().crowd*n*2.5*(.35 + st/5)*pf*(1 + Math.min(S.prestige, 20)*.04)*WX[wx().k].golf*(isPar3() ? 1.3 : 1)*awardMul()*(houseLv() >= 4 ? 1.15 : 1)*(isWeekend() ? 1.5 : 1)*(isTwilight() ? 1.1 : 1)*rushMul()*(1 + Math.min(.15, (S.regulars || []).filter(r => r.sat >= 55).length*.004));
   return DAY / Math.max(.25, perDay) * (.6 + Math.random()*.8);
 }
 function makeGolfer(o){
-  const h = S.holes[0]; if (!h) return null;
-  const g = { id:++gid, x:DOOR.x, y:DOOR.y, bx:h.tee.x+.5, by:h.tee.y+.5, hole:0, strokes:0, state:'walk', toTee:true, leaving:false,
+  const crs = (o && o.crs) || (o && o.ep ? evC() : o && (o.mp || o.practice) ? 'A' : pickCrs(o && o.grp)), i0 = cStart(crs), h = S.holes[i0]; if (!h) return null;   // v123: which 18 they play
+  const g = { id:++gid, x:DOOR.x, y:DOOR.y, bx:h.tee.x+.5, by:h.tee.y+.5, hole:i0, crs, strokes:0, state:'walk', toTee:true, leaving:false,
     skill:.25 + Math.random()*.7, color:pick(SHIRTS), pants:pick(PANTS), skin:pick(SKIN), hat:pick(HATS), hatStyle:randHatStyle(), bottoms:randBottoms(), spend:Math.random(), patience:Math.random(), t0:S.clock || 0, ht0:S.clock || 0, sat:55, energy:100, hunger:Math.random()*20, thirst:Math.random()*20, log:[], fl:null, thought:null, quiet:0, ...o };
   S.golfers.push(g); if (h) { g.teeSet = g.teeSet || pickTeeSet(g); setGolferTee(g, h); } return g;
 }
 function spawn(){
-  if (S.golfers.length >= MAXG || !S.holes.length || (S.event && !S.event.open)) return 0;
+  if (S.golfers.length >= MAXG || !S.holes.length || (S.event && !S.event.open && !sideOpen())) return 0;   // v123/v124: the other 18 stays open during a closed event
   if (S.event && S.event.open && S.event.wait == null && S.event.next < S.event.players.length && Math.random() < .5) return 0;   // v119: event groups have the early tee times, so fewer public groups go out until they're all off
   if (S.dayGolfers >= parkCap()) { if (S.parkFull !== S.day) { S.parkFull = S.day; toast('🅿️ The parking lot is full, so golfers are being turned away. Build or upgrade a Parking Lot.', 3800); } S.turned = (S.turned || 0) + 1; return 0; }
   const r = Math.random(), want = isWeekend() ? (r < .15 ? 2 : r < .4 ? 3 : 4) : r < .35 ? 2 : r < .7 ? 3 : 4, n = Math.min(want, MAXG - S.golfers.length), grp = n > 1 ? (S.grpId = (S.grpId || 0) + 1) : 0;
@@ -3212,13 +3217,13 @@ function finishRound(g){
   if (!g.mid && !g.ep && !g.practice && !g.away && g.name) noteRegular(g, sat);
   leaveReview(g, sat);
   S.recent.push(sat); if (S.recent.length > 25) S.recent.shift();
-  recordRound(g.card || [], g.name || `Guest #${g.id}`, golferKind(g), g.country);
-  if (g.mid && !g.ep && !g.away) { const m = S.members.find(x => x.id === g.mid), card = g.card || []; if (m && card.length && card.length === S.holes.length) { const tp = card.reduce((a, b) => a + b, 0) - S.holes.reduce((a, h) => a + h.info.par, 0); m.st = m.st || {}; m.st.n = (m.st.n || 0) + 1; m.st.tp = (m.st.tp || 0) + tp; if (m.st.best == null || tp < m.st.best) m.st.best = tp; } }
+  recordRound(g.card || [], g.name || `Guest #${g.id}`, golferKind(g), g.country, g.crs);
+  if (g.mid && !g.ep && !g.away) { const m = S.members.find(x => x.id === g.mid), card = g.card || []; if (m && card.length && card.length === cLen(g.crs)) { const tp = card.reduce((a, b) => a + b, 0) - cPar(g.crs); m.st = m.st || {}; m.st.n = (m.st.n || 0) + 1; m.st.tp = (m.st.tp || 0) + tp; if (m.st.best == null || tp < m.st.best) m.st.best = tp; } }
   if (g.type && !g.ep) { const a = S.typeSat[g.type] = S.typeSat[g.type] || []; a.push(Math.round(sat)); if (a.length > 12) a.shift(); }
   const m = g.mid && S.members.find(m => m.id === g.mid);
-  if (m && !g.ep && (g.card || []).length === S.holes.length && S.holes.length) { const ks = Object.keys(m.at), k = pick(ks); m.at[k] = Math.min(.95, m.at[k] + .004); m.skill = avgSkill(m); }
+  if (m && !g.ep && (g.card || []).length === cLen(g.crs) && S.holes.length) { const ks = Object.keys(m.at), k = pick(ks); m.at[k] = Math.min(.95, m.at[k] + .004); m.skill = avgSkill(m); }
   if (m && !g.ep) { m.sat = clamp(m.sat*.6 + sat*.4, 0, 100); m.rounds = (m.rounds || 0) + 1; const neg = (g.log || []).filter(t => FBK[t] && FBK[t].sent < 0); m.gripe = neg.length ? neg[neg.length - 1] : null; m.lastSat = Math.round(sat); }
-  if (m && S.holes.length && (g.card || []).length === S.holes.length) { const c = cardStats(g); if (m.best == null || c.toPar < m.best) m.best = c.toPar; }
+  if (m && S.holes.length && (g.card || []).length === cLen(g.crs)) { const c = cardStats(g); if (m.best == null || c.toPar < m.best) m.best = c.toPar; }
   if (g.ep) { g.ep.done = true; g.ep.sat = sat; }
   if (g.mp) { g.mp.done[g.side] = true; if (g.mp.done.a && g.mp.done.b) (g.mp.cup ? finishCupMatch(g.mp) : finishMatch(g.mp)); }
 }
@@ -3513,7 +3518,7 @@ function holeOut(g){
   if (g.bladder > 80) { g.sat -= 1.5; if (!text && Math.random() < .45) text = pick(['Where’s the restroom?!', 'Is there a restroom out here?']); }
   if (!text && tz.say && Math.random() < .55) text = tz.say;
   const prev = h; g.hole++; g.strokes = 0;
-  if (g.hole < S.holes.length) {
+  if (g.hole < cEnd(g.crs)) {
     const n = S.holes[g.hole];
     const far = Math.hypot(n.tee.x - prev.pin.x, n.tee.y - prev.pin.y) > 9, cart = !!(nearestPath(prev.pin.x+.5, prev.pin.y+.5) || nearestPath(n.tee.x+.5, n.tee.y+.5) || cartRoute(prev.pin.x+.5, prev.pin.y+.5, n.tee.x+.5, n.tee.y+.5));
     if ((g.mid || g.rented) && !g.ep) { if (cart) g.sat += 1.5; else if (far && !cartsAvail()) { g.sat -= 4; if (!text && Math.random() < .6) text = 'No cart path out here?'; } }
@@ -3541,7 +3546,7 @@ function sim(dt){
   S.dayT += dt; if (S.dayT >= DAY) { S.dayT -= DAY; endDay(); if (!S.active) return; }
   if (S.event) eventStep(dt);
   else if (S.cup) cupStep(dt);
-  if (S.holes.length && !S.cup && (!S.event || S.event.open)) {   // v119: club events leave the course open to the public
+  if (S.holes.length && !S.cup && (!S.event || S.event.open || sideOpen())) {   // v119: club events leave the course open to the public
     S.spawnT -= dt; if (S.spawnT <= 0) { const n = spawn(); S.spawnT = nextInterval()*Math.max(1, n); } rushNote();
     while (S.memberQueue.length && S.memberQueue[0].t <= S.dayT) {
       const q = S.memberQueue.shift(), m = q.away != null ? (((store.saves[q.away] || {}).members) || []).find(x => x.id === q.mid) : S.members.find(m => m.id === q.mid);
@@ -3833,7 +3838,7 @@ function wearSection(){
   if (!S.holes.length) return '';
   const n = S.holes.length, tw = S.holes.reduce((a, h) => a + (h.teeWear || 0), 0)/n, fw = S.holes.reduce((a, h) => a + (h.fwWear || 0), 0)/n, worst = S.holes.reduce((b, h, i) => (h.teeWear || 0) > (S.holes[b].teeWear || 0) ? i : b, 0), cost = 15*n, moved = S.teeMoved === S.day;
   const bar = (l, v) => `<div class="mbar"><span>${l} <b>${Math.round(v)}% worn</b></span><div><i style="width:${Math.round(v)}%;background:${v < 35 ? '#4fbf5a' : v < 60 ? '#e8b93a' : '#e2483d'}"></i></div></div>`;
-  return `<h3 class="sec">Tee and fairway wear</h3>${bar('Tee boxes', tw)}${bar('Fairway divots', fw)}<p class="small muted">Busy days tear up tee boxes and leave divots in the landing areas. Bigger tee boxes spread the wear, your crew repairs some every night, and a superintendent moves tee markers on their own.${tw > 20 ? ` Worst tee: hole ${worst + 1}.` : ''}</p>
+  return `<h3 class="sec">Tee and fairway wear</h3>${bar('Tee boxes', tw)}${bar('Fairway divots', fw)}<p class="small muted">Busy days tear up tee boxes and leave divots in the landing areas. Bigger tee boxes spread the wear, your crew repairs some every night, and a superintendent moves tee markers on their own.${tw > 20 ? ` Worst tee: hole ${holeLabel(worst)}.` : ''}</p>
     <div class="btns"><button class="btn alt sm" data-act="teeMove" ${moved ? 'disabled' : ''}>${moved ? 'Tee markers moved today' : 'Move tee markers (free)'}</button><button class="btn alt sm" data-act="fillDiv" ${fw < 3 ? 'disabled' : ''}>Fill divots (${fmt(cost)})</button></div>`;
 }
 function staffTab0(){
@@ -3952,8 +3957,8 @@ const RATING_CATS = [
 const RATING_W = { design:.22, challenge:.1, beauty:.15, variety:.1, fairness:.1, greens:.1, condition:.1, pace:.05, satisfaction:.08 };
 const beautyCap = b => 2 + b*.4;
 const memberCapStars = mm => mm == null ? 5 : mm < 35 ? 3.5 : mm < 50 ? 4.2 : 5;   // v122: unhappy members hold the rating down   // v117: a bare course can't be a 5-star course (beauty 5 → 4★ max, 7.5 → 5★)
-function courseRatings(){
-  const H = S.holes, n = H.length || 1, avg = f => H.reduce((a,h) => a + f(h), 0)/n;
+function courseRatings(H = S.holes){   // v124: H = one 18's holes for a per-course rating
+  const n = H.length || 1, avg = f => H.reduce((a,h) => a + f(h), 0)/n;
   const r = {};
   r.design = avg(h => h.info.q);
   let pl = 0, over = 0; for (const h of H) if (h.plays >= 3) { pl += h.plays; over += h.strokes - h.info.par*h.plays; }
@@ -3982,15 +3987,19 @@ function courseRatings(){
     r.memberMood = mm; r.satisfaction = (mm == null ? pub : pub*.6 + mm*.4)/10; }   // v122: members' mood counts too
   return r;
 }
+let ratingView = 'club';
 function openRating(){
   if (!S.active) return;
-  const r = courseRatings(), st = S.course.stars;
-  $('ratingTitle').textContent = `Course rating ★ ${st.toFixed(1)}`;
+  const two = hasB() && S.course.crs, rv = two && ratingView !== 'club' && S.course.crs[ratingView] ? ratingView : 'club', cc = rv === 'club' ? S.course : S.course.crs[rv];
+  const r = rv === 'club' ? courseRatings() : cc.r, st = cc.stars;
+  $('ratingTitle').textContent = two ? (rv === 'club' ? `Club rating ★ ${st.toFixed(1)}` : `${cName(rv)} ★ ${st.toFixed(1)}`) : `Course rating ★ ${st.toFixed(1)}`;
   const weakest = RATING_CATS.filter(([k]) => S.holes.length).slice().sort((a,b) => r[a[0]] - r[b[0]]).slice(0, 2);
   const tip = k => k === 'challenge' ? (r.overPar < .8 ? 'Too easy: add bunkers and water near landing areas.' : 'Too hard: widen fairways and pull hazards back from landing areas.') : RATING_CATS.find(c => c[0] === k)[2];
   let h = `<p class="small muted">Your star rating blends these scores. Hole design counts the most. Better ratings bring more golfers, members and tournament invitations.</p>`;
-  if (S.course.r && S.course.r.memberMood != null && memberCapStars(S.course.r.memberMood) < 5 && S.course.raw > memberCapStars(S.course.r.memberMood)) h += `<div style="background:rgba(226,72,61,.12);border:1px solid rgba(226,72,61,.45);border-radius:12px;padding:10px;margin:6px 0"><b>😠 Unhappy members are holding you to ★ ${memberCapStars(S.course.r.memberMood).toFixed(1)}</b> (member mood ${Math.round(S.course.r.memberMood)}/100). Give them what they expect: restrooms, benches, food and drinks. ${fixBtn('members')}</div>`;
-  if (S.course.raw != null && S.course.raw > st + .05) h += `<div style="background:rgba(232,185,58,.16);border:1px solid rgba(232,185,58,.5);border-radius:12px;padding:10px;margin:6px 0"><b>🌸 Beauty is holding you to ★ ${st.toFixed(1)}</b> (you'd be ★ ${S.course.raw.toFixed(1)}). A course needs beauty ${((Math.min(5, S.course.raw) - 2)/.4).toFixed(1)} for that. Plant flowers and shrubs by tees and greens and put benches by the tees. ${fixBtn('paint:flowers')} ${fixBtn('build:f_bench')}</div>`;
+  if (two) h = `<div class="sortrow" style="margin:0 0 6px">${[['club', `🏆 Club ★${S.course.stars.toFixed(1)}`], ...['A', 'B'].filter(c => S.course.crs[c]).map(c => [c, `⛳ ${esc(cName(c))} ★${S.course.crs[c].stars.toFixed(1)}`])].map(([k, l]) => `<button class="chip${rv === k ? ' on' : ''}" data-rview="${k}">${l}</button>`).join('')}</div>` +
+    `<p class="small muted">${rv === 'club' ? `Your club rating covers all ${S.holes.length} holes on both 18s. It's the one that brings golfers, members and invitations. Tap an 18 to see how it rates on its own.` : `How ${esc(cName(rv))} (holes 1${rv} to ${cLen(rv)}${rv}) rates on its own. Pace, condition and golfer happiness are shared by the whole club.`}</p>`;
+  if (rv === 'club' && S.course.r && S.course.r.memberMood != null && memberCapStars(S.course.r.memberMood) < 5 && S.course.raw > memberCapStars(S.course.r.memberMood)) h += `<div style="background:rgba(226,72,61,.12);border:1px solid rgba(226,72,61,.45);border-radius:12px;padding:10px;margin:6px 0"><b>😠 Unhappy members are holding you to ★ ${memberCapStars(S.course.r.memberMood).toFixed(1)}</b> (member mood ${Math.round(S.course.r.memberMood)}/100). Give them what they expect: restrooms, benches, food and drinks. ${fixBtn('members')}</div>`;
+  if (cc.raw != null && cc.raw > st + .05) h += `<div style="background:rgba(232,185,58,.16);border:1px solid rgba(232,185,58,.5);border-radius:12px;padding:10px;margin:6px 0"><b>🌸 Beauty is holding you to ★ ${st.toFixed(1)}</b> (you'd be ★ ${S.course.raw.toFixed(1)}). A course needs beauty ${((Math.min(5, S.course.raw) - 2)/.4).toFixed(1)} for that. Plant flowers and shrubs by tees and greens and put benches by the tees. ${fixBtn('paint:flowers')} ${fixBtn('build:f_bench')}</div>`;
   if (!S.holes.length) h += `<p class="muted">Build a hole to get rated.</p>`;
   else h += RATING_CATS.map(([k, label]) => { const v = r[k];
     const note = k === 'beauty' ? `natural ${r.bNat.toFixed(1)}/2.5 · flowers ${r.bPlant.toFixed(1)}/3 · benches ${r.bAmen.toFixed(1)}/1.5 · features ${r.bExtra.toFixed(1)}/2 · grounds ${r.bClub.toFixed(1)}/1` : k === 'challenge' ? `${r.challengeLabel}, ${r.overPar >= 0 ? '+' : ''}${r.overPar.toFixed(1)} a hole` : k === 'pace' ? `about ${Math.floor(r.paceMin/60)}h ${r.paceMin % 60}m for 18` : k === 'condition' ? `${Math.round(condScore())}%` : '';
@@ -3998,6 +4007,7 @@ function openRating(){
     `<div class="btns" style="margin:8px 0"><button class="btn alt" id="happyBtn">😊 Tips to make golfers happier</button></div>` + `<h3 class="sec">How to improve</h3>` + weakest.map(([k, label]) => `<p class="small"><b>${label}:</b> ${tip(k)}</p>`).join('') +
     (S.facilities.length ? `<p class="small muted">Facilities add ${Math.min(.3, new Set(S.facilities.map(f => f.type)).size*.05).toFixed(2)} stars on top.</p>` : '');
   $('ratingBody').innerHTML = h; $('rating').classList.remove('hidden');
+  $('ratingBody').querySelectorAll('[data-rview]').forEach(b => b.onclick = () => { ratingView = b.dataset.rview; openRating(); });
   const hb = $('happyBtn'); if (hb) hb.onclick = () => { $('rating').classList.add('hidden'); openScores(); scView = { mode:'fb' }; renderScores(); };
 }
 $('ratingClose').addEventListener('click', () => $('rating').classList.add('hidden'));
@@ -4016,23 +4026,24 @@ function recordHole(i, sc, name, kind){
   const R = S.records, h = S.holes[i]; if (!h) return;
   const cur = R.holes[i];
   if (!cur || cur.par !== h.info.par || sc < cur.best) R.holes[i] = { best:sc, par:h.info.par, name, kind, day:S.day };
-  if (sc === 1) { R.aces.unshift({ name, hole:i+1, day:S.day, kind }); if (R.aces.length > 25) R.aces.pop(); toast(`⛳ Hole in one by ${name} on hole ${i+1}!`, 3000); }
+  if (sc === 1) { R.aces.unshift({ name, hole:holeLabel(i), day:S.day, kind }); if (R.aces.length > 25) R.aces.pop(); toast(`⛳ Hole in one by ${name} on hole ${holeLabel(i)}!`, 3000); }
 }
-function recordRound(card, name, kind, country){
-  const n = S.holes.length; if (!n || card.length !== n) return null;
-  const par = S.holes.reduce((a,h) => a + h.info.par, 0), tot = card.reduce((a,b) => a+b, 0), toPar = tot - par, cur = S.records.rounds[n];
-  if (!cur || toPar < cur.toPar) { S.records.rounds[n] = { toPar, total:tot, name, kind, country, day:S.day }; if (cur) toast(`🏆 New course record! ${name} shot ${toParStr(toPar)}.`, 3200); return { toPar, beat: !!cur }; }
+function recordRound(card, name, kind, country, c){
+  const n = cLen(c), k = rKey(c); if (!n || card.length !== n) return null;
+  const par = cPar(c), tot = card.reduce((a,b) => a+b, 0), toPar = tot - par, cur = S.records.rounds[k];
+  if (!cur || toPar < cur.toPar) { S.records.rounds[k] = { toPar, total:tot, name, kind, country, day:S.day }; if (cur) toast(`🏆 New course record! ${name} shot ${toParStr(toPar)}.`, 3200); return { toPar, beat: !!cur }; }
   return null;
 }
 function recordBook(){
-  const R = S.records, n = S.holes.length, cr = R.rounds[n];
+  const R = S.records, n = nA(), cr = R.rounds[n], bk = hasB() ? rKey('B') : null, crB = bk && R.rounds[bk];
   let h = `<h3 class="sec" style="margin-top:4px">📖 Record book</h3>`;
-  h += cr ? `<div class="recbox"><span class="small muted">Course record, ${n} hole${n === 1 ? '' : 's'}</span><b>${toParStr(cr.toPar)} (${cr.total})</b><span class="small">${esc((cr.country ? flagOf(cr.country) + ' ' : '') + cr.name)}, ${esc(cr.kind)}, day ${cr.day}</span></div>`
+  if (bk) h += crB ? `<div class="recbox"><span class="small muted">${esc(cName('B'))} record, ${cLen('B')} hole${cLen('B') === 1 ? '' : 's'}</span><b>${toParStr(crB.toPar)} (${crB.total})</b><span class="small">${esc((crB.country ? flagOf(crB.country) + ' ' : '') + crB.name)}, ${esc(crB.kind)}, day ${crB.day}</span></div>` : `<p class="small muted">No complete rounds on ${esc(cName('B'))} yet.</p>`;
+  h += cr ? `<div class="recbox"><span class="small muted">${bk ? esc(cName('A')) + ' record' : 'Course record'}, ${n} hole${n === 1 ? '' : 's'}</span><b>${toParStr(cr.toPar)} (${cr.total})</b><span class="small">${esc((cr.country ? flagOf(cr.country) + ' ' : '') + cr.name)}, ${esc(cr.kind)}, day ${cr.day}</span></div>`
     : `<p class="small muted">No complete rounds on your ${n}-hole layout yet. The first full round sets the course record.</p>`;
-  const olds = Object.keys(R.rounds).map(Number).filter(k => k !== n).sort((a,b) => b-a);
+  const olds = Object.keys(R.rounds).map(Number).filter(k => !isNaN(k) && k !== n).sort((a,b) => b-a);
   if (olds.length) h += `<p class="small muted">Older layouts: ${olds.map(k => `${k} holes ${toParStr(R.rounds[k].toPar)} by ${esc(R.rounds[k].name)}`).join(', ')}.</p>`;
   if (S.holes.length) h += `<table><thead><tr><th>Hole</th><th>Par</th><th>Best</th><th>Held by</th></tr></thead><tbody>${S.holes.map((hl,i) => { const r = R.holes[i]; const ok = r && r.par === hl.info.par;
-    return `<tr><td>${i+1}</td><td>${hl.info.par}</td><td>${ok ? `<b class="${r.best < hl.info.par ? 'under' : ''}">${r.best}</b>` : '–'}</td><td class="small">${ok ? esc(r.name) + ', day ' + r.day : ''}</td></tr>`; }).join('')}</tbody></table>`;
+    return `<tr><td>${holeLabel(i)}</td><td>${hl.info.par}</td><td>${ok ? `<b class="${r.best < hl.info.par ? 'under' : ''}">${r.best}</b>` : '–'}</td><td class="small">${ok ? esc(r.name) + ', day ' + r.day : ''}</td></tr>`; }).join('')}</tbody></table>`;
   h += `<h3 class="sec">Holes in one</h3>` + (R.aces.length ? R.aces.map(a => `<div class="spread small"><span>⛳ ${esc(a.name)}, hole ${a.hole}</span><span class="muted">Day ${a.day}</span></div>`).join('') : '<p class="small muted">None yet. Short par 3s give golfers the best chance.</p>');
   h += `<h3 class="sec">Champions</h3>`;
   return h;
@@ -4492,18 +4503,44 @@ function facModel(f){
 }
 
 // ---------- building ----------
+// v123: a second 18. Every hole lives in S.holes, the A holes first and then the B holes (h.c === 'B').
+// Holes are labelled 1A–18A and 1B–18B once a B hole exists; a club with one course still shows 1–18.
+const isBh = h => !!h && h.c === 'B';
+function nA(){ let n = 0; for (const h of S.holes) if (h.c !== 'B') n++; return n; }
+function hasB(){ return S.holes.some(isBh); }
+function cStart(c){ return c === 'B' ? nA() : 0; }
+function cEnd(c){ return c === 'B' ? S.holes.length : nA(); }
+function cLen(c){ return cEnd(c) - cStart(c); }
+function cHoles(c){ return S.holes.slice(cStart(c), cEnd(c)); }
+function cPar(c){ return cHoles(c).reduce((a, h) => a + h.info.par, 0); }
+function crsOf(i){ return isBh(S.holes[i]) ? 'B' : 'A'; }
+function holeLabel(i){ if (!hasB()) return String(i + 1); const a = nA(); return i < a ? (i + 1) + 'A' : (i - a + 1) + 'B'; }
+const B_STARS = 4;
+function bUnlocked(){ return hasB() || (nA() >= 18 && S.course.stars >= B_STARS); }
+function buildCrs(){ return nA() < 18 || !bUnlocked() ? 'A' : 'B'; }
+function bOpen(){ return cLen('B') >= 9; }   // the public starts playing the B holes once there are 9 of them
+function pickCrs(grp){ if (S.event && !S.event.open) return evC() === 'B' ? 'A' : 'B'; if (!bOpen()) return 'A'; const pB = cLen('B')/S.holes.length, r = grp ? (Math.imul(grp, 2654435761) >>> 0)/4294967296 : Math.random(); return r < pB ? 'B' : 'A'; }
+function rKey(c){ return c === 'B' ? 'B' + cLen('B') : cLen('A'); }   // course-record key
+const rN = () => Math.max(nA(), S.holes.length - nA());   // holes in one round
+// v124: names for the two 18s, the event's 18, and which 18 stays open while the other hosts a closed event
+const cName = c => ((S.cnames || {})[c] || '').trim() || (c === 'B' ? 'Second 18' : 'First 18');
+const evC = () => (S.event && S.event.crs) || 'A';
+const sideOpenFor = c => c === 'B' ? nA() >= 9 : bOpen();
+const sideOpen = () => !!S.event && !S.event.open && sideOpenFor(evC());
+const reqHoles = t => ((t && t.reqs || []).find(r => r[0] === 'holes') || [0, 1])[1];
+const crsOkFor = (t, c) => c !== 'B' || (bOpen() && cLen('B') >= reqHoles(t));
 function removeHole(i){
-  S.holes.splice(i, 1); S.records.holes.splice(i, 1);
+  const lbl = holeLabel(i); S.holes.splice(i, 1); S.records.holes.splice(i, 1);
   for (const g of S.golfers) {
     if (g.leaving) continue;
     if (g.hole > i) g.hole--;
     else if (g.hole === i) {
       g.fl = null; g.strokes = 0;
-      if (i < S.holes.length) { setGolferTee(g, S.holes[i]); g.toTee = true; g.state = 'walk'; }
+      if (i < cEnd(g.crs)) { setGolferTee(g, S.holes[i]); g.toTee = true; g.state = 'walk'; }
       else goHome(g);
     }
   }
-  toast(`Hole ${i+1} removed`);
+  toast(`Hole ${lbl} removed`);
 }
 let warnedCash = false;
 // Smooth: move a tile one level toward the average of its dry neighbors. Level: match the height where the stroke began.
@@ -4562,7 +4599,7 @@ function doglegTap(x, y){
   if (!ownedAt(x, y)) return notOwned();
   const cx = x+.5, cy = y+.5;
   const hb = S.holes.findIndex(h => h.bend && Math.hypot(h.bend.x+.5-cx, h.bend.y+.5-cy) < 1);
-  if (hb >= 0) { checkpoint(); S.holes[hb].bend = null; recompute(); terrainDirty = true; toast(`Hole ${hb+1} is straight again. Plays ${S.holes[hb].info.plays} yards.`); updateHint(); return; }
+  if (hb >= 0) { checkpoint(); S.holes[hb].bend = null; recompute(); terrainDirty = true; toast(`Hole ${holeLabel(hb)} is straight again. Plays ${S.holes[hb].info.plays} yards.`); updateHint(); return; }
   let best = -1, bd = 3.5;
   S.holes.forEach((h,i) => { const r = routeOf(h);
     for (let k=1; k<r.length; k++) { const a = r[k-1], b = r[k], vx = b.x-a.x, vy = b.y-a.y, l2 = vx*vx + vy*vy || 1, t = clamp(((cx-a.x)*vx + (cy-a.y)*vy)/l2, 0, 1), d = Math.hypot(a.x + vx*t - cx, a.y + vy*t - cy); if (d < bd) { bd = d; best = i; } } });
@@ -4575,14 +4612,14 @@ function doglegTap(x, y){
   const nb = h.bend; h.bend = old; checkpoint(); h.bend = nb;
   S.money -= TOOLS.dogleg.cost; book('build', -TOOLS.dogleg.cost); spend(TOOLS.dogleg.cost);
   recompute(); terrainDirty = true;
-  toast(h.info.dog ? `Hole ${best+1} now doglegs ${h.info.dog}. Par ${h.info.par}, plays ${h.info.plays} yards.` : `Bend added to hole ${best+1}. Move it farther off the straight line for a real dogleg.`, 2600);
+  toast(h.info.dog ? `Hole ${holeLabel(best)} now doglegs ${h.info.dog}. Par ${h.info.par}, plays ${h.info.plays} yards.` : `Bend added to hole ${holeLabel(best)}. Move it farther off the straight line for a real dogleg.`, 2600);
   updateHint();
 }
 let hist = [], future = [], curAct = null;
-function snap(){ return { g:G.slice(), e:E.slice(), br:BR.slice(), fac:S.facilities.map(f => ({ ...f })), holes:S.holes.map(h => ({ tee:{ ...h.tee }, pin:{ ...h.pin }, bend:h.bend ? { ...h.bend } : null, plays:h.plays, strokes:h.strokes, gshape:h.gshape, grot:h.grot, stadium:h.stadium, contour:h.contour, island:h.island })), spans:(S.bridges || []).map(b => ({ ...b })) }; }
+function snap(){ return { g:G.slice(), e:E.slice(), br:BR.slice(), fac:S.facilities.map(f => ({ ...f })), holes:S.holes.map(h => ({ tee:{ ...h.tee }, pin:{ ...h.pin }, bend:h.bend ? { ...h.bend } : null, plays:h.plays, strokes:h.strokes, gshape:h.gshape, grot:h.grot, stadium:h.stadium, contour:h.contour, island:h.island, c:h.c })), spans:(S.bridges || []).map(b => ({ ...b })) }; }
 function restore(sn){
-  G.set(sn.g); E.set(sn.e); BR.set(sn.br); S.facilities = sn.fac.map(f => ({ ...f })); S.holes = sn.holes.map(h => ({ tee:{ ...h.tee }, pin:{ ...h.pin }, bend:h.bend ? { ...h.bend } : null, plays:h.plays, strokes:h.strokes, gshape:h.gshape, grot:h.grot, stadium:h.stadium, contour:h.contour, island:h.island })); S.bridges = (sn.spans || []).map(b => ({ ...b }));
-  for (const g of S.golfers) if (!g.leaving && g.hole >= S.holes.length) goHome(g);
+  G.set(sn.g); E.set(sn.e); BR.set(sn.br); S.facilities = sn.fac.map(f => ({ ...f })); S.holes = sn.holes.map(h => ({ tee:{ ...h.tee }, pin:{ ...h.pin }, bend:h.bend ? { ...h.bend } : null, plays:h.plays, strokes:h.strokes, gshape:h.gshape, grot:h.grot, stadium:h.stadium, contour:h.contour, island:h.island, c:h.c })); S.bridges = (sn.spans || []).map(b => ({ ...b }));
+  for (const g of S.golfers) if (!g.leaving && g.hole >= cEnd(g.crs)) goHome(g);
   S.pendingTee = null; terrainDirty = true; recompute(); saveGame(); updateHint(); updateHUD();
 }
 function checkpoint(){
@@ -4613,8 +4650,10 @@ function holeTap(x, y){
   if (!ownedAt(x, y)) return notOwned();
   if (!S.pendingTee) {
     if (t === T.WATER || t === T.HOUSE || t === T.ROCK) return toast('Tees can’t go on water, rocks or the clubhouse');
-    if (S.holes.length >= 18) return toast('18 holes is the limit');
-    { const need = holeGate(S.holes.length); if (need.length) return toast(`Before hole ${S.holes.length + 1}, your golfers need ${need.join(', ')}.`, 4200); }
+    { const bc = buildCrs(), nc = cLen(bc), nl = bc === 'B' ? (nc + 1) + 'B' : hasB() ? (nc + 1) + 'A' : String(nc + 1);   // v123
+      if (nc >= 18) return toast(bc === 'B' ? '36 holes is the limit' : nA() >= 18 && !isPar3() ? `18 holes is full. Reach ★${B_STARS.toFixed(1)} to open a second 18 (holes 1B to 18B).` : '18 holes is the limit', 4200);
+      if (isPar3() && bc === 'B') return toast('18 holes is the limit');
+      const need = holeGate(nc, bc); if (need.length) return toast(`Before hole ${nl}, your golfers need ${need.join(', ')}.`, 4200); }
     S.pendingTee = { x, y }; updateHint(); return;
   }
   const tee = S.pendingTee;
@@ -4629,37 +4668,42 @@ function holeTap(x, y){
   if (S.money < cost) return toast(`This hole costs ${fmt(cost)}. You have ${fmt(S.money)}.`);
   checkpoint(); S.money -= cost; book('build', -cost); spend(cost);
   setTile(tee.x, tee.y, T.TEE); for (const [gx,gy] of greens) setTile(gx, gy, T.GREEN);
-  const h = { tee, pin:{ x, y }, plays:0, strokes:0, contour:'flat' }; S.holes.push(h);
+  const bc = buildCrs(), firstB = bc === 'B' && !hasB(), h = { tee, pin:{ x, y }, plays:0, strokes:0, contour:'flat', c:bc }; S.holes.push(h);
+  if (bc === 'A') for (let k = S.holes.length - 1; k > 0 && isBh(S.holes[k - 1]); k--) swapHoles(k - 1, k);   // A holes stay ahead of the B holes
+  const hi = S.holes.indexOf(h);
   S.pendingTee = null; terrainDirty = true; recompute();
   const m0 = S.money; reshapeGreen(h, 'oval', false, true); const gc = m0 - S.money;
-  toast(`Hole ${S.holes.length}: par ${h.info.par}, ${h.info.yards} yards. Cost ${fmt(cost + gc)} with a full-size green.`);
-  updateHint(); checkGoals(); FLY_NEW = S.holes.length - 1; openGreenPick(S.holes.length - 1);
+  toast(firstB ? `⛳ Hole 1B: your second 18 is under way! Your first 18 is now holes 1A to 18A. The public starts playing the B holes once there are 9.` : `Hole ${holeLabel(hi)}: par ${h.info.par}, ${h.info.yards} yards. Cost ${fmt(cost + gc)} with a full-size green.`, firstB ? 5200 : undefined);
+  updateHint(); checkGoals(); FLY_NEW = hi; openGreenPick(hi);
 }
 
 // ---------- play mode ----------
-const P = { hole:0, strokes:0, bx:0, by:0, scores:[], fl:null, drag:null, busy:false, coins:0, paid:false, aim:0, club:0, meter:{ phase:'idle', v:0, power:0 }, overview:false, camInit:false };
+const P = { hole:0, crs:'A', c0:0, cn:0, strokes:0, bx:0, by:0, scores:[], fl:null, drag:null, busy:false, coins:0, paid:false, aim:0, club:0, meter:{ phase:'idle', v:0, power:0 }, overview:false, camInit:false };
 const LIENAME = { [T.ROUGH]:'rough', [T.FAIR]:'fairway', [T.GREEN]:'green', [T.TEE]:'tee box', [T.SAND]:'bunker', [T.TREES]:'trees', [T.PATH]:'cart path', [T.POT]:'pot bunker', [T.GBUNK]:'grass-faced bunker', [T.WASTE]:'waste area', [T.FCUT]:'first cut', [T.DEEP]:'deep rough', [T.FESCUE]:'fescue', [T.SHRUB]:'shrubs' };
 function startRound(opts = {}){
   if (opts instanceof Event) {
     if (S.mode === 'play' && P.ev) return toast('This is your event round, so it can’t be restarted.');
-    opts = S.mode === 'play' && P.single != null ? { single:P.single } : S.mode === 'play' && P.match ? { match:{ ...P.match, opp:[], res:[], up:0, over:false, recorded:false }, partner:P.partner, teamSolo:P.teamSolo } : S.mode === 'play' && P.partner ? { partner:P.partner, teamSolo:P.teamSolo } : {};
+    opts = S.mode === 'play' && P.single != null ? { single:P.single } : S.mode === 'play' && P.match ? { match:{ ...P.match, opp:[], res:[], up:0, over:false, recorded:false }, partner:P.partner, teamSolo:P.teamSolo } : S.mode === 'play' && P.partner ? { partner:P.partner, teamSolo:P.teamSolo } : S.mode === 'play' ? { crs:P.crs } : {};
   }
   if (S.event && !opts.ev) return toast('Wait for the event to finish before playing a round');
   P.single = opts.single != null && S.holes[opts.single] ? opts.single : null;   // v118: play one hole to test it
   P.ev = opts.ev || null; P.match = opts.match || null; P.teamSolo = !!opts.teamSolo; P.partner = opts.partner || null; P.team = [];
   if (!S.holes.length) return toast('Build a hole first');
-  screenWipe(P.ev ? 'Your event round' : P.match ? 'Match play' : P.single != null ? `Test hole ${P.single + 1}` : 'Hole 1', 'golf');
+  const plain = P.single == null && !P.ev && !P.match && !P.partner && !S.visit;   // v123: pick which 18
+  if (plain && !opts.crs && hasB() && nA()) { if (S.mode === 'play') endRound(); return holeCard('Which 18?', ['A', 'B'].map(c => `${cName(c)}: holes 1${c} to ${cLen(c)}${c}, par ${cPar(c)}${S.course.crs && S.course.crs[c] ? `, ★${S.course.crs[c].stars.toFixed(1)}` : ''}.`).join(' '), [['crs:A', `⛳ ${esc(cName('A'))}`], ['crs:B', `⛳ ${esc(cName('B'))}`], ['keep', 'Cancel', true]]); }
+  P.crs = P.single != null ? crsOf(P.single) : P.ev ? evC() : plain && opts.crs === 'B' && cLen('B') ? 'B' : nA() ? 'A' : 'B'; P.c0 = cStart(P.crs); P.cn = cLen(P.crs);
+  screenWipe(P.ev ? 'Your event round' : P.match ? 'Match play' : P.single != null ? `Test hole ${holeLabel(P.single)}` : 'Hole ' + holeLabel(P.c0), 'golf');
   S.mode = 'play'; S.speed = 0; updateSpeed(); S.pendingTee = null; S.tray = null; P.overview = false; $('playUI').classList.remove('hidden'); $('stage').classList.add('playing');
   P.scores = []; P.fl = null; P.drag = null; P.coins = 0; P.paid = false;
   $('goals').classList.add('hidden'); $('round').classList.add('hidden');
-  buildTools(); teeUp(P.single ?? 0);
+  buildTools(); teeUp(P.single ?? P.c0);
 }
 let playTipShown = false;
 function teeUp(i){
   applyBag();
   const h = S.holes[i]; P.hole = i; P.strokes = 0; P.divot = false; P.bx = h.tee.x+.5; P.by = h.tee.y+.5; P.busy = false; P.fl = null; P.camInit = false; resetShot();
-  if (!document.body.classList.contains('playmode')) toast(`Hole ${i+1}: par ${h.info.par}, ${h.info.plays} yards${h.info.dog ? ', dogleg ' + h.info.dog : ''}`); updateHint();
-  if (i === 0 && document.body.classList.contains('playmode')) {   // caddie tips were removed (v95); one short line instead
+  if (!document.body.classList.contains('playmode')) toast(`Hole ${holeLabel(i)}: par ${h.info.par}, ${h.info.plays} yards${h.info.dog ? ', dogleg ' + h.info.dog : ''}`); updateHint();
+  if (i === P.c0 && document.body.classList.contains('playmode')) {   // caddie tips were removed (v95); one short line instead
     const ch = S.visit && S.visit.chal, o = store.opts = store.opts || {}, how = !o.howSeen ? ' Hold Swing, let go at the white line, then tap on the gold line.' : '';
     const ctx = ch && ch.kind === 'cup' ? `Cup Day, session ${(ch.cupK || 0) + 1} of 3 (${CUP_PLAN[ch.cupK || 0].name})${P.partner ? ` with ${P.partner.name}` : ''}.` : ch && ch.kind === 'bb' ? `Best ball with ${P.partner ? P.partner.name : 'your partner'}.` : ch && ch.kind === 'team' ? `Team match vs ${(ch.fromTeam && ch.fromTeam.name) || ch.fromName}.` : ch && ch.mode === 'answer' ? `${ch.fromName} shot ${ch.card.reduce((a, b) => a + b, 0)}. Beat it!` : ch ? 'Challenge round: set the score to beat.' : S.visit ? `Welcome to ${S.visit.club}.` : '';
     if (ctx || how) { toast((ctx + how).trim(), how ? 4200 : 2600); o.howSeen = true; saveStore(); }
@@ -4953,8 +4997,8 @@ function updatePlayUI(){
   const mp = $('markPow'), ma = $('markAcc');
   if (P.lastPow != null) { mp.style.bottom = Y(P.lastPow); mp.classList.remove('hidden'); } else mp.classList.add('hidden');
   if (P.lastAcc != null) { ma.style.bottom = Y(P.lastAcc); ma.classList.toggle('miss', Math.abs(P.lastAcc) > (P.lastSw || sw)/2); ma.classList.remove('hidden'); } else ma.classList.add('hidden');
-  { const done = P.scores.length, par = P.single != null ? (done ? S.holes[P.single].info.par : 0) : S.holes.slice(0, done).reduce((a, h) => a + h.info.par, 0), tot = P.scores.reduce((a, b) => a + b, 0), tp = tot - par;
-    $('liveScore').innerHTML = P.match ? `<b>Hole ${P.hole + 1}</b> · vs ${esc(P.match.name.split(' ')[0])} · <b>${P.match.stroke ? strokeShort(P.match) : matchTxt(P.match.up)}</b> <span class="lsi">📋</span>` : `${S.visit ? `<span class="lsvis">${S.visit.ai ? esc(S.visit.ai.initials) : esc(S.visit.ownerName.split(' ')[0]) + '’s'}</span> · ` : ''}<b>Hole ${P.hole + 1}</b> · ${done ? `<span class="${tp < 0 ? 'under' : tp > 0 ? 'over' : ''}">${toParStr(tp)}</span> thru ${done}` : 'E'} · Stroke ${P.strokes + (P.fl ? 0 : 1)} <span class="lsi">📋</span>`; }
+  { const done = P.scores.length, par = P.single != null ? (done ? S.holes[P.single].info.par : 0) : S.holes.slice(P.c0, P.c0 + done).reduce((a, h) => a + h.info.par, 0), tot = P.scores.reduce((a, b) => a + b, 0), tp = tot - par;
+    $('liveScore').innerHTML = P.match ? `<b>Hole ${holeLabel(P.hole)}</b> · vs ${esc(P.match.name.split(' ')[0])} · <b>${P.match.stroke ? strokeShort(P.match) : matchTxt(P.match.up)}</b> <span class="lsi">📋</span>` : `${S.visit ? `<span class="lsvis">${S.visit.ai ? esc(S.visit.ai.initials) : esc(S.visit.ownerName.split(' ')[0]) + '’s'}</span> · ` : ''}<b>Hole ${holeLabel(P.hole)}</b> · ${done ? `<span class="${tp < 0 ? 'under' : tp > 0 ? 'over' : ''}">${toParStr(tp)}</span> thru ${done}` : 'E'} · Stroke ${P.strokes + (P.fl ? 0 : 1)} <span class="lsi">📋</span>`; }
   { const PY = v => (clamp(v, 0, 1.1)/1.1*100).toFixed(2) + '%', AX = v => ((ACC_A - clamp(v, -ACC_A, ACC_A))/(2*ACC_A)*100).toFixed(2) + '%';
     const pw = m.phase === 'power' ? m.v : m.phase === 'acc' ? m.power : (P.lastPow ?? 0), dPin = Math.hypot(p.x - P.bx, p.y - P.by), need = (c.putter ? puttLineFt()/PFT : dPin)/Math.max(.1, clubMaxP());
     $('smFill').style.height = PY(pw); $('smFill').classList.toggle('red', pw > 1);
@@ -5055,18 +5099,18 @@ function holeOutP(){
   const pNote = pc != null ? ` ${P.partner.name.split(' ')[0]} made ${pc}${pc < P.strokes ? `, so the team scores ${ts}` : ''}.` : '';
   if (pNote && !(P.match && !P.match.over)) mNote = pNote;
   if (P.match && !P.match.over) {
-    const mm = P.match, m = S.members.find(x => x.id === mm.mid) || { skill:.5 }, os = mm.ghost ? (mm.ghost[P.hole] ?? h.info.par + 2) : oppScore(m, h), r = ts < os ? 1 : ts > os ? -1 : 0, left = S.holes.length - P.scores.length;
+    const mm = P.match, m = S.members.find(x => x.id === mm.mid) || { skill:.5 }, os = mm.ghost ? (mm.ghost[P.hole] ?? h.info.par + 2) : oppScore(m, h), r = ts < os ? 1 : ts > os ? -1 : 0, left = P.cn - P.scores.length;
     mm.opp.push(os); mm.res.push(r); mm.up += r; if ((!mm.stroke && Math.abs(mm.up) > left) || !left) mm.over = true;
     if (mm.stroke) mNote = ` ${mm.name.split(' ')[0]} made ${os}. ${strokeTxt(mm)}.`; else
     mNote = `${pNote} ${pc != null ? 'They' : mm.name.split(' ')[0]} made ${os}: ${r > 0 ? 'you win the hole!' : r < 0 ? 'they win the hole.' : 'halved.'} ${mm.over && left ? (mm.up > 0 ? `You win the match ${mm.up}&${left}!` : `${mm.name.split(' ')[0]} wins the match ${-mm.up}&${left}.`) : matchTxt(mm.up) + '.'}`;
   }
-  toast(`${P.puttNote || ''}${name} ${P.strokes} on hole ${P.hole+1}.${c ? ` +${c} 🪙` : ''}${mNote}`, mNote ? 3800 : 2600); P.puttNote = '';
-  setTimeout(() => { if (S.mode !== 'play') return; if (P.single != null) return holeTestDone(P.single, P.strokes); if (P.hole + 1 < S.holes.length && !(P.match && P.match.over)) teeUp(P.hole + 1); else showCard(); }, mNote ? 2600 : 1500);
+  toast(`${P.puttNote || ''}${name} ${P.strokes} on hole ${holeLabel(P.hole)}.${c ? ` +${c} 🪙` : ''}${mNote}`, mNote ? 3800 : 2600); P.puttNote = '';
+  setTimeout(() => { if (S.mode !== 'play') return; if (P.single != null) return holeTestDone(P.single, P.strokes); if (P.hole + 1 < P.c0 + P.cn && !(P.match && P.match.over)) teeUp(P.hole + 1); else showCard(); }, mNote ? 2600 : 1500);
 }
 function showCard(){
-  if (P.single != null) { if (P.scores.length) return holeTestDone(P.single, P.scores[0]); return toast(`Test hole ${P.single + 1}: par ${S.holes[P.single].info.par}, ${P.strokes} stroke${P.strokes === 1 ? '' : 's'} so far.`); }
-  const done = P.scores.length, par = S.holes.slice(0, done).reduce((a,h) => a + h.info.par, 0), tot = P.scores.reduce((a,b) => a+b, 0), d = tot - par;
-  const finished = done === S.holes.length || !!(P.match && P.match.over);
+  if (P.single != null) { if (P.scores.length) return holeTestDone(P.single, P.scores[0]); return toast(`Test hole ${holeLabel(P.single)}: par ${S.holes[P.single].info.par}, ${P.strokes} stroke${P.strokes === 1 ? '' : 's'} so far.`); }
+  const done = P.scores.length, par = S.holes.slice(P.c0, P.c0 + done).reduce((a,h) => a + h.info.par, 0), tot = P.scores.reduce((a,b) => a+b, 0), d = tot - par;
+  const finished = done === P.cn || !!(P.match && P.match.over);
   $('roundAgain').textContent = P.match ? '⚔️ Rematch' : 'Play again';
   $('roundTitle').textContent = P.match ? (P.match.over ? 'Match over' : `Match vs ${P.match.name}`) : finished ? 'Round complete' : 'Scorecard';
   $('roundText').textContent = !done ? 'No holes finished yet.' : `${finished ? 'You shot' : 'Through ' + done + (done === 1 ? ' hole' : ' holes') + ', you’re at'} ${tot} on par ${par}, ${d === 0 ? 'even par' : d > 0 ? d + ' over' : (-d) + ' under'}.`;
@@ -5088,13 +5132,13 @@ function showCard(){
   }
   let run = 0;
   const cell = (sc, par) => { if (sc == null) return '–'; const df = sc - par, cls = sc === 1 ? 'sc-ace' : df <= -2 ? 'sc-eagle' : df === -1 ? 'sc-birdie' : df === 1 ? 'sc-bogey' : df >= 2 ? 'sc-dbl' : ''; return `<span class="sc ${cls}">${sc}</span>`; };
-  const cr = S.records && S.records.rounds[S.holes.length], best = S.pro.bestRounds && S.pro.bestRounds[S.holes.length];
+  const rk = rKey(P.crs), cr = S.records && S.records.rounds[rk], best = S.pro.bestRounds && S.pro.bestRounds[rk];
   $('roundTable').innerHTML = `<div class="cmp">${cr ? `<span>🏆 Course record <b>${toParStr(cr.toPar)}</b> (${esc(cr.name)})</span>` : '<span>🏆 No course record yet</span>'}${best != null ? `<span>⭐ ${esc(S.pro.name)}’s best <b>${toParStr(best)}</b></span>` : ''}</div>` +
     `<table class="scoretbl"><thead><tr><th>Hole</th><th>Par</th><th>Yds</th><th>Score</th>${P.partner ? `<th>${esc(P.partner.name.split(' ')[0])}</th><th>Team</th>` : ''}${P.match ? `<th>${esc(P.partner ? 'Them' : P.match.name.split(' ')[0])}</th>` : ''}<th>Total</th></tr></thead><tbody>` +
-    S.holes.map((h,i) => { const sc = P.scores[i]; if (sc != null) run += sc - h.info.par; return `<tr${i === P.hole && sc == null ? ' class="cur"' : ''}><td>${i+1}</td><td>${h.info.par}</td><td>${h.info.yards}</td><td>${cell(sc, h.info.par)}</td>${P.partner ? `<td>${sc != null ? cell(P.partner.card[i], h.info.par) : ''}</td><td>${P.team[i] != null ? `<b>${P.team[i]}</b>` : ''}</td>` : ''}${P.match ? `<td>${P.match.opp[i] ?? ''}${P.match.res[i] == null ? '' : P.match.res[i] > 0 ? ' ✅' : P.match.res[i] < 0 ? ' ❌' : ' ➖'}</td>` : ''}<td>${sc != null ? `<span class="${run < 0 ? 'under' : run > 0 ? 'over' : ''}">${toParStr(run)}</span>` : ''}</td></tr>`; }).join('') +
+    cHoles(P.crs).map((h,i) => { const sc = P.scores[i]; if (sc != null) run += sc - h.info.par; return `<tr${P.c0 + i === P.hole && sc == null ? ' class="cur"' : ''}><td>${holeLabel(P.c0 + i)}</td><td>${h.info.par}</td><td>${h.info.yards}</td><td>${cell(sc, h.info.par)}</td>${P.partner ? `<td>${sc != null ? cell(P.partner.card[i], h.info.par) : ''}</td><td>${P.team[i] != null ? `<b>${P.team[i]}</b>` : ''}</td>` : ''}${P.match ? `<td>${P.match.opp[i] ?? ''}${P.match.res[i] == null ? '' : P.match.res[i] > 0 ? ' ✅' : P.match.res[i] < 0 ? ' ❌' : ' ➖'}</td>` : ''}<td>${sc != null ? `<span class="${run < 0 ? 'under' : run > 0 ? 'over' : ''}">${toParStr(run)}</span>` : ''}</td></tr>`; }).join('') +
     `</tbody><tfoot><tr><td colspan="3"><b>Total</b></td><td><b>${done ? tot : '–'}</b></td>${P.partner ? `<td></td><td><b>${done ? sum(P.team) : '–'}</b></td>` : ''}${P.match ? `<td><b>${matchTxt(P.match.up)}</b></td>` : ''}<td><b>${done ? toParStr(d) : ''}</b></td></tr></tfoot></table><p class="small muted"><span class="sc sc-birdie">3</span> birdie or better · <span class="sc sc-bogey">5</span> bogey · <span class="sc sc-dbl">6</span> double or worse</p>`;
-  if (finished && !P.paid) { S.pro.bestRounds = S.pro.bestRounds || {}; const k = S.holes.length; if (S.pro.bestRounds[k] == null || d < S.pro.bestRounds[k]) { if (S.pro.bestRounds[k] != null) $('roundText').textContent += ` A new personal best for ${S.pro.name}!`; S.pro.bestRounds[k] = d; } }
-  if (finished && !P.paid) { const rr = recordRound(P.scores, S.pro.name, 'Your club pro', S.pro.country); if (rr) $('roundText').textContent += rr.beat ? ' That’s a new course record!' : ' That’s the first course record here!'; }
+  if (finished && !P.paid) { S.pro.bestRounds = S.pro.bestRounds || {}; const k = rKey(P.crs); if (S.pro.bestRounds[k] == null || d < S.pro.bestRounds[k]) { if (S.pro.bestRounds[k] != null) $('roundText').textContent += ` A new personal best for ${S.pro.name}!`; S.pro.bestRounds[k] = d; } }
+  if (finished && !P.paid) { const rr = recordRound(P.scores, S.pro.name, 'Your club pro', S.pro.country, P.crs); if (rr) $('roundText').textContent += rr.beat ? ' That’s a new course record!' : ' That’s the first course record here!'; }
   if (finished && !P.paid) logRound(tot, d);
   if (finished && !P.paid && S.visit && !S.visit.ai) postVisitScore(tot, d);
   if (finished && !P.paid && S.visit && S.visit.chal && S.visit.chal.kind === 'cup' && S.visit.chal.mode === 'create' && !S.visit.chal.done) { cupRoundDone(null); }
@@ -5107,7 +5151,7 @@ function showCard(){
 }
 $('playRound').addEventListener('click', startRound);
 $('roundAgain').addEventListener('click', startRound);
-$('roundBack').addEventListener('click', () => { $('round').classList.add('hidden'); if (P.scores.length === S.holes.length || (P.match && P.match.over)) endRound(); });
+$('roundBack').addEventListener('click', () => { $('round').classList.add('hidden'); if (P.scores.length === P.cn || (P.match && P.match.over)) endRound(); });
 
 // ---------- club: members & events ----------
 const TYPES = {
@@ -5264,8 +5308,8 @@ const otherClubs = () => store.empire.owned.filter(i => i !== S.level && store.s
 const CUP_GI = { club:'club', inter:'golfers', rival:'flag' };
 const CUPS = {
   club:  { name:'Members’ Team Cup', icon:'🏆', blurb:'Ryder Cup–style match play inside your club. Your members split into two teams and play head to head; each match won is a point.', need: () => [[S.members.length >= 8, '8 members'], [S.holes.length >= 9, '9 holes']] },
-  inter: { name:'Inter-club Cup',    icon:'🤝', blurb:'Your members host the members of another course you own, Ryder Cup–style.', need: () => [[S.holes.length >= 18, '18 holes'], [S.members.length >= 4, '4 members'], [otherClubs().length > 0, 'another course you own with 4+ members']] },
-  rival: { name:'Challenge Cup',     icon:'⚔️', blurb:'Your best members take on a rival club from the county, Ryder Cup–style.', need: () => [[S.holes.length >= 18, '18 holes'], [S.members.length >= 4, '4 members']] }
+  inter: { name:'Inter-club Cup',    icon:'🤝', blurb:'Your members host the members of another course you own, Ryder Cup–style.', need: () => [[nA() >= 18, '18 holes'], [S.members.length >= 4, '4 members'], [otherClubs().length > 0, 'another course you own with 4+ members']] },
+  rival: { name:'Challenge Cup',     icon:'⚔️', blurb:'Your best members take on a rival club from the county, Ryder Cup–style.', need: () => [[nA() >= 18, '18 holes'], [S.members.length >= 4, '4 members']] }
 };
 const CUP_COOLDOWN = 7;
 const cupIncome = k => k === 'club' ? -400 : Math.round((k === 'inter' ? 1500 : 2500) + S.course.stars*(k === 'inter' ? 600 : 700));
@@ -5318,7 +5362,7 @@ function cupStep(dt){
 }
 function cupCheckDecided(mt){
   if (mt.closed || mt.ca.length !== mt.cb.length || !mt.ca.length) return;
-  const { n, up } = matchStatus(mt), rem = S.holes.length - n;
+  const { n, up } = matchStatus(mt), rem = nA() - n;
   if (Math.abs(up) > rem) { mt.closed = rem ? `${Math.abs(up)}&${rem}` : `${Math.abs(up)} up`; for (const g of S.golfers) if (g.mp === mt && !g.leaving) goHome(g); }
 }
 function cupMatchText(mt){
@@ -5352,7 +5396,7 @@ function finishCup(){
   $('evDone').classList.remove('hidden'); recompute(); saveGame(); updateHUD();
 }
 function cupProgress(c){
-  const done = c.matches.filter(mt => mt.res).length, holes = c.matches.reduce((a, mt) => a + (mt.res ? S.holes.length : matchStatus(mt).n), 0), tot = Math.max(1, c.matches.length*S.holes.length);
+  const done = c.matches.filter(mt => mt.res).length, holes = c.matches.reduce((a, mt) => a + (mt.res ? nA() : matchStatus(mt).n), 0), tot = Math.max(1, c.matches.length*nA());
   return `<div class="stiles">${stile('flag', 'Progress', Math.round(holes/tot*100) + '%', holes/tot*100, '', 'var(--g-gold)')}${stile('check', 'Matches done', `${done} / ${c.matches.length}`, done/Math.max(1, c.matches.length)*100, '', 'var(--g-green)')}</div>`;
 }
 function cupsHtml(){
@@ -5639,12 +5683,12 @@ const SOCIAL_COST = () => 150 + 10*S.members.length;
 // every day, and nothing else (lessons, comps, socials) makes up for it.
 // v122: a bigger course needs the basics first. Before hole 10: a restroom and 2 benches. Before hole 13: a halfway house, or food and drinks.
 // Before hole 16: 2 restrooms and 4 benches.
-function holeGate(n){
-  const cnt = t => S.facilities.filter(f => f.type === t).length, out = [], rest = cnt('restroom') + cnt('halfway'), bench = cnt('bench');
-  if (n >= 9) { const nr = n >= 15 ? 2 : 1, nb = n >= 15 ? 4 : 2;
+function holeGate(n, c){
+  const cnt = t => S.facilities.filter(f => f.type === t).length, out = [], rest = cnt('restroom') + cnt('halfway'), bench = cnt('bench'), xb = c === 'B' ? 1 : 0;   // v123: the B holes need their own on top of the A holes'
+  if (n >= 9) { const nr = (n >= 15 ? 2 : 1) + 2*xb, nb = (n >= 15 ? 4 : 2) + 4*xb;
     if (rest < nr) out.push(nr - rest === 1 ? (rest ? 'another restroom' : 'a restroom') : `${nr - rest} restrooms`);
     if (bench < nb) out.push(`${nb - bench} more bench${nb - bench === 1 ? '' : 'es'}`); }
-  if (n >= 12 && !hasFac('halfway') && !((hasFac('snack') || hasFac('restaurant')) && (hasFac('drinks') || staffN('bevcart')))) out.push('a halfway house (or food and drinks)');
+  if (n >= 12 && cnt('halfway') + ((hasFac('snack') || hasFac('restaurant')) && (hasFac('drinks') || staffN('bevcart')) ? 1 : 0) < 1 + xb) out.push(xb ? 'a second halfway house' : 'a halfway house (or food and drinks)');
   return out;
 }
 function memberNeeds(){
@@ -6003,7 +6047,7 @@ function dailyPublicIncome(){
 }
 function eventMath(field, income, prestige, evDaysN, open){
   const spH = S.paceLog && S.paceLog.length ? S.paceLog.reduce((a, b) => a + b, 0)/S.paceLog.length : 19.5, nd = Math.max(1, evDaysN || 1);
-  const secs = Math.max(0, field - 1)*1.6 + S.holes.length*spH*1.15 + 15, days = nd > 1 ? nd : secs/DAY;
+  const secs = Math.max(0, field - 1)*1.6 + cLen((S.setup && S.setup.crs) || evC())*spH*1.15 + 15, days = nd > 1 ? nd : secs/DAY;
   const lost = Math.round(dailyPublicIncome()*(open ? .03*nd : days)), net = income - lost;
   const intro = open ? `📊 ${nd > 1 ? `${nd} rounds, one a day` : 'Played during the day'}. The course stays open: event groups get the early tee times, so you give up about ${fmt(lost)} in public tee times.`
     : `📊 Takes about ${days < 1 ? 'part of a day' : days.toFixed(1) + ' days'}. You normally make about ${fmt(dailyPublicIncome())} a day from public golfers, so closing costs about ${fmt(lost)}${income > 0 && nd >= 1 ? ` (the organizers pay most of it back)` : ''}.`;
@@ -6025,7 +6069,7 @@ function reshapeGreen(h, shape, turn, quiet){
   for (const k of want) { const [x, y] = k.split(',').map(Number); setTile(x, y, T.GREEN); TS[y*COLS + x] = 0; }
   S.money -= cost; if (cost) { book('build', -cost); spend(cost); }
   terrainDirty = true; recompute(); crewCheckAfterPaint();
-  if (!quiet) toast(`${GSHAPES[shape].icon} Hole ${S.holes.indexOf(h) + 1} now has a ${GSHAPES[shape].name.toLowerCase()} green${cost ? ` (${fmt(cost)})` : ''}. The old green outside the new shape became fairway.`, 3200);
+  if (!quiet) toast(`${GSHAPES[shape].icon} Hole ${holeLabel(S.holes.indexOf(h))} now has a ${GSHAPES[shape].name.toLowerCase()} green${cost ? ` (${fmt(cost)})` : ''}. The old green outside the new shape became fairway.`, 3200);
 }
 
 // ---------- carts drive along your paths ----------
@@ -6103,14 +6147,14 @@ function drawBoard(sb){
   const row = (i, a, b, c, col) => { const y = 82 + i*40; x.fillStyle = i % 2 ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.09)'; x.fillRect(14, y - 18, W - 28, 36); x.fillStyle = col || '#fff'; x.textAlign = 'left'; x.fillText(a, 24, y); x.textAlign = 'right'; x.fillText(b, W - 110, y); x.fillText(c, W - 24, y); };
   if (S.event) {
     const st = standings(S.event).slice(0, 5);
-    st.forEach((r, i) => row(i, `${i + 1}. ${(r.p.name || '').slice(0, 18)}`, r.played ? toParStr(r.toPar) : '–', r.thru >= S.holes.length ? 'F' : (r.thru || (S.event.days > 1 ? 'R' + S.event.round : '–')) + '', r.toPar < 0 ? '#ff8a7a' : '#fff'));
+    st.forEach((r, i) => row(i, `${i + 1}. ${(r.p.name || '').slice(0, 18)}`, r.played ? toParStr(r.toPar) : '–', r.thru >= cLen(evC()) ? 'F' : (r.thru || (S.event.days > 1 ? 'R' + S.event.round : '–')) + '', r.toPar < 0 ? '#ff8a7a' : '#fff'));
     if (!st.length) row(0, 'Players teeing off…', '', '');
   } else if (S.cup) {
     const c = S.cup; x.textAlign = 'center'; x.font = '700 40px Rubik, system-ui, sans-serif';
     x.fillStyle = '#7fb2ff'; x.fillText(`${c.teams[0].slice(0, 14)} ${ptsTxt(c.pts[0])}`, W/2, 110); x.fillStyle = '#ff8a7a'; x.fillText(`${c.teams[1].slice(0, 14)} ${ptsTxt(c.pts[1])}`, W/2, 170);
     x.font = '500 22px Rubik, system-ui, sans-serif'; x.fillStyle = '#fff'; x.fillText(`${c.matches.filter(m => m.res).length} of ${c.matches.length} matches finished`, W/2, 236);
   } else {
-    const n = S.holes.length, cr = S.records && S.records.rounds[n], last = S.history[0], w = S.weather;
+    const n = cLen(evC()), cr = S.records && S.records.rounds[rKey(evC())], last = S.history[0], w = S.weather;
     row(0, 'Course record', cr ? toParStr(cr.toPar) : '–', cr ? cr.name.split(' ')[0].slice(0, 10) : '');
     row(1, 'Last champion', last ? last.score : '–', last ? last.winner.split(' ')[0].slice(0, 10) : '');
     row(2, 'Holes · Rating', `${n}`, `${S.course.stars.toFixed(1)}★`);
@@ -6401,7 +6445,7 @@ const CROWD_MAX = 260;
 function crowdFocus(){
   if (S.mode === 'play' && P.ev) return [P.hole];
   if (!S.event) return [];
-  const st = standings(S.event).filter(r => !r.cut && r.thru < S.holes.length), lead = st[0] && S.golfers.find(g => g.ep === st[0].p);
+  const st = standings(S.event).filter(r => !r.cut && r.thru < cLen(evC())), lead = st[0] && S.golfers.find(g => g.ep === st[0].p);
   return lead ? [lead.hole] : [];
 }
 function placeCrowd(){
@@ -6601,8 +6645,8 @@ function renderTvBug(){
   if (!isMajor() || S.mode !== 'build') { el.classList.add('hidden'); return false; }
   const ev = S.event, board = standings(ev).slice(0, 4), fi = crowdFocus()[0], fh = S.holes[fi];
   el.innerHTML = `<div class="tv-top"><span class="tv-live">LIVE</span><span class="tv-ev">${esc(ev.name)}${ev.days > 1 ? ` · R${Math.min(ev.round, ev.days)}` : ''}</span></div>` +
-    board.map((r, i) => `<div class="tv-row${r.ps.some(p => p.isPro) ? ' me' : ''}"><b>${i + 1}</b><span class="tv-nm">${esc(who(r.p))}</span><span class="tv-sc ${r.played ? (r.toPar < 0 ? 'u' : r.toPar > 0 ? 'o' : 'e') : 'e'}">${r.played ? toParStr(r.toPar) : '–'}</span><span class="tv-th">${r.thru >= S.holes.length ? 'F' : r.thru}</span></div>`).join('') +
-    (fh ? `<div class="tv-hole">${gi('flag')}Hole ${fi + 1} · Par ${fh.info.par} · ${fh.info.plays} yds${crowdQuiet ? ' · <i>on the green</i>' : ''}</div>` : '');
+    board.map((r, i) => `<div class="tv-row${r.ps.some(p => p.isPro) ? ' me' : ''}"><b>${i + 1}</b><span class="tv-nm">${esc(who(r.p))}</span><span class="tv-sc ${r.played ? (r.toPar < 0 ? 'u' : r.toPar > 0 ? 'o' : 'e') : 'e'}">${r.played ? toParStr(r.toPar) : '–'}</span><span class="tv-th">${r.thru >= cLen(evC()) ? 'F' : r.thru}</span></div>`).join('') +
+    (fh ? `<div class="tv-hole">${gi('flag')}Hole ${holeLabel(fi)} · Par ${fh.info.par} · ${fh.info.plays} yds${crowdQuiet ? ' · <i>on the green</i>' : ''}</div>` : '');
   el.classList.remove('hidden'); return true;
 }
 function updateCrowd(dt){
@@ -6714,7 +6758,7 @@ function buildStadium(h){
   checkpoint(); for (const h2 of S.holes) h2.stadium = false; h.stadium = true;
   for (const [x0, y0] of spots) placeAt('grandstand', x0, y0);
   S.money -= cost; book('build', -cost); spend(cost); terrainDirty = true; recompute();
-  toast(`🏟️ Hole ${S.holes.indexOf(h) + 1} is your stadium hole: ${spots.length} grandstand${spots.length === 1 ? '' : 's'} around the green for ${fmt(cost)}. Seats here sell at a big premium during events.`, 4200);
+  toast(`🏟️ Hole ${holeLabel(S.holes.indexOf(h))} is your stadium hole: ${spots.length} grandstand${spots.length === 1 ? '' : 's'} around the green for ${fmt(cost)}. Seats here sell at a big premium during events.`, 4200);
 }
 
 // ---------- gallery ropes: up for events, down after ----------
@@ -7046,7 +7090,7 @@ const AWARDS = [
 const avgSat = () => S.recent.length ? S.recent.reduce((a, b) => a + b, 0)/S.recent.length : 50;
 function monthlyAwards(){
   if (!S.holes.length) return '';
-  const r = courseRatings(), fair = 12 + S.course.stars*10 + S.holes.length*2, won = AWARDS.filter(a => a.test(r, fair));
+  const r = courseRatings(), fair = 12 + S.course.stars*10 + rN()*2, won = AWARDS.filter(a => a.test(r, fair));
   if (!won.length) return '';
   S.awards = S.awards || [];
   for (const a of won) { S.awards.unshift({ day:S.day, id:a.id, name:a.name, icon:a.icon, good:a.good }); if (a.good) S.prestige += .5; }
@@ -7207,7 +7251,7 @@ function makeIsland(h){
   for (const [, [x, y]] of water) { setTile(x, y, T.WATER); TS[y*COLS + x] = 0; }
   for (const k of walk) { const [x, y] = k.split(',').map(Number); if (!isG.has(k) && ownedAt(x, y) && ![T.HOUSE, T.TEE].includes(tile(x, y))) { setTile(x, y, T.PATH); BR[y*COLS + x] = 0; } }
   h.island = true; S.money -= cost; book('build', -cost); spend(cost); terrainDirty = true; recompute();
-  toast(`🏝️ Hole ${S.holes.indexOf(h) + 1} is now an island green (${fmt(cost)}). A little walkway leads in from the tee side.`, 3800);
+  toast(`🏝️ Hole ${holeLabel(S.holes.indexOf(h))} is now an island green (${fmt(cost)}). A little walkway leads in from the tee side.`, 3800);
 }
 let gpHole = -1;
 // ---------- quick hole shaping (fairway, bunkers, trees) ----------
@@ -7234,7 +7278,7 @@ function quickShape(h, k){
 }
 function openGreenPick(i){
   gpHole = i; const h = S.holes[i]; if (!h) return;
-  $('gpTitle').textContent = `⛳ Hole ${i + 1}: design the green`;
+  $('gpTitle').textContent = `⛳ Hole ${holeLabel(i)}: design the green`;
   $('gpBody').innerHTML = `<p class="small muted">It already has a full-size oval green. Pick a shape and how it breaks. You can change this anytime in ✏️ Edit hole.</p>` +
     `<h3 class="sec">Shape</h3><div class="chips">${Object.entries(GSHAPES).map(([k, G0]) => `<button class="chip shapechip${(h.gshape || 'oval') === k ? ' on' : ''}" data-gps="${k}">${shapeSVG(k).replace('width="36" height="36"', 'width="22" height="22"')} ${G0.name}</button>`).join('')}</div>` +
     `<h3 class="sec">Contour</h3>` + Object.entries(CONTOURS).map(([k, C]) => `<button class="gprow${(h.contour || 'flat') === k ? ' on' : ''}" data-gpc="${k}"><b>${C.icon} ${C.name}</b><span class="small muted">${C.blurb}</span></button>`).join('') +
@@ -7252,7 +7296,7 @@ $('gpBody').addEventListener('click', e => {
   else return;
   openGreenPick(gpHole);
 });
-$('gpDone').addEventListener('click', () => { $('greenPick').classList.add('hidden'); saveGame(); if (FLY_NEW === gpHole) { NEW_HOLE = gpHole; updateHoleBar(); toast(`Keep shaping hole ${gpHole + 1}: fairway, bunkers, trees, flowers. Tap “Hole done” when it’s ready.`, 3600); } FLY_NEW = -1; });
+$('gpDone').addEventListener('click', () => { $('greenPick').classList.add('hidden'); saveGame(); if (FLY_NEW === gpHole) { NEW_HOLE = gpHole; updateHoleBar(); toast(`Keep shaping hole ${holeLabel(gpHole)}: fairway, bunkers, trees, flowers. Tap “Hole done” when it’s ready.`, 3600); } FLY_NEW = -1; });
 
 // ---------- new hole: build, confirm, then play it (v118) ----------
 // After placing a new hole you keep building it; the bar shows its numbers live. "Hole done" offers to play just that hole or watch the flyover.
@@ -7260,23 +7304,28 @@ let NEW_HOLE = -1;
 function updateHoleBar(){
   const bar = $('holeBar'); if (!bar) return; const h = S.holes[NEW_HOLE];
   if (!h || S.mode !== 'build' || S.event || S.visit) { bar.classList.add('hidden'); if (!h) NEW_HOLE = -1; return; }
-  bar.innerHTML = `<span class="hbtxt"><b>⛳ Building hole ${NEW_HOLE + 1}</b> · par ${h.info.par}, ${h.info.yards} yd · <span class="gchip ${gradeCls(holeGrade(h.info.q))}">${holeGrade(h.info.q)}</span><small>${h.info.notes.length ? esc(h.info.notes[0]) : 'Looking good.'}</small></span><button class="btn sm" id="hbDone">✅ Hole done</button><button class="hbx" id="hbX" aria-label="Hide">✕</button>`;
+  bar.innerHTML = `<span class="hbtxt"><b>⛳ Building hole ${holeLabel(NEW_HOLE)}</b> · par ${h.info.par}, ${h.info.yards} yd · <span class="gchip ${gradeCls(holeGrade(h.info.q))}">${holeGrade(h.info.q)}</span><small>${h.info.notes.length ? esc(h.info.notes[0]) : 'Looking good.'}</small></span><button class="btn sm" id="hbDone">✅ Hole done</button><button class="hbx" id="hbX" aria-label="Hide">✕</button>`;
   bar.classList.remove('hidden');
 }
 function holeCard(title, text, btns){ $('hdTitle').textContent = title; $('hdText').textContent = text; $('hdBtns').innerHTML = btns.map(([id, label, alt]) => `<button class="btn${alt ? ' alt' : ''}" data-hd="${id}">${label}</button>`).join(''); $('holeDone').classList.remove('hidden'); }
 function holeReady(i){
   const h = S.holes[i]; if (!h) return;
-  holeCard(`Hole ${i + 1} is built!`, `Par ${h.info.par}, ${h.info.yards} yards, design ${holeGrade(h.info.q)}.${h.info.notes.length ? ' Still to do: ' + h.info.notes.join('. ') + '.' : ''} Want to try it out?`,
+  holeCard(`Hole ${holeLabel(i)} is built!`, `Par ${h.info.par}, ${h.info.yards} yards, design ${holeGrade(h.info.q)}.${h.info.notes.length ? ' Still to do: ' + h.info.notes.join('. ') + '.' : ''} Want to try it out?`,
     [['play:' + i, '🏌️ Play this hole'], ['fly:' + i, '🎬 Flyover', true], ['keep', 'Keep building', true]]);
 }
 function holeTestDone(i, strokes){
   const h = S.holes[i], d = strokes - h.info.par, word = strokes === 1 ? 'a hole in one' : d <= -2 ? 'an eagle' : d === -1 ? 'a birdie' : d === 0 ? 'par' : d === 1 ? 'a bogey' : d === 2 ? 'a double bogey' : `${d} over par`;
-  holeCard(`Hole ${i + 1}: ${strokes}`, `You made ${word} (par ${h.info.par}). Something to change? Edit the hole and play it again.`,
+  holeCard(`Hole ${holeLabel(i)}: ${strokes}`, `You made ${word} (par ${h.info.par}). Something to change? Edit the hole and play it again.`,
     [['again:' + i, '🔁 Play it again'], ['edit:' + i, '✏️ Edit this hole', true], ['back', 'Back to building', true]]);
 }
 $('holeBar').addEventListener('click', e => {
   if (e.target.closest('#hbDone')) { const i = NEW_HOLE; NEW_HOLE = -1; updateHoleBar(); holeReady(i); }
   else if (e.target.closest('#hbX')) { NEW_HOLE = -1; updateHoleBar(); }
+});
+document.addEventListener('click', e => {   // v124: rename an 18
+  const b = e.target.closest && e.target.closest('[data-cname]'); if (!b || !S.active) return; const c = b.dataset.cname === 'B' ? 'B' : 'A';
+  const n = prompt(`Name for holes 1${c} to ${cLen(c)}${c} (like "North 18"):`, cName(c)); if (n == null) return;
+  S.cnames = S.cnames || {}; S.cnames[c] = n.trim().slice(0, 24); saveGame(); recompute(); toast(`⛳ Holes 1${c} to ${cLen(c)}${c} are now ${cName(c)}.`); if (!$('goals').classList.contains('hidden')) openGoals();
 });
 $('hdBtns').addEventListener('click', e => {
   const b = e.target.closest('[data-hd]'); if (!b) return; const [a, n] = b.dataset.hd.split(':'), i = +n;
@@ -7285,6 +7334,7 @@ $('hdBtns').addEventListener('click', e => {
   else if (a === 'fly') startFly(i);
   else if (a === 'edit') { if (S.mode === 'play') endRound(); editSel = i; focusHole(i); openHoleEd(); }
   else if (a === 'back') { if (S.mode === 'play') endRound(); }
+  else if (a === 'crs') startRound({ crs:n });
 });
 
 // ---------- grounds crew you can see ----------
@@ -7567,7 +7617,7 @@ function playExtras(){
   if (mk !== pxMini) { pxMini = mk; drawMini(h, p); }
   const key = [P.hole, P.club, P.bx.toFixed(2), P.by.toFixed(2), P.strokes].join('|'); if (key === pxKey) return; pxKey = key;
   const dPin = Math.hypot(p.x - P.bx, p.y - P.by), gr = onGreenP();
-  $('pHole').innerHTML = `<b>${P.hole + 1}</b><span>Par ${h.info.par} · ${h.info.yards} yd</span><span class="pdist">${gr ? puttCardTxt() : Math.round(dPin*YD) + ' yd to pin'}</span>`;
+  $('pHole').innerHTML = `<b>${holeLabel(P.hole)}</b><span>Par ${h.info.par} · ${h.info.yards} yd</span><span class="pdist">${gr ? puttCardTxt() : Math.round(dPin*YD) + ' yd to pin'}</span>`;
   const best = autoClub();
   $('pClubs').innerHTML = CLUBS.map((c, i) => `<button class="pcl${i === P.club ? ' on' : ''}" data-pcl="${i}"><span>${i === best ? '★ ' : ''}${c.name}</span><b>${c.putter ? (gr ? Math.round(dPin*PFT) + ' ft' : '–') : Math.round(clubMaxP(i)*YD) + ' yd'}</b></button>`).join('');
 }
@@ -7864,7 +7914,7 @@ function rushNow(){
 }
 const rushMul = () => { const r = rushNow(), f = S.dayT/DAY; return r ? r.mul : !isWeekend() && f > .3 && f < .5 ? .8 : 1; };
 function rushNote(){ const r = rushNow(); if (!r || S.rushSeen === S.day + r.k || S.event) return; S.rushSeen = S.day + r.k; toast('⛳ ' + r.txt, 3200); }
-const fairBase = () => 12 + S.course.stars*10 + S.holes.length*2;
+const fairBase = () => 12 + S.course.stars*10 + rN()*2;
 const FEE_FAIR = { fee:1, feeWE:1.25, feeTW:.6 };
 function ensureFees(){ if (!S.feeWE) S.feeWE = Math.round(S.fee*1.3/5)*5; if (!S.feeTW) S.feeTW = Math.max(10, Math.round(S.fee*.6/5)*5); }
 const FEE_KINDS = [['fee','📅 Weekday','Monday to Friday'],['feeWE','🎉 Weekend','Sat and Sun, about 35% busier'],['feeTW','🌇 Twilight','The last part of every day']];
@@ -8018,7 +8068,7 @@ const REQ = {
   water:    n => { const c = S.holes.filter(h => h.info.water).length; return [`Water on ${n} hole${n > 1 ? 's' : ''}`, c >= n, c]; },
   sand:     n => { const c = S.holes.filter(h => h.info.sand).length; return [`Bunkers on ${n} hole${n > 1 ? 's' : ''}`, c >= n, c]; },
   carts:    () => { const c = S.holes.filter(h => h.info.cart).length; return ['Cart paths on every hole', S.holes.length > 0 && c === S.holes.length, `${c} of ${S.holes.length}`]; },
-  yards:    n => { const c = S.holes.reduce((a,h) => a + h.info.yards, 0); return [`${n.toLocaleString('en-US')} total yards`, c >= n, c.toLocaleString('en-US')]; }
+  yards:    n => { const c = Math.max(...['A', 'B'].map(k => cHoles(k).reduce((a,h) => a + h.info.yards, 0))); return [`${n.toLocaleString('en-US')} total yards`, c >= n, c.toLocaleString('en-US')]; }
 };
 function reqList(t){ return t.reqs.map(([k,n]) => { const [label, ok, have] = REQ[k](n); return { label, ok, have }; }); }
 function eventReq(t){ return reqList(t).filter(r => !r.ok).map(r => r.label); }
@@ -8049,7 +8099,7 @@ function clubMoney(t, n, d){
 }
 const clubMoneyTxt = m => `Entry ${fmt(m.entry)} × ${m.fees/m.entry} = ${fmt(m.fees)}, sponsor ${fmt(m.sponsor)}, awards dinner ${fmt(m.dinner)}${m.shop ? `, pro shop ${fmt(m.shop)}` : ''}${m.conc ? `, family and friends at your stands ${fmt(m.conc)}` : ''}, minus ${fmt(m.cost)} to run it.`;
 const hostFee = (t, d) => t.kind ? 0 : Math.round((t.base || 0)*(1 + .5*(Math.max(1, d) - 1)));   // v119: longer events pay a bigger hosting fee
-const closeComp = (t, d) => t.kind ? 0 : Math.round(dailyPublicIncome()*Math.max(1, d)*.9);   // and pay back 90% of the public income lost while closed
+const closeComp = (t, d) => t.kind ? 0 : Math.round(dailyPublicIncome()*Math.max(1, d)*(sideOpenFor((S.setup && S.setup.crs) || 'A') ? .45 : .9));   // v123: half as much when the other 18 stays open   // and pay back 90% of the public income lost while closed
 function eventIncome(t, price, withPro){ if (t.kind === 'team') return 0; const g = gateEst(t, price, withPro ?? !!t.pro), m = dayMult(evDays(t, S.setup && S.setup.type === t.id ? S.setup : null)); const d = evDays(t, S.setup && S.setup.type === t.id ? S.setup : null); return hostFee(t, d) + closeComp(t, d) + Math.round((g.tickets + g.conc + (g.stands || 0))*m); }
 function makeOffer(tierId){
   const T = TIERS[tierId], base = Math.round(lerp(T.pay[0], T.pay[1], Math.random())/50)*50;
@@ -8263,12 +8313,12 @@ function teeOff(){
   const players = st.players.slice();
   if ((!t.kind || t.kind === 'member') && st.withPro) { const g = proGolfer(); players.push({ name:g.name, country:g.country, skill:g.skill, isPro:true, you: !!st.playPro }); }
   const evName = t.kind === 'member' ? S.trophy : t.name;
-  S.event = { gate: t.kind === 'team' ? null : gateEst(t, st.ticket, st.withPro), type:t.id, def:t, name:evName, team: t.kind === 'team', days: evDays(t, st), round:1, wait:null, players: players.map((p,i) => ({ ...p, name: p.name.trim() || `Player ${i+1}`, card:[], rounds:[], started:false, done:false })), next:0, spawnT:0 };
+  S.event = { gate: t.kind === 'team' ? null : gateEst(t, st.ticket, st.withPro), type:t.id, def:t, name:evName, team: t.kind === 'team', days: evDays(t, st), round:1, wait:null, players: players.map((p,i) => ({ ...p, name: p.name.trim() || `Player ${i+1}`, card:[], rounds:[], started:false, done:false })), next:0, spawnT:0, crs: crsOkFor(t, st.crs) ? (st.crs || 'A') : 'A' };   // v124: crs = which 18 it's played on
   if (t.kind) S.eventLast[t.id] = S.day; else S.offers = S.offers.filter(o => o !== t);
   S.setup = null; S.pendingTee = null;
   if (S.speed === 0) { S.speed = 1; updateSpeed(); }
   S.event.open = !!t.kind; if (cm) S.event.club = cm;   // v119: club events (Club Championship, Member-Guest) are played inside the day; the course stays open
-  if (!S.event.open) S.event.comp = Math.round(dailyPublicIncome()*S.event.days*.9);   // the tour pays you back for closing the course
+  if (!S.event.open) S.event.comp = Math.round(dailyPublicIncome()*S.event.days*(sideOpenFor(S.event.crs) ? .45 : .9));   // the tour pays you back for closing the course
   closeClub(); toast(`The ${evName} is underway${S.event.days > 1 ? ` (${S.event.days} days)` : ''}. ${S.event.open ? 'The course stays open: event groups have the first tee times today.' : 'The course is closed to the public until it ends.'}`, 3000); updateHUD();
   const me = S.event.players.find(p => p.you); if (me) { me.started = true; S.speed = 0; updateSpeed(); startRound({ ev: me }); toast(`🎮 You’re first off the tee in the ${evName}. The field plays after your round.`, 3600); }
 }
@@ -8289,8 +8339,8 @@ function eventStep(dt){
 }
 // A round of a multi-day event is done: bank the cards, make the cut, and skip to the next morning.
 function endEventRound(){
-  const ev = S.event, n = S.holes.length;
-  for (const p of ev.players) if (!p.cut) { (p.rounds = p.rounds || []).push(p.card.concat(S.holes.slice(p.card.length).map(h => h.info.par + 2)).slice(0, n)); p.card = []; }
+  const ev = S.event, n = cLen(evC());
+  for (const p of ev.players) if (!p.cut) { (p.rounds = p.rounds || []).push(p.card.concat(cHoles(evC()).slice(p.card.length).map(h => h.info.par + 2)).slice(0, n)); p.card = []; }
   let cutTxt = '';
   if (ev.days >= 4 && ev.round === 2 && !ev.team) {
     const b = standings(ev), keep = Math.max(2, Math.ceil(b.length*.6)), line = b[keep - 1] ? b[keep - 1].toPar : 0;
@@ -8313,13 +8363,13 @@ function nextEventRound(){
   updateHUD();
 }
 function standings(ev){
-  const n = S.holes.length, cpar = S.holes.reduce((a, h) => a + h.info.par, 0);
+  const ec = ev.crs || 'A', H = cHoles(ec), n = H.length, cpar = cPar(ec);
   const row = (ps, name) => {
     const rd = Math.min(...ps.map(p => (p.rounds || []).length)), rs = []; let tot = 0, par = 0;
-    for (let k=0; k<rd; k++) { let t = 0; for (let i=0; i<n; i++) t += Math.min(...ps.map(p => p.rounds[k][i] ?? S.holes[i].info.par + 2)); rs.push(t); tot += t; par += cpar; }
+    for (let k=0; k<rd; k++) { let t = 0; for (let i=0; i<n; i++) t += Math.min(...ps.map(p => p.rounds[k][i] ?? H[i].info.par + 2)); rs.push(t); tot += t; par += cpar; }
     const cut = ps.every(p => p.cut), thru = cut ? 0 : Math.min(...ps.map(p => p.card.length)); let ct = 0;
     for (let i=0; i<thru; i++) ct += Math.min(...ps.map(p => p.card[i]));
-    tot += ct; par += S.holes.slice(0, thru).reduce((a,h) => a + h.info.par, 0);
+    tot += ct; par += H.slice(0, thru).reduce((a,h) => a + h.info.par, 0);
     return { p: ps.length > 1 ? { name } : ps[0], ps, thru, tot, toPar: tot - par, rd, rs, cur: thru ? ct : null, played: rd*n + thru, cut };
   };
   let rows;
@@ -8328,7 +8378,7 @@ function standings(ev){
   return rows.sort((a,b) => a.cut - b.cut || (b.played > 0) - (a.played > 0) || a.toPar - b.toPar || b.played - a.played);
 }
 function eventProgress(ev){
-  const n = Math.max(1, S.holes.length), board = standings(ev), tot = ev.players.length*n;
+  const n = Math.max(1, cLen(ev.crs || 'A')), board = standings(ev), tot = ev.players.length*n;
   const act = ev.players.filter(p => !p.cut), days = ev.days || 1, rd = Math.min(days, (ev.round || 1) - (ev.wait != null ? 1 : 0));
   const done = act.reduce((a, p) => a + (ev.wait != null ? n : Math.min(n, (p.card || []).length)), 0), fin = act.filter(p => p.done).length, lead = board.find(r => r.played);
   const rp = act.length ? done/(act.length*n) : 0;
@@ -8355,7 +8405,7 @@ function podiumHtml(rows){
 function boardTable(board, ev){
   ev = ev || S.event; const nr = Math.max(0, ...board.map(r => r.rs.length)), multi = nr > 1;
   return `<table><thead><tr><th>Pos</th><th>${ev && ev.team ? 'Team' : 'Player'}</th><th>To par</th>${multi ? Array.from({ length:nr }, (_, k) => `<th>R${k + 1}</th>`).join('') + '<th>Tot</th>' : '<th>Thru</th>'}</tr></thead><tbody>` +
-    board.map((r,i) => `<tr${r.ps.some(p => p.isPro) ? ' class="cur"' : ''}><td>${r.cut ? 'MC' : i+1}</td><td class="withface">${r.ps.length === 1 ? playerFace(r.ps[0], 24) : ''}${esc(who(r.p))}${r.p && r.p.school ? ' ' + schoolTag(r.p.school) : ''}</td><td>${r.played ? toParStr(r.toPar) : '–'}</td>${multi ? Array.from({ length:nr }, (_, k) => `<td>${r.rs[k] ?? '–'}</td>`).join('') + `<td>${r.tot}</td>` : `<td>${r.thru >= S.holes.length ? 'F' : r.thru}</td>`}</tr>`).join('') + '</tbody></table>';
+    board.map((r,i) => `<tr${r.ps.some(p => p.isPro) ? ' class="cur"' : ''}><td>${r.cut ? 'MC' : i+1}</td><td class="withface">${r.ps.length === 1 ? playerFace(r.ps[0], 24) : ''}${esc(who(r.p))}${r.p && r.p.school ? ' ' + schoolTag(r.p.school) : ''}</td><td>${r.played ? toParStr(r.toPar) : '–'}</td>${multi ? Array.from({ length:nr }, (_, k) => `<td>${r.rs[k] ?? '–'}</td>`).join('') + `<td>${r.tot}</td>` : `<td>${r.thru >= cLen(evC()) ? 'F' : r.thru}</td>`}</tr>`).join('') + '</tbody></table>';
 }
 function finishEvent(){
   const ev = S.event, t = ev.def || defOf(ev.type), days = ev.days || 1, dm = dayMult(days);
@@ -8389,7 +8439,7 @@ function finishEvent(){
   S.history.unshift({ name:ev.name, day:S.day, winner:win.p.name, country:win.ps.length === 1 ? win.p.country : undefined, score:toParStr(win.toPar), total:win.tot });
   if (S.history.length > 30) S.history.pop();
   $('evDoneTitle').textContent = `${win.ps.some(p => p.isPro) ? '🏆 ' : ''}${who(win.p)} win${win.ps.length > 1 ? '' : 's'} the ${ev.name}`;
-  $('evDoneText').textContent = `${toParStr(win.toPar)} (${win.tot} strokes) over ${days > 1 ? `${days} rounds (${win.rs.join('-')})` : S.holes.length + ' holes'}.` + proTxt +
+  $('evDoneText').textContent = `${toParStr(win.toPar)} (${win.tot} strokes) over ${days > 1 ? `${days} rounds (${win.rs.join('-')})` : cLen(ev.crs || 'A') + ' holes'}${hasB() ? ` on ${cName(ev.crs || 'A')}` : ''}.` + proTxt +
     (ev.def && ev.def.schools ? (() => { const tm = collegeTeams(ev)[0]; if (!tm) return ''; S.history.unshift({ name:ev.name + ' (team)', day:S.day, winner:tm.school, score:toParStr(tm.toPar), total:0 }); return ` 🏫 ${tm.school} won the team title at ${toParStr(tm.toPar)}.` + (ev.def.conf ? confAfter(ev, board) : ''); })() : '') +
     (gt && gt.fans ? ` 👥 ${gt.fans.toLocaleString('en-US')} fans came out${days > 1 ? ' each day' : ''}${gt.tickets ? ` at ${fmt(gt.price)} a ticket (${fmt(gt.tickets)})` : ''}${gt.stands ? `, ${gt.seats} filled the grandstands (${fmt(gt.stands)})` : ''}${gt.conc && !t.kind ? `, and spent ${fmt(gt.conc)} at your stands` : ''}.` : '') + (t.kind && ev.club ? ` 💵 Club event money: ${clubMoneyTxt(ev.club)} Net ${ev.club.total >= 0 ? '+' : '−'}${fmt(Math.abs(ev.club.total)).replace('−', '')}, and the course stayed open for public golfers.` : inc ? ` You earned ${fmt(inc)} in all, including a ${fmt(hostFee(t, days))} hosting fee${ev.comp ? ` and ${fmt(ev.comp)} to make up for closing the course` : ''}.` : ' Your members loved it.') + tourMsg +
     (joined.length ? ` ${joined.join(' and ')} enjoyed it so much they joined the club.` : '') + ` Prestige is now ${S.prestige.toFixed(1)}${ev.open ? '.' : ', and the course is open again.'}`;
@@ -8436,7 +8486,7 @@ function golferCard(g, i){
   const tag = g.isPro ? 'pro' : g.ep ? 'ev' : g.mid ? 'mem' : '';
   const face = g.isPro ? proFace(44) : g.mid ? memberFace(S.members.find(x => x.id === g.mid) || g, 44) : golferFace(g, 44);
   const needs = [[g.hunger, 'snack', 'Hungry'], [g.thirst, 'drinks', 'Thirsty'], [g.bladder, 'restroom', 'Needs a restroom']].filter(([v]) => (v || 0) >= 60);
-  const score = c.thru ? `<span class="pc-score ${c.toPar < 0 ? 'under' : c.toPar > 0 ? 'over' : ''}">${toParStr(c.toPar)}<small>${g.leaving ? 'F' : 'thru ' + c.thru}</small></span>` : `<span class="pc-score">E<small>${g.leaving ? 'Heading in' : 'Hole ' + (g.hole + 1)}</small></span>`;
+  const score = c.thru ? `<span class="pc-score ${c.toPar < 0 ? 'under' : c.toPar > 0 ? 'over' : ''}">${toParStr(c.toPar)}<small>${g.leaving ? 'F' : 'thru ' + c.thru}</small></span>` : `<span class="pc-score">E<small>${g.leaving ? 'Heading in' : 'Hole ' + holeLabel(g.hole)}</small></span>`;
   return `<button class="pcard" style="--i:${i}" data-gid="${g.id}" aria-label="${esc(golferLabel(g))}"><span class="pc-top"><span class="pc-av">${face}</span>` +
     `<span class="pc-id"><span class="pc-name">${esc(golferLabel(g))}</span><span class="pc-sub">${esc(kind)}</span></span></span>` +
     `<span class="pc-row">${score}<span class="pc-needs">${needs.map(([, ic, t]) => `<span title="${t}" aria-label="${t}">${gi(ic)}</span>`).join('')}</span></span>` +
@@ -8534,6 +8584,8 @@ function renderClub(){
         t.kind === 'team' ? `${clubMoneyTxt(cmP)} Name each member’s guest.` :
         `Pays about ${fmt(eventIncome(t))} in hosting fees and tickets. Change any name or country before tee off.`;
       h += `<h3 style="margin:4px 0">${esc(t.name)}</h3><p class="small muted">${note}</p>`;
+      if (hasB() && t.kind !== 'team') { const c = S.setup.crs = crsOkFor(t, S.setup.crs) ? (S.setup.crs || 'A') : 'A';   // v124: which 18 hosts it
+        h += `<div class="sortrow" style="margin:4px 0">${['A', 'B'].map(k => `<button class="chip${c === k ? ' on' : ''}" data-act="evCrs" data-c="${k}"${crsOkFor(t, k) ? '' : ' disabled'}>⛳ ${esc(cName(k))} (${cLen(k)})</button>`).join('')}</div><p class="small muted">Played on ${esc(cName(c))}.${t.kind ? '' : sideOpenFor(c) ? ` ${esc(cName(c === 'A' ? 'B' : 'A'))} stays open to the public, so the tour pays back less for the closure.` : ''}${crsOkFor(t, 'B') ? '' : ` ${esc(cName('B'))} needs ${Math.max(9, reqHoles(t))} holes to host this.`}</p>`; }
       { const d = evDays(t, S.setup);
         if (t.kind === 'member') h += `<div class="sortrow" style="margin:4px 0">${[2, 3].map(n => `<button class="chip${d === n ? ' on' : ''}" data-act="evDays" data-d="${n}">📅 ${n} days</button>`).join('')}</div><p class="small muted">${d} rounds, one a day. Lowest total wins the club title.</p>`;
         else if (d > 1) h += `<p class="small">📅 <b>${d}-day event</b>: one round a day, lowest total wins.${d >= 4 ? ' The field is cut after round 2.' : ''} Fans come every day (about ${dayMult(d).toFixed(1)}× a one-day gate).</p>`; }
@@ -8653,6 +8705,7 @@ $('clubBody').addEventListener('click', e => {
   else if (a === 'togglePro') { if (S.setup) { S.setup.withPro = !S.setup.withPro; if (!S.setup.withPro) S.setup.playPro = false; } }
   else if (a === 'togglePlay') { if (S.setup) S.setup.playPro = !S.setup.playPro; }
   else if (a === 'evDays') { if (S.setup) S.setup.days = clamp(+b.dataset.d || 2, 2, 3); }
+  else if (a === 'evCrs') { if (S.setup) S.setup.crs = b.dataset.c === 'B' ? 'B' : 'A'; }
   else if (a === 'tixDown' || a === 'tixUp') { if (S.setup) S.setup.ticket = Math.max(1, (S.setup.ticket ?? fairTicket()) + (a === 'tixUp' ? 1 : -1)*Math.max(1, Math.round(fairTicket()*.1))); }
   else if (a === 'matchSetup') { const free = S.members.filter(m => !busy(m.id)); S.matchSetup = { a:(free[0] || S.members[0]).id, b:(free[1] || S.members[1]).id }; }
   else if (a === 'startMatch') { startMatch(S.matchSetup.a, S.matchSetup.b); if (!$('club').classList.contains('hidden')) renderClub(); return; }
@@ -8806,7 +8859,7 @@ function nameTag(x, y, text, ev, pro){
 let scView = null, scTick = 0;
 const golferLabel = g => g.name ? who(g) : `Guest #${g.id}`;
 const golferKind = g => g.practice ? 'Member, practicing' : g.isPro ? 'Your club pro' : g.ep ? (S.event ? S.event.name : 'Event player') : g.mp ? 'Member match' : g.mid ? 'Member' : 'Visitor';
-function cardStats(g){ const card = g.card || [], par = S.holes.slice(0, card.length).reduce((a,h) => a + h.info.par, 0), tot = card.reduce((a,b) => a+b, 0); return { thru:card.length, tot, toPar: tot - par }; }
+function cardStats(g){ const card = g.card || [], c0 = cStart(g.crs), par = S.holes.slice(c0, c0 + card.length).reduce((a,h) => a + h.info.par, 0), tot = card.reduce((a,b) => a+b, 0); return { thru:card.length, tot, toPar: tot - par }; }
 function golferAt(p){
   if (S.mode !== 'build') return null;
   let best = null, bd = clamp(12*cam.z/(cam.fit*1.35), 10, 24);
@@ -8834,8 +8887,8 @@ function renderScores(){
   const c = cardStats(g), T = TYPES[g.type], sat = clamp(g.sat, 0, 100);
   const quote = sat >= 80 ? 'This course is excellent!' : sat >= 62 ? 'Really enjoying this round.' : sat >= 45 ? 'It’s an okay course.' : sat >= 30 ? 'Not my favorite course.' : 'I want my money back.';
   const bar = (label, v) => `<div class="mbar"><span>${label}</span><div><i style="width:${Math.round(clamp(v,0,100))}%;background:${v >= 60 ? '#4fbf5a' : v >= 35 ? '#e8b93a' : '#e2483d'}"></i></div></div>`;
-  const cells = S.holes.map((h,i) => { const sc = (g.card || [])[i], now = !g.leaving && i === g.hole && sc == null, d = sc != null ? sc - h.info.par : 0;
-    return `<div class="hc${now ? ' now' : ''}"><span>${i+1}</span><b class="${d < 0 ? 'under' : d > 0 ? 'over' : ''}">${sc ?? (now ? '•' : '')}</b></div>`; }).join('');
+  const gc0 = cStart(g.crs), cells = cHoles(g.crs).map((h,i) => { const sc = (g.card || [])[i], now = !g.leaving && gc0 + i === g.hole && sc == null, d = sc != null ? sc - h.info.par : 0;
+    return `<div class="hc${now ? ' now' : ''}"><span>${holeLabel(gc0 + i)}</span><b class="${d < 0 ? 'under' : d > 0 ? 'over' : ''}">${sc ?? (now ? '•' : '')}</b></div>`; }).join('');
   const sub = [golferKind(g), traitTxt(g), g.country && CTRY[g.country] ? CTRY[g.country].name : '', g.mid && !g.ep ? 'Hcp ' + hcp(g.skill) : ''].filter(Boolean).join(', ');
   body.innerHTML = `<div class="gcard"><div class="ghead"><div class="gav">${g.isPro ? proFace(64) : g.mid ? memberFace(S.members.find(x => x.id === g.mid) || g, 64) : golferFace(g, 64)}</div>` +
     `<div class="ginfo"><span class="small muted">${esc(sub)}</span>${T ? `<b>${T.icon} ${T.name}</b>` : ''}<span class="gq">“${quote}”</span><span class="small">Likes: <b>${T ? T.likes : 'tough, fair holes'}</b></span></div></div>` +
@@ -8983,7 +9036,7 @@ function editTap(x, y){
 function openHoleEd(){
   const h = S.holes[editSel]; if (!h) { $('holeEd').classList.add('hidden'); editSel = -1; return; }
   const n = S.holes.length;
-  $('holeEdTitle').textContent = `Hole ${editSel+1}: par ${h.info.par}, ${h.info.yards} yards`;
+  $('holeEdTitle').textContent = `Hole ${holeLabel(editSel)}: par ${h.info.par}, ${h.info.yards} yards`;
   $('holeEdBody').innerHTML = `<p class="small muted" style="margin:0 0 8px">Design <span class="gchip ${gradeCls(holeGrade(h.info.q))}">${holeGrade(h.info.q)}</span> ${(h.info.q/2).toFixed(1)} ★${h.info.notes.length ? '. ' + esc(h.info.notes.join('. ')) + '.' : '.'}</p>${noteFixes(h, editSel) ? `<div class="btns" style="margin:0 0 8px">${noteFixes(h, editSel)}</div>` : ''}
     <div class="edgrid">
       <button class="btn alt" data-ed="tee">⛳ Move tee</button><button class="btn alt" data-ed="pin">🚩 Move pin</button>
@@ -8996,7 +9049,7 @@ function openHoleEd(){
     <div class="spread" style="margin:10px 0"><span class="small">Change every pin each morning</span><div class="chips"><button class="chip${S.pinDaily ? '' : ' on'}" data-ed="pdaily0">Off</button><button class="chip${S.pinDaily ? ' on' : ''}" data-ed="pdaily1">On</button></div></div>
     <div class="edgrid">
       ${h.bend ? '<button class="btn alt" data-ed="straight">↕️ Straighten dogleg</button>' : ''}
-      <button class="btn alt" data-ed="up" ${editSel === 0 ? 'disabled' : ''}>◀ Play earlier</button><button class="btn alt" data-ed="down" ${editSel >= n-1 ? 'disabled' : ''}>Play later ▶</button>
+      <button class="btn alt" data-ed="up" ${editSel === 0 || crsOf(editSel - 1) !== crsOf(editSel) ? 'disabled' : ''}>◀ Play earlier</button><button class="btn alt" data-ed="down" ${editSel >= n-1 || crsOf(editSel + 1) !== crsOf(editSel) ? 'disabled' : ''}>Play later ▶</button>
       <button class="btn alt danger" data-ed="del">🗑️ Delete hole</button>
     </div>
     <h3 class="sec">Green shape</h3><div class="chips">${Object.entries(GSHAPES).map(([k, G0]) => `<button class="chip shapechip${h.gshape === k ? ' on' : ''}" data-gs="${k}">${shapeSVG(k).replace('width="36" height="36"', 'width="22" height="22"')} ${G0.name}</button>`).join('')}${h.gshape ? '<button class="chip" data-ed="grot">↻ Turn it</button>' : ''}</div>
@@ -9031,28 +9084,28 @@ function editMoveTo(x, y){
   }
   if (h.bend && (Math.hypot(h.bend.x - h.tee.x, h.bend.y - h.tee.y) < 2 || Math.hypot(h.bend.x - h.pin.x, h.bend.y - h.pin.y) < 2)) h.bend = null;
   S.editMove = null; terrainDirty = true; recompute();
-  toast(`Hole ${mv.hole+1}: ${mv.which === 'tee' ? 'tee' : 'pin'} moved. Now par ${h.info.par}, ${h.info.yards} yards.`);
+  toast(`Hole ${holeLabel(mv.hole)}: ${mv.which === 'tee' ? 'tee' : 'pin'} moved. Now par ${h.info.par}, ${h.info.yards} yards.`);
   updateHint(); openHoleEd();
 }
 $('holeEdBody').addEventListener('click', e => {
   const b = e.target.closest('[data-ed],[data-gs]'); if (!b || b.disabled) return; const a = b.dataset.ed, i = editSel, h = S.holes[i]; if (!h) return;
   if (S.event) return toast('The course is locked while an event is on');
   if (a === 'playone') { $('holeEd').classList.add('hidden'); startRound({ single:i }); return; }
-  if (a === 'pfront' || a === 'pmiddle' || a === 'pback' || a === 'prandom') { if (setPin(h, a.slice(1))) { recompute(); toast(`Hole ${i+1}: pin moved to the ${a === 'prandom' ? 'new spot' : a.slice(1)} of the green. Now ${h.info.yards} yards.`); } else toast('Paint a bigger green first, then you can move the pin around on it.'); openHoleEd(); return; }
+  if (a === 'pfront' || a === 'pmiddle' || a === 'pback' || a === 'prandom') { if (setPin(h, a.slice(1))) { recompute(); toast(`Hole ${holeLabel(i)}: pin moved to the ${a === 'prandom' ? 'new spot' : a.slice(1)} of the green. Now ${h.info.yards} yards.`); } else toast('Paint a bigger green first, then you can move the pin around on it.'); openHoleEd(); return; }
   if (b.dataset.gs) { reshapeGreen(h, b.dataset.gs, false); openHoleEd(); return; }
   if (a && a.startsWith('ct-')) { h.contour = a.slice(3); recompute(); terrainDirty = true; toast(`${CONTOURS[h.contour].icon} ${CONTOURS[h.contour].name} green.`, 1500); openHoleEd(); return; }
   if (a === 'island') { makeIsland(h); openHoleEd(); return; }
-  if (a === 'stadOn') { for (const h2 of S.holes) h2.stadium = false; h.stadium = true; toast(`🏟️ Hole ${i + 1} is now your stadium hole.`); openHoleEd(); return; }
+  if (a === 'stadOn') { for (const h2 of S.holes) h2.stadium = false; h.stadium = true; toast(`🏟️ Hole ${holeLabel(i)} is now your stadium hole.`); openHoleEd(); return; }
   if (a === 'stadOff') { h.stadium = false; openHoleEd(); return; }
   if (a === 'stadBuild') { buildStadium(h); openHoleEd(); return; }
   if (a === 'grot' && h.gshape) { reshapeGreen(h, h.gshape, true); openHoleEd(); return; }
   if (a === 'pdaily0' || a === 'pdaily1') { S.pinDaily = a === 'pdaily1'; toast(S.pinDaily ? 'Pins will move to a new spot on every green each morning.' : 'Pins stay where you put them.'); openHoleEd(); return; }
   if (a === 'tee' || a === 'pin') { S.editMove = { hole:i, which:a }; $('holeEd').classList.add('hidden'); updateHint(); toast(a === 'tee' ? 'Tap where the new tee box goes.' : 'Tap where the new pin goes.'); return; }
   checkpoint();
-  if (a === 'straight') { h.bend = null; recompute(); toast(`Hole ${i+1} straightened.`); }
-  else if (a === 'up' && i > 0) { swapHoles(i, i-1); editSel = i-1; recompute(); toast(`That hole is now hole ${i}.`); }
-  else if (a === 'down' && i < S.holes.length-1) { swapHoles(i, i+1); editSel = i+1; recompute(); toast(`That hole is now hole ${i+2}.`); }
-  else if (a === 'del') { if (!confirm(`Delete hole ${i+1}? The tee box goes back to rough; your fairway and green stay.`)) return; if (tile(h.tee.x, h.tee.y) === T.TEE) setTile(h.tee.x, h.tee.y, T.ROUGH); removeHole(i); terrainDirty = true; recompute(); $('holeEd').classList.add('hidden'); editSel = -1; updateHint(); return; }
+  if (a === 'straight') { h.bend = null; recompute(); toast(`Hole ${holeLabel(i)} straightened.`); }
+  else if (a === 'up' && i > 0 && crsOf(i) === crsOf(i-1)) { swapHoles(i, i-1); editSel = i-1; recompute(); toast(`That hole is now hole ${holeLabel(i-1)}.`); }
+  else if (a === 'down' && i < S.holes.length-1 && crsOf(i) === crsOf(i+1)) { swapHoles(i, i+1); editSel = i+1; recompute(); toast(`That hole is now hole ${holeLabel(i+1)}.`); }
+  else if (a === 'del') { if (!confirm(`Delete hole ${holeLabel(i)}? The tee box goes back to rough; your fairway and green stay.`)) return; if (tile(h.tee.x, h.tee.y) === T.TEE) setTile(h.tee.x, h.tee.y, T.ROUGH); removeHole(i); terrainDirty = true; recompute(); $('holeEd').classList.add('hidden'); editSel = -1; updateHint(); return; }
   openHoleEd();
 });
 $('holeEdClose').addEventListener('click', () => { $('holeEd').classList.add('hidden'); editSel = -1; S.editMove = null; updateHint(); });
@@ -9066,7 +9119,7 @@ function updateHint(){
     const p = pinOf(), d = Math.hypot(p.x-P.bx, p.y-P.by), gr = onGreenP();
     const dhp = (elevAt(p.x,p.y) - elevAt(P.bx,P.by))*ELH;
     const away = gr ? `${Math.round(d*PFT)} ft` : `${Math.round(d*YD)} yds${Math.abs(dhp*YD) >= 4 ? ` (plays ${Math.round((d + dhp)*YD)}, ${dhp > 0 ? 'uphill' : 'downhill'})` : ''}`;
-    let txt = `${S.pro.name}: hole ${P.hole+1} of ${S.holes.length}, par ${hl.info.par}. Stroke ${P.strokes+1}, ${away} to the pin from the ${isFringe(P.bx, P.by) && playLie() === T.FAIR && at(P.bx, P.by) === T.ROUGH ? 'fringe' : playLie() === T.NATIVE ? nativeOf().name : playLie() === T.FLOWERS ? 'flower beds' : LIENAME[playLie()] || 'rough'}.`;
+    let txt = `${S.pro.name}: hole ${holeLabel(P.hole)} of ${P.cn || S.holes.length}, par ${hl.info.par}. Stroke ${P.strokes+1}, ${away} to the pin from the ${isFringe(P.bx, P.by) && playLie() === T.FAIR && at(P.bx, P.by) === T.ROUGH ? 'fringe' : playLie() === T.NATIVE ? nativeOf().name : playLie() === T.FLOWERS ? 'flower beds' : LIENAME[playLie()] || 'rough'}.`;
     const ph = P.meter.phase;
     if (CLUBS[P.club].putter && !P.busy) txt = ph === 'power' ? 'Let go when the feet match. Uphill putts need a little more, downhill a little less.' : `${away} putt. Aim with ◀ ▶ or drag, then hold Swing and let go for the pace. The white arrows on the green point downhill.`;
     else if (ph === 'power') txt = P.meter.held ? 'Let go at the white 🎯 line to reach the pin. The red top is an overswing.' : 'Tap again to set your power. The white 🎯 line reaches the pin.';
@@ -9080,9 +9133,9 @@ function updateHint(){
   else if (TOOLS[S.tool].gshape) h = `Tap where the center of the ${TOOLS[S.tool].name.toLowerCase()} goes. ↻ Rotate turns it. $60 a tile, and the edges come out smooth.`;
   else if (S.tool === 'house') h = `🏠 Tap where the clubhouse should go (the gold ring shows where it is now; front door on the right). ${S.holes.length ? 'Moving it costs $2,500.' : 'Free until you build your first hole.'} Tap ✓ Done when you’re happy.`;
   else if (S.tool === 'upgrade') h = 'Tap a facility to upgrade it. Upgraded facilities look bigger, earn more and cost more to run.';
-  else if (S.tool === 'edit') h = S.editMove ? `Tap where the new ${S.editMove.which === 'tee' ? 'tee box' : 'pin'} for hole ${S.editMove.hole+1} goes.` : 'Tap a tee box or pin to edit that hole: move it, reorder it or delete it.';
+  else if (S.tool === 'edit') h = S.editMove ? `Tap where the new ${S.editMove.which === 'tee' ? 'tee box' : 'pin'} for hole ${holeLabel(S.editMove.hole)} goes.` : 'Tap a tee box or pin to edit that hole: move it, reorder it or delete it.';
   else if (S.tool === 'dogleg') h = 'Tap near a hole to bend it there, $100. Line the corner with trees or bunkers. Tap a bend again to straighten the hole.';
-  else if (S.tool === 'hole') h = S.pendingTee ? `Now tap where the pin goes, 100 to ${isPar3() ? PAR3_MAX : 700} yards away. Tap the tee again to cancel.` : `Tap where the tee box goes. A hole costs $200 plus one green tile at the pin. Paint the rest of the green yourself.${isPar3() ? ` Par 3 course: holes are 100 to ${PAR3_MAX} yards.` : ''}`;
+  else if (S.tool === 'hole') h = S.pendingTee ? `Now tap where the pin goes, 100 to ${isPar3() ? PAR3_MAX : 700} yards away. Tap the tee again to cancel.` : `Tap where the tee box goes. A hole costs $200 plus one green tile at the pin. Paint the rest of the green yourself.${isPar3() ? ` Par 3 course: holes are 100 to ${PAR3_MAX} yards.` : ''}${!isPar3() && nA() >= 18 ? (bUnlocked() ? (cLen('B') < 18 ? ` New holes go on your second 18: next is hole ${cLen('B') + 1}B.` : ' Both 18s are full.') : ` Your 18 is full. Reach ★${B_STARS.toFixed(1)} to open a second 18 (1B to 18B).`) : ''}`;
   else if (S.tool === 'smooth') h = `Drag over bumps to round them off, ${fmt(TOOLS.smooth.cost)} a tile. Each pass moves the land one level toward its neighbors.`;
   else if (S.tool === 'level') h = `Start on the height you want, then drag: everything you touch matches it. ${fmt(TOOLS.level.cost)} a level per tile. Great for tee boxes and greens.`;
   else if (TOOLS[S.tool].elev) h = `Drag to ${S.tool === 'raise' ? 'raise' : 'lower'} the land one level, ${fmt(TOOLS[S.tool].cost)} a tile. Use the large brush for smooth hills. Water stays flat.`;
@@ -9193,7 +9246,7 @@ function updateHUD(){
   $('goalMini').textContent = `Goals ${met} of 3`;
   const chip = $('eventChip');
   if (S.cup) {
-    { const c = S.cup, holes = c.matches.reduce((a, mt) => a + (mt.res ? S.holes.length : matchStatus(mt).n), 0), pct = holes/Math.max(1, c.matches.length*S.holes.length)*100;
+    { const c = S.cup, holes = c.matches.reduce((a, mt) => a + (mt.res ? nA() : matchStatus(mt).n), 0), pct = holes/Math.max(1, c.matches.length*nA())*100;
       chip.innerHTML = `<span class="ec-t">${gi('club')}<span>${esc(c.teams[0])} ${ptsTxt(c.pts[0])} – ${ptsTxt(c.pts[1])} ${esc(c.teams[1])}</span></span><span class="ec-bar"><i style="width:${Math.round(pct)}%"></i></span>`; }
     chip.classList.remove('hidden');
     if (clubTab === 'events' && !$('club').classList.contains('hidden')) renderClub();
@@ -9212,8 +9265,8 @@ function openGoals(){
   $('goalsTitle').textContent = LEVELS[S.level].name;
   $('goalList').innerHTML = goalState().map(g => `<div class="goal${g.met ? ' met' : ''}"><span class="ck">${g.met ? gi('check') : ''}</span><div>${g.label}<small>${g.prog}</small><div class="gbar"><i style="width:${Math.round(clamp(g.pct || 0, 0, 1)*100)}%"></i></div></div></div>`).join('');
   if (!S.holes.length) $('holeTable').innerHTML = '<p class="muted">No holes yet. Pick the Hole tool and tap a tee spot, then a pin spot.</p>';
-  else $('holeTable').innerHTML = `<table><thead><tr><th>Hole</th><th>Par</th><th>Yards</th><th>Design</th><th>Avg</th></tr></thead><tbody>` +
-    S.holes.map((h,i) => `<tr><td>${i+1}</td><td>${h.info.par}</td><td>${h.info.yards}${h.info.plays !== h.info.yards ? `<br><span class="small muted">plays ${h.info.plays}</span>` : ''}${h.info.dog ? `<br><span class="small muted">dogleg ${h.info.dog}</span>` : ''}</td><td>${(h.info.q/2).toFixed(1)} ★</td><td>${h.plays ? (h.strokes/h.plays).toFixed(1) : '–'}</td></tr>` +
+  else $('holeTable').innerHTML = (isPar3() || nA() < 18 ? '' : `<p class="small">${hasB() ? `⛳ Two 18s. ${['A', 'B'].map(c => `<b>${esc(cName(c))}</b>: 1${c} to ${cLen(c)}${c}, par ${cPar(c)}${S.course.crs && S.course.crs[c] ? `, ★${S.course.crs[c].stars.toFixed(1)}` : ''} <button class="btn alt sm" data-cname="${c}">Rename</button>`).join('<br>')}<br>Club rating ★${S.course.stars.toFixed(1)} covers both. ${bOpen() ? 'Golfers play both. Pick which 18 hosts each event; the other stays open during closed events.' : `The public starts playing ${esc(cName('B'))} at 9 holes (${cLen('B')} built).`}` : bUnlocked() ? '⛳ Your second 18 is open! Pick the Hole tool to start hole 1B.' : `🔒 Second 18: reach ★${B_STARS.toFixed(1)} (now ★${S.course.stars.toFixed(1)}) to build holes 1B to 18B.`}</p>`) + `<table><thead><tr><th>Hole</th><th>Par</th><th>Yards</th><th>Design</th><th>Avg</th></tr></thead><tbody>` +
+    S.holes.map((h,i) => `<tr><td>${holeLabel(i)}</td><td>${h.info.par}</td><td>${h.info.yards}${h.info.plays !== h.info.yards ? `<br><span class="small muted">plays ${h.info.plays}</span>` : ''}${h.info.dog ? `<br><span class="small muted">dogleg ${h.info.dog}</span>` : ''}</td><td>${(h.info.q/2).toFixed(1)} ★</td><td>${h.plays ? (h.strokes/h.plays).toFixed(1) : '–'}</td></tr>` +
       (h.info.notes.length ? `<tr><td></td><td class="note" colspan="4">${h.info.notes.join('. ')}.${noteFixes(h, i) ? `<div class="btns" style="margin:4px 0 0">${noteFixes(h, i)}</div>` : ''}</td></tr>` : '')).join('') + `</tbody></table>`;
   $('goals').classList.remove('hidden');
 }
@@ -9348,14 +9401,14 @@ function startLevel(i, cont){
   }
   const L = LEVELS[i]; S.level = i; S.visitGhost = false; const sv = cont && store.saves[i]; applyTheme(i);
   if (sv) {
-    TS = sv.species && sv.species.length === COLS*ROWS ? Uint8Array.from(sv.species) : new Uint8Array(COLS*ROWS); G = Uint8Array.from(sv.grid); E = sv.elev ? Int8Array.from(sv.elev) : new Int8Array(COLS*ROWS); const spansOld = Array.isArray(sv.bridges) && sv.bridges.length && typeof sv.bridges[0] === 'object'; BR = sv.bridges && !spansOld && sv.bridges.length === COLS*ROWS ? Uint8Array.from(sv.bridges) : new Uint8Array(COLS*ROWS); S.facilities = (sv.facilities || []).filter(f => FACS[f.type]); S.holes = sv.holes.map(h => ({ tee:h.tee, pin:h.pin, bend:h.bend || null, plays:h.plays||0, strokes:h.strokes||0, gshape:h.gshape || null, grot:h.grot ?? null, stadium:!!h.stadium, contour:h.contour || 'flat', island:!!h.island, teeWear:h.teeWear || 0, fwWear:h.fwWear || 0 }));
+    TS = sv.species && sv.species.length === COLS*ROWS ? Uint8Array.from(sv.species) : new Uint8Array(COLS*ROWS); G = Uint8Array.from(sv.grid); E = sv.elev ? Int8Array.from(sv.elev) : new Int8Array(COLS*ROWS); const spansOld = Array.isArray(sv.bridges) && sv.bridges.length && typeof sv.bridges[0] === 'object'; BR = sv.bridges && !spansOld && sv.bridges.length === COLS*ROWS ? Uint8Array.from(sv.bridges) : new Uint8Array(COLS*ROWS); S.facilities = (sv.facilities || []).filter(f => FACS[f.type]); S.holes = sv.holes.map(h => ({ tee:h.tee, pin:h.pin, bend:h.bend || null, plays:h.plays||0, strokes:h.strokes||0, gshape:h.gshape || null, grot:h.grot ?? null, stadium:!!h.stadium, contour:h.contour || 'flat', island:!!h.island, teeWear:h.teeWear || 0, fwWear:h.fwWear || 0, c:h.c === 'B' ? 'B' : 'A' })); if (S.holes.some((h, i) => i && isBh(S.holes[i - 1]) && !isBh(h))) S.holes = S.holes.filter(h => !isBh(h)).concat(S.holes.filter(isBh));
     S.money = sv.money; S.earned = sv.earned; S.day = sv.day; S.fee = sv.fee; S.feeWE = sv.feeWE || 0; S.feeTW = sv.feeTW || 0; S.turned = sv.turned || 0; S.recent = sv.recent || []; S.won = !!sv.won;
     S.clubName = sv.clubName || L.name + ' Golf Club'; S.trophy = sv.trophy || 'Founders Cup'; S.clubTheme = sv.clubTheme && THEMES[sv.clubTheme] ? sv.clubTheme : null;
-    S.members = (sv.members || []).map(fixMember); S.mid = sv.mid || 0; S.matchLog = sv.matchLog || []; S.records = sv.records || { rounds:{}, holes:[], aces:[] }; S.matchId = sv.matchId || 0; S.typeSat = sv.typeSat || {}; S.pro = fixPro(sv.pro); S.offers = sv.offers || []; S.offerId = sv.offerId || 0; S.books = sv.books || {}; S.lastBooks = sv.lastBooks || {}; S.coins = sv.coins || 0; S.regulars = sv.regulars || []; S.socialDay = sv.socialDay ?? null; S.staffId = sv.staffId || 0; S.cond = sv.cond || { turf:85, greens:85, bunkers:85, equip:100 }; S.water = sv.water || 'normal'; S.fert = !!sv.fert; S.loan = sv.loan || null; S.gear = sv.gear || {}; S.houseLv = sv.houseLv || 1; S.daily = sv.daily || []; S.month = sv.month || {}; S.report = sv.report || null; S.conf = sv.conf || null; S.awards = sv.awards || []; S.awardBoost = sv.awardBoost || 0; S.awardHit = sv.awardHit || 0; S.bevLv = sv.bevLv || 1; S.bridges = Array.isArray(sv.bridgeSpans) ? sv.bridgeSpans : (Array.isArray(sv.bridges) && sv.bridges.length && typeof sv.bridges[0] === 'object') ? sv.bridges : []; for (const b of S.bridges) for (const [bx, by] of bridgeTiles(b)) if (G[by*COLS + bx] === T.WATER) BR[by*COLS + bx] = 1; S.shopPrices = sv.shopPrices || {}; S.shopSold = sv.shopSold || {}; S.pinDaily = sv.pinV2 ? !!sv.pinDaily : true; S.house = sv.house || { x:CHX, y:CHY }; S.fb = sv.fb || {}; S.reviews = sv.reviews || []; S.cupLast = sv.cupLast || {}; S.parcels = sv.parcels || []; S.land = sv.land || null; S.diff = sv.diff || 'standard'; S.news = sv.news || []; S.weather = sv.weather || null; S.forecast = sv.forecast || null; S.staff = sv.staff || []; if (!sv.staff) { hireStaff('grounds'); hireStaff('greens'); } S.lessonsLeft = sv.lessonsLeft ?? LESSONS_PER_DAY; S.lessonSetup = null; if (!sv.offers) S.offers.push(makeOffer('amateur')); S.dues = sv.dues || 50; S.prestige = sv.prestige || 0; S.eventLast = sv.eventLast || {}; S.history = sv.history || [];
+    S.members = (sv.members || []).map(fixMember); S.cnames = sv.cnames || {}; S.mid = sv.mid || 0; S.matchLog = sv.matchLog || []; S.records = sv.records || { rounds:{}, holes:[], aces:[] }; S.matchId = sv.matchId || 0; S.typeSat = sv.typeSat || {}; S.pro = fixPro(sv.pro); S.offers = sv.offers || []; S.offerId = sv.offerId || 0; S.books = sv.books || {}; S.lastBooks = sv.lastBooks || {}; S.coins = sv.coins || 0; S.regulars = sv.regulars || []; S.socialDay = sv.socialDay ?? null; S.staffId = sv.staffId || 0; S.cond = sv.cond || { turf:85, greens:85, bunkers:85, equip:100 }; S.water = sv.water || 'normal'; S.fert = !!sv.fert; S.loan = sv.loan || null; S.gear = sv.gear || {}; S.houseLv = sv.houseLv || 1; S.daily = sv.daily || []; S.month = sv.month || {}; S.report = sv.report || null; S.conf = sv.conf || null; S.awards = sv.awards || []; S.awardBoost = sv.awardBoost || 0; S.awardHit = sv.awardHit || 0; S.bevLv = sv.bevLv || 1; S.bridges = Array.isArray(sv.bridgeSpans) ? sv.bridgeSpans : (Array.isArray(sv.bridges) && sv.bridges.length && typeof sv.bridges[0] === 'object') ? sv.bridges : []; for (const b of S.bridges) for (const [bx, by] of bridgeTiles(b)) if (G[by*COLS + bx] === T.WATER) BR[by*COLS + bx] = 1; S.shopPrices = sv.shopPrices || {}; S.shopSold = sv.shopSold || {}; S.pinDaily = sv.pinV2 ? !!sv.pinDaily : true; S.house = sv.house || { x:CHX, y:CHY }; S.fb = sv.fb || {}; S.reviews = sv.reviews || []; S.cupLast = sv.cupLast || {}; S.parcels = sv.parcels || []; S.land = sv.land || null; S.diff = sv.diff || 'standard'; S.news = sv.news || []; S.weather = sv.weather || null; S.forecast = sv.forecast || null; S.staff = sv.staff || []; if (!sv.staff) { hireStaff('grounds'); hireStaff('greens'); } S.lessonsLeft = sv.lessonsLeft ?? LESSONS_PER_DAY; S.lessonSetup = null; if (!sv.offers) S.offers.push(makeOffer('amateur')); S.dues = sv.dues || 50; S.prestige = sv.prestige || 0; S.eventLast = sv.eventLast || {}; S.history = sv.history || [];
   } else {
     TS = new Uint8Array(COLS*ROWS); G = genMap(L); E = genElev(L, G); BR = new Uint8Array(COLS*ROWS); S.facilities = []; S.holes = []; S.money = L.cash; S.earned = 0; S.day = 1; S.fee = L.fee; S.recent = []; S.won = false;
     S.clubName = L.name + ' Golf Club'; S.trophy = 'Founders Cup'; S.clubTheme = null;
-    S.members = []; S.mid = 0; S.matchLog = []; S.matchId = 0; S.records = { rounds:{}, holes:[], aces:[] }; S.typeSat = {}; S.pro = fixPro(); S.offers = []; S.offerId = 0; S.books = {}; S.lastBooks = {}; S.coins = 0; S.regulars = []; S.socialDay = null; S.lessonsLeft = LESSONS_PER_DAY; S.lessonSetup = null; S.offers.push(makeOffer('amateur')); S.staff = []; S.staffId = 0; S.cond = { turf:85, greens:85, bunkers:85, equip:100 }; S.water = 'normal'; S.fert = false; hireStaff('grounds'); hireStaff('greens'); S.loan = null; S.gear = {}; S.houseLv = 1; S.daily = []; S.month = {}; S.report = null; S.conf = null; S.awards = []; S.awardBoost = 0; S.awardHit = 0; S.bevLv = 1; S.bridges = []; S.shopPrices = {}; S.shopSold = {}; S.pinDaily = true; S.house = { x:CHX, y:CHY }; S.fb = {}; S.reviews = []; S.cupLast = {}; S.parcels = []; S.land = null; S.diff = store.opts && store.opts.lastDiff || 'standard'; S.news = []; S.weather = { k:'sunny', mph:4, dir:1, temp:72 }; S.forecast = null; S.dues = 50; S.prestige = 0; S.eventLast = {}; S.history = [];
+    S.members = []; S.cnames = {}; S.mid = 0; S.matchLog = []; S.matchId = 0; S.records = { rounds:{}, holes:[], aces:[] }; S.typeSat = {}; S.pro = fixPro(); S.offers = []; S.offerId = 0; S.books = {}; S.lastBooks = {}; S.coins = 0; S.regulars = []; S.socialDay = null; S.lessonsLeft = LESSONS_PER_DAY; S.lessonSetup = null; S.offers.push(makeOffer('amateur')); S.staff = []; S.staffId = 0; S.cond = { turf:85, greens:85, bunkers:85, equip:100 }; S.water = 'normal'; S.fert = false; hireStaff('grounds'); hireStaff('greens'); S.loan = null; S.gear = {}; S.houseLv = 1; S.daily = []; S.month = {}; S.report = null; S.conf = null; S.awards = []; S.awardBoost = 0; S.awardHit = 0; S.bevLv = 1; S.bridges = []; S.shopPrices = {}; S.shopSold = {}; S.pinDaily = true; S.house = { x:CHX, y:CHY }; S.fb = {}; S.reviews = []; S.cupLast = {}; S.parcels = []; S.land = null; S.diff = store.opts && store.opts.lastDiff || 'standard'; S.news = []; S.weather = { k:'sunny', mph:4, dir:1, temp:72 }; S.forecast = null; S.dues = 50; S.prestige = 0; S.eventLast = {}; S.history = [];
     delete store.saves[i]; saveStore();
   }
   S.mode = 'build'; P.fl = null; P.drag = null; hist = []; future = []; curAct = null; S.event = null; S.setup = null; S.matches = []; S.matchSetup = null; S.follow = null; $('prof').classList.add('hidden'); scView = null; $('sc').classList.add('hidden'); $('round').classList.add('hidden'); $('club').classList.add('hidden'); $('evDone').classList.add('hidden');
@@ -9632,7 +9685,7 @@ async function shareCourse(lvl, vis){
   const json = JSON.stringify(snap), payload = canZip ? { z: await zipText(json) } : { data: json }; if ((payload.z || payload.data).length > 900000) throw new Error('This course is too big to share.');
   const old = await ref.get().catch(() => ({ exists:false })), od = old.exists ? old.data() : {};
   await ref.set({ owner:cloud.user.uid, ownerName:ON.me.name, ownerCode:ON.me.code, club: sv.clubName || LEVELS[lvl].name + ' Golf Club', level:lvl, setting:LEVELS[lvl].name, vis, friends:ON.me.friends,
-    holes: sv.holes.length, par: live ? S.holes.reduce((a, h) => a + h.info.par, 0) : od.par || null, yards: live ? S.holes.reduce((a, h) => a + h.info.yards, 0) : od.yards || null,
+    holes: sv.holes.length, par: live ? cPar('A') : od.par || null, yards: live ? cHoles('A').reduce((a, h) => a + h.info.yards, 0) : od.yards || null,
     stars: live ? Math.round(S.course.stars*10)/10 : od.stars || null, members: live ? S.members.length : (sv.members || []).length, plays: od.plays || 0, ratingSum: od.ratingSum || 0, ratingN: od.ratingN || 0, updated: Date.now(), ...payload });
   o.vis[lvl] = vis; if (o.seen[ref.id] == null) o.seen[ref.id] = od.plays || 0; saveStore();
 }
@@ -9698,7 +9751,7 @@ function exitVisit(){
   openOnline();
 }
 async function postVisitScore(tot, d){
-  if (!cloud.user || !S.visit) return; const ref = CDB().doc(S.visit.id).collection('scores').doc(cloud.user.uid), holes = S.holes.length;
+  if (!cloud.user || !S.visit) return; const ref = CDB().doc(S.visit.id).collection('scores').doc(cloud.user.uid), holes = nA();
   try {
     const old = await ref.get(); if (old.exists && old.data().holes === holes && old.data().toPar <= d) { toast(`Nice round! Your best here is still ${toParStr(old.data().toPar)}.`, 3000); return; }
     const top = await CDB().doc(S.visit.id).collection('scores').orderBy('toPar').limit(1).get().catch(() => ({ docs:[] })), rec = top.docs[0] && top.docs[0].data(), isRec = !rec || (rec.holes === holes && d < rec.toPar);
@@ -9761,7 +9814,7 @@ function cupRoundDone(res){
   if (ch.mode === 'create') {
     R.rounds[k] = { m: mine }; R.k = k + 1; saveStore();
     if (R.k < 3) { $('roundText').textContent = `Session ${k + 1} of 3 is done. Play session ${k + 2} from Friends & courses → Matches.`; return; }
-    ch.cupSessions = R.rounds; o.cupRun = null; saveStore(); sendChallenge(sum(P.scores), sum(P.scores) - S.holes.reduce((a, h) => a + h.info.par, 0)); $('roundText').textContent = 'All three sessions are in. Sending your Cup Day challenge…'; return;
+    ch.cupSessions = R.rounds; o.cupRun = null; saveStore(); sendChallenge(sum(P.scores), sum(P.scores) - cPar('A')); $('roundText').textContent = 'All three sessions are in. Sending your Cup Day challenge…'; return;
   }
   // answering a friend's Cup Day
   const theirs = ch.fromCup[k].m, pairs = cupScore(theirs, mine, k, { up:P.match.up, txt:res.margin });
@@ -9799,7 +9852,7 @@ async function sendChallenge(tot, d){
     let snap = v.snap || {}; if (snap.data && canZip) snap = { z: await zipText(snap.data) };
     const fromClub = { lvl: asL, name: clubNameOf(asL), ...teamPub(myT) }, toClub = ch.toClub || null;
     const ref = await CH().add({ fromClub, toClub, from:cloud.user.uid, to:ch.to, players:[cloud.user.uid, ch.to], fromName:ON.me.name, toName:f.name || 'Friend', courseId:v.id, courseOwner:v.owner, club:v.club, ownerName:v.ownerName, level:S.level,
-      holes:S.holes.length, pars:S.holes.map(h => h.info.par), format:ch.format, fromCard:(ch.kind === 'bb' && P.team.length ? P.team : P.scores).slice(), fromTot: ch.kind === 'bb' ? sum(P.team) : tot, fromPar: ch.kind === 'bb' ? d - (tot - sum(P.team)) : d, status:'open', at:Date.now(), ...snap,
+      holes:nA(), pars:cHoles('A').map(h => h.info.par), format:ch.format, fromCard:(ch.kind === 'bb' && P.team.length ? P.team : P.scores).slice(), fromTot: ch.kind === 'bb' ? sum(P.team) : tot, fromPar: ch.kind === 'bb' ? d - (tot - sum(P.team)) : d, status:'open', at:Date.now(), ...snap,
       ...(ch.kind === 'bb' ? { kind:'bb', fromPartner:P.partner, fromPro:P.scores.slice(), fromTeam: teamPub(myT) } : {}),
       ...(ch.kind === 'cup' ? { kind:'cup', fromCup:ch.cupSessions, fromCard:ch.cupSessions[0].m[0].card, fromTeam: teamPub(myT) } : {}),
       ...(ch.kind === 'team' ? { kind:'team', fromTeam: teamPub(myT), fromLineup: [{ name: ON.me.name, card: P.scores.slice(), cap: true }, ...myT.players.map(p => ({ name: p.name, card: simCard(p) }))] } : {}) });
@@ -9808,7 +9861,7 @@ async function sendChallenge(tot, d){
   } catch(e) { ch.done = false; toast(onErr(e), 4000); }
 }
 function chalResult(mm){
-  const f = mm.name.includes(' & ') ? mm.name : mm.name.split(' ')[0], left = S.holes.length - P.scores.length;
+  const f = mm.name.includes(' & ') ? mm.name : mm.name.split(' ')[0], left = (P.cn || S.holes.length) - P.scores.length;
   if (mm.stroke) { const me = sum(P.scores), them = sum(mm.ghost), m = Math.abs(me - them), mt = `${m} stroke${m === 1 ? '' : 's'}`;
     return me < them ? { win:1, margin:mt, text:`You beat ${f} by ${mt} (${me} to ${them})!` } : me > them ? { win:-1, margin:mt, text:`${f} wins by ${mt} (${them} to ${me}). Ask for a rematch!` } : { win:0, margin:'tied', text:`You tied ${f} at ${me}. What a match!` }; }
   const up = mm.up, mt = up && left ? `${Math.abs(up)}&${left}` : up ? `${Math.abs(up)} up` : 'all square';
@@ -10046,7 +10099,7 @@ async function countMatches(){   // Elo update for finished matches you haven't 
   saveStore(); return true;
 }
 function logRound(tot, d){   // every finished round counts toward your handicap index (scaled to 18 holes)
-  if (!cloud.user || !S.holes.length) return; const o = rankStore(); o.rounds.push({ tp18: Math.round(d*18/S.holes.length*10)/10, at: Date.now() }); if (o.rounds.length > 40) o.rounds = o.rounds.slice(-40); saveStore(); pushStats();
+  if (!cloud.user || !S.holes.length) return; const o = rankStore(); o.rounds.push({ tp18: Math.round(d*18/(P.cn || S.holes.length)*10)/10, at: Date.now() }); if (o.rounds.length > 40) o.rounds = o.rounds.slice(-40); saveStore(); pushStats();
 }
 let statsT = 0;
 function pushStats(){ clearTimeout(statsT); statsT = setTimeout(() => { if (!cloud.user || !cloud.db) return; meReady().then(() => {
