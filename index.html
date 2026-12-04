@@ -70,6 +70,10 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   transition:opacity .2s;pointer-events:none}
 #toast.show{opacity:1}
 #hint{margin:6px 14px 4px;font-size:.84rem;color:var(--muted);min-height:1.2em;line-height:1.35}
+.holebar{display:flex;align-items:center;gap:8px;margin:6px 12px 0;padding:7px 8px 7px 12px;border-radius:var(--g-r-md,14px);background:var(--g-tile,#fff);border:2px solid var(--g-gold,#e8b93a);box-shadow:0 2px 0 var(--g-edge,rgba(0,0,0,.15));font-size:.84rem;line-height:1.25}
+.holebar .hbtxt{flex:1;min-width:0}.holebar .hbtxt small{display:block;color:var(--muted)}
+.holebar .btn{white-space:nowrap}.holebar .hbx{background:none;border:0;font-size:1.1rem;padding:4px 6px;color:var(--muted);cursor:pointer}
+body.playmode .holebar{display:none}
 #tools{display:flex;flex-direction:column;gap:6px;padding:4px 10px 10px}
 .tray{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
 .tray::-webkit-scrollbar{display:none}
@@ -972,6 +976,7 @@ button.mline{cursor:pointer}
   <button class="pbtn view" id="viewBtn" aria-label="Switch view"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-map"/></svg></button>
   <div class="pbar"><button class="pbtn" id="aimL" aria-label="Aim left"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-back"/></svg></button><div class="pclub"><button id="clubPrev" aria-label="Longer club">‹</button><span id="clubName">Driver</span><button id="clubNext" aria-label="Shorter club">›</button></div><button class="pbtn" id="aimR" aria-label="Aim right"><svg class="gi flip" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-back"/></svg></button><button class="pbtn swing" id="swingBtn">Swing</button></div>
 </div><button id="eventChip" class="hidden"></button><div id="tvBug" class="hidden" aria-live="polite"></div><div id="savedPill" class="savedpill hidden" role="status" aria-live="polite"></div><div id="fpsChip" class="fpschip hidden"></div><div id="landBar" class="landbar hidden"><div id="landBarTxt"></div><div class="btns" style="margin-top:8px"><button class="btn" id="landBuy" disabled>Buy</button><button class="btn alt" id="landDone">Done</button></div></div><div id="toast" role="status" aria-live="polite"></div></main>
+  <div id="holeBar" class="holebar hidden" role="status"></div>
   <p id="hint"></p>
   <nav id="tools" aria-label="Build tools"></nav>
 </div>
@@ -1020,6 +1025,8 @@ button.mline{cursor:pointer}
   <p>You’re more than $2,000 in the red, so the bank has taken this course. If you own other courses, they’re safe. Try fewer, better holes and watch your upkeep.</p>
   <div class="btns"><button class="btn" id="brokeRetry">Start this course over</button><button class="btn alt" id="brokeLevels">All courses</button></div>
 </div></div>
+
+<div id="holeDone" class="overlay hidden"><div class="card"><h2 id="hdTitle"></h2><p id="hdText"></p><div class="btns" id="hdBtns"></div></div></div>
 
 <div id="round" class="overlay hidden"><div class="card">
   <h2 id="roundTitle">Scorecard</h2>
@@ -4562,16 +4569,17 @@ const LIENAME = { [T.ROUGH]:'rough', [T.FAIR]:'fairway', [T.GREEN]:'green', [T.T
 function startRound(opts = {}){
   if (opts instanceof Event) {
     if (S.mode === 'play' && P.ev) return toast('This is your event round, so it can’t be restarted.');
-    opts = S.mode === 'play' && P.match ? { match:{ ...P.match, opp:[], res:[], up:0, over:false, recorded:false }, partner:P.partner, teamSolo:P.teamSolo } : S.mode === 'play' && P.partner ? { partner:P.partner, teamSolo:P.teamSolo } : {};
+    opts = S.mode === 'play' && P.single != null ? { single:P.single } : S.mode === 'play' && P.match ? { match:{ ...P.match, opp:[], res:[], up:0, over:false, recorded:false }, partner:P.partner, teamSolo:P.teamSolo } : S.mode === 'play' && P.partner ? { partner:P.partner, teamSolo:P.teamSolo } : {};
   }
   if (S.event && !opts.ev) return toast('Wait for the event to finish before playing a round');
+  P.single = opts.single != null && S.holes[opts.single] ? opts.single : null;   // v118: play one hole to test it
   P.ev = opts.ev || null; P.match = opts.match || null; P.teamSolo = !!opts.teamSolo; P.partner = opts.partner || null; P.team = [];
   if (!S.holes.length) return toast('Build a hole first');
-  screenWipe(P.ev ? 'Your event round' : P.match ? 'Match play' : 'Hole 1', 'golf');
+  screenWipe(P.ev ? 'Your event round' : P.match ? 'Match play' : P.single != null ? `Test hole ${P.single + 1}` : 'Hole 1', 'golf');
   S.mode = 'play'; S.speed = 0; updateSpeed(); S.pendingTee = null; S.tray = null; P.overview = false; $('playUI').classList.remove('hidden'); $('stage').classList.add('playing');
   P.scores = []; P.fl = null; P.drag = null; P.coins = 0; P.paid = false;
   $('goals').classList.add('hidden'); $('round').classList.add('hidden');
-  buildTools(); teeUp(0);
+  buildTools(); teeUp(P.single ?? 0);
 }
 let playTipShown = false;
 function teeUp(i){
@@ -4662,7 +4670,7 @@ function hideCaddie(){ clearTimeout(caddieT); $('caddieTip').classList.add('hidd
 function endRound(){
   if (P.ev && !P.ev.done) { P.ev.card = P.scores.concat(S.holes.slice(P.scores.length).map(h => h.info.par + 2)); P.ev.done = true; toast('Your pro picked up on the remaining holes (par + 2 each). The field tees off now.', 3400); }
   if (P.ev && S.event) { S.speed = 1; updateSpeed(); }
-  P.ev = null; P.match = null; P.partner = null; hideCaddie();
+  P.ev = null; P.match = null; P.partner = null; P.single = null; hideCaddie();
   if (S.mode === 'play' && !S.visit) screenWipe('Back to building', 'build');
   $('playUI').classList.add('hidden'); $('stage').classList.remove('playing'); S.mode = 'build'; P.fl = null; P.drag = null; buildTools(); updateHint();
   if (S.visit) exitVisit(); }
@@ -4872,7 +4880,7 @@ function updatePlayUI(){
   const mp = $('markPow'), ma = $('markAcc');
   if (P.lastPow != null) { mp.style.bottom = Y(P.lastPow); mp.classList.remove('hidden'); } else mp.classList.add('hidden');
   if (P.lastAcc != null) { ma.style.bottom = Y(P.lastAcc); ma.classList.toggle('miss', Math.abs(P.lastAcc) > (P.lastSw || sw)/2); ma.classList.remove('hidden'); } else ma.classList.add('hidden');
-  { const done = P.scores.length, par = S.holes.slice(0, done).reduce((a, h) => a + h.info.par, 0), tot = P.scores.reduce((a, b) => a + b, 0), tp = tot - par;
+  { const done = P.scores.length, par = P.single != null ? (done ? S.holes[P.single].info.par : 0) : S.holes.slice(0, done).reduce((a, h) => a + h.info.par, 0), tot = P.scores.reduce((a, b) => a + b, 0), tp = tot - par;
     $('liveScore').innerHTML = P.match ? `<b>Hole ${P.hole + 1}</b> · vs ${esc(P.match.name.split(' ')[0])} · <b>${P.match.stroke ? strokeShort(P.match) : matchTxt(P.match.up)}</b> <span class="lsi">📋</span>` : `${S.visit ? `<span class="lsvis">${S.visit.ai ? esc(S.visit.ai.initials) : esc(S.visit.ownerName.split(' ')[0]) + '’s'}</span> · ` : ''}<b>Hole ${P.hole + 1}</b> · ${done ? `<span class="${tp < 0 ? 'under' : tp > 0 ? 'over' : ''}">${toParStr(tp)}</span> thru ${done}` : 'E'} · Stroke ${P.strokes + (P.fl ? 0 : 1)} <span class="lsi">📋</span>`; }
   { const PY = v => (clamp(v, 0, 1.1)/1.1*100).toFixed(2) + '%', AX = v => ((ACC_A - clamp(v, -ACC_A, ACC_A))/(2*ACC_A)*100).toFixed(2) + '%';
     const pw = m.phase === 'power' ? m.v : m.phase === 'acc' ? m.power : (P.lastPow ?? 0), dPin = Math.hypot(p.x - P.bx, p.y - P.by), need = (c.putter ? puttLineFt()/PFT : dPin)/Math.max(.1, clubMaxP());
@@ -4958,11 +4966,12 @@ function autoPutt(){
 function holeOutP(){
   const h = S.holes[P.hole], diff = P.strokes - h.info.par; P.scores.push(P.strokes); P.busy = true;
   if (diff <= -1 || P.strokes === 1) P.cel = 1.6;
-  recordHole(P.hole, P.strokes, S.pro.name, 'Your club pro');
+  if (P.single == null) recordHole(P.hole, P.strokes, S.pro.name, 'Your club pro');
   { const pr = S.pro, d = todayKey(); if (!S.visit && !S.visitGhost) { if (!pr.act || pr.act.d !== d) pr.act = { d, holes:0 }; pr.act.holes++; } }
   proXp('cm', diff <= -1 ? 5 : diff === 0 ? 3 : diff === 1 ? 2 : 1);
   const name = P.strokes === 1 ? 'Hole in one!' : diff <= -3 ? 'Albatross!' : diff === -2 ? 'Eagle!' : diff === -1 ? 'Birdie!' : diff === 0 ? 'Par.' : diff === 1 ? 'Bogey.' : diff === 2 ? 'Double bogey.' : `${diff} over.`;
-  const c = P.strokes === 1 ? 10 : diff <= -2 ? 2 : diff === -1 ? 1 : 0;   // v113: ace 10, eagle 2, birdie 1, par or worse 0
+  let c = P.strokes === 1 ? 10 : diff <= -2 ? 2 : diff === -1 ? 1 : 0;   // v113: ace 10, eagle 2, birdie 1, par or worse 0
+  if (P.single != null) c = 0;   // test holes don't pay coins
   P.coins += c; S.coins += c; if (c) saveGame();
   let mNote = '';
   if (P.ev && S.event && diff >= 0) crowdClap = 1.6;
@@ -4979,9 +4988,10 @@ function holeOutP(){
     mNote = `${pNote} ${pc != null ? 'They' : mm.name.split(' ')[0]} made ${os}: ${r > 0 ? 'you win the hole!' : r < 0 ? 'they win the hole.' : 'halved.'} ${mm.over && left ? (mm.up > 0 ? `You win the match ${mm.up}&${left}!` : `${mm.name.split(' ')[0]} wins the match ${-mm.up}&${left}.`) : matchTxt(mm.up) + '.'}`;
   }
   toast(`${P.puttNote || ''}${name} ${P.strokes} on hole ${P.hole+1}.${c ? ` +${c} 🪙` : ''}${mNote}`, mNote ? 3800 : 2600); P.puttNote = '';
-  setTimeout(() => { if (S.mode !== 'play') return; if (P.hole + 1 < S.holes.length && !(P.match && P.match.over)) teeUp(P.hole + 1); else showCard(); }, mNote ? 2600 : 1500);
+  setTimeout(() => { if (S.mode !== 'play') return; if (P.single != null) return holeTestDone(P.single, P.strokes); if (P.hole + 1 < S.holes.length && !(P.match && P.match.over)) teeUp(P.hole + 1); else showCard(); }, mNote ? 2600 : 1500);
 }
 function showCard(){
+  if (P.single != null) { if (P.scores.length) return holeTestDone(P.single, P.scores[0]); return toast(`Test hole ${P.single + 1}: par ${S.holes[P.single].info.par}, ${P.strokes} stroke${P.strokes === 1 ? '' : 's'} so far.`); }
   const done = P.scores.length, par = S.holes.slice(0, done).reduce((a,h) => a + h.info.par, 0), tot = P.scores.reduce((a,b) => a+b, 0), d = tot - par;
   const finished = done === S.holes.length || !!(P.match && P.match.over);
   $('roundAgain').textContent = P.match ? '⚔️ Rematch' : 'Play again';
@@ -7134,7 +7144,40 @@ $('gpBody').addEventListener('click', e => {
   else return;
   openGreenPick(gpHole);
 });
-$('gpDone').addEventListener('click', () => { $('greenPick').classList.add('hidden'); saveGame(); if (FLY_NEW === gpHole) startFly(gpHole); FLY_NEW = -1; });
+$('gpDone').addEventListener('click', () => { $('greenPick').classList.add('hidden'); saveGame(); if (FLY_NEW === gpHole) { NEW_HOLE = gpHole; updateHoleBar(); toast(`Keep shaping hole ${gpHole + 1}: fairway, bunkers, trees, flowers. Tap “Hole done” when it’s ready.`, 3600); } FLY_NEW = -1; });
+
+// ---------- new hole: build, confirm, then play it (v118) ----------
+// After placing a new hole you keep building it; the bar shows its numbers live. "Hole done" offers to play just that hole or watch the flyover.
+let NEW_HOLE = -1;
+function updateHoleBar(){
+  const bar = $('holeBar'); if (!bar) return; const h = S.holes[NEW_HOLE];
+  if (!h || S.mode !== 'build' || S.event || S.visit) { bar.classList.add('hidden'); if (!h) NEW_HOLE = -1; return; }
+  bar.innerHTML = `<span class="hbtxt"><b>⛳ Building hole ${NEW_HOLE + 1}</b> · par ${h.info.par}, ${h.info.yards} yd · <span class="gchip ${gradeCls(holeGrade(h.info.q))}">${holeGrade(h.info.q)}</span><small>${h.info.notes.length ? esc(h.info.notes[0]) : 'Looking good.'}</small></span><button class="btn sm" id="hbDone">✅ Hole done</button><button class="hbx" id="hbX" aria-label="Hide">✕</button>`;
+  bar.classList.remove('hidden');
+}
+function holeCard(title, text, btns){ $('hdTitle').textContent = title; $('hdText').textContent = text; $('hdBtns').innerHTML = btns.map(([id, label, alt]) => `<button class="btn${alt ? ' alt' : ''}" data-hd="${id}">${label}</button>`).join(''); $('holeDone').classList.remove('hidden'); }
+function holeReady(i){
+  const h = S.holes[i]; if (!h) return;
+  holeCard(`Hole ${i + 1} is built!`, `Par ${h.info.par}, ${h.info.yards} yards, design ${holeGrade(h.info.q)}.${h.info.notes.length ? ' Still to do: ' + h.info.notes.join('. ') + '.' : ''} Want to try it out?`,
+    [['play:' + i, '🏌️ Play this hole'], ['fly:' + i, '🎬 Flyover', true], ['keep', 'Keep building', true]]);
+}
+function holeTestDone(i, strokes){
+  const h = S.holes[i], d = strokes - h.info.par, word = strokes === 1 ? 'a hole in one' : d <= -2 ? 'an eagle' : d === -1 ? 'a birdie' : d === 0 ? 'par' : d === 1 ? 'a bogey' : d === 2 ? 'a double bogey' : `${d} over par`;
+  holeCard(`Hole ${i + 1}: ${strokes}`, `You made ${word} (par ${h.info.par}). Something to change? Edit the hole and play it again.`,
+    [['again:' + i, '🔁 Play it again'], ['edit:' + i, '✏️ Edit this hole', true], ['back', 'Back to building', true]]);
+}
+$('holeBar').addEventListener('click', e => {
+  if (e.target.closest('#hbDone')) { const i = NEW_HOLE; NEW_HOLE = -1; updateHoleBar(); holeReady(i); }
+  else if (e.target.closest('#hbX')) { NEW_HOLE = -1; updateHoleBar(); }
+});
+$('hdBtns').addEventListener('click', e => {
+  const b = e.target.closest('[data-hd]'); if (!b) return; const [a, n] = b.dataset.hd.split(':'), i = +n;
+  $('holeDone').classList.add('hidden');
+  if (a === 'play' || a === 'again') { if (S.mode === 'play') endRound(); startRound({ single:i }); }
+  else if (a === 'fly') startFly(i);
+  else if (a === 'edit') { if (S.mode === 'play') endRound(); editSel = i; focusHole(i); openHoleEd(); }
+  else if (a === 'back') { if (S.mode === 'play') endRound(); }
+});
 
 // ---------- grounds crew you can see ----------
 let crew = [];
@@ -8818,6 +8861,7 @@ function openHoleEd(){
     <div class="edgrid">
       <button class="btn alt" data-ed="tee">⛳ Move tee</button><button class="btn alt" data-ed="pin">🚩 Move pin</button>
     </div>
+    <div class="btns" style="margin:8px 0 4px"><button class="btn" data-ed="playone">🏌️ Play this hole</button></div>
     <h3 class="sec">🏟️ Stadium hole</h3>${h.stadium ? `<p class="small">This is your stadium hole${standsNear(h).length ? ` with ${standsNear(h).length} grandstand${standsNear(h).length === 1 ? '' : 's'} around the green` : ', but it has no grandstands yet'}. Seats here sell for 2.5× a ticket and draw extra fans.</p>` : '<p class="small muted">Pick one hole to be the loud one. Ring its green with grandstands and seats sell at a big premium during events. Short par 3s work best.</p>'}
     <div class="btns" style="margin:4px 0">${h.stadium ? '<button class="btn alt sm" data-ed="stadOff">Stop being the stadium hole</button>' : '<button class="btn alt sm" data-ed="stadOn">Make this the stadium hole</button>'}<button class="btn sm" data-ed="stadBuild">🏟️ Build the stadium (${stadiumSpots(h).length} × ${fmt(FACS.grandstand.cost)})</button></div>
     ${cartInfoHtml(h)}
@@ -8866,6 +8910,7 @@ function editMoveTo(x, y){
 $('holeEdBody').addEventListener('click', e => {
   const b = e.target.closest('[data-ed],[data-gs]'); if (!b || b.disabled) return; const a = b.dataset.ed, i = editSel, h = S.holes[i]; if (!h) return;
   if (S.event) return toast('The course is locked while an event is on');
+  if (a === 'playone') { $('holeEd').classList.add('hidden'); startRound({ single:i }); return; }
   if (a === 'pfront' || a === 'pmiddle' || a === 'pback' || a === 'prandom') { if (setPin(h, a.slice(1))) { recompute(); toast(`Hole ${i+1}: pin moved to the ${a === 'prandom' ? 'new spot' : a.slice(1)} of the green. Now ${h.info.yards} yards.`); } else toast('Paint a bigger green first, then you can move the pin around on it.'); openHoleEd(); return; }
   if (b.dataset.gs) { reshapeGreen(h, b.dataset.gs, false); openHoleEd(); return; }
   if (a && a.startsWith('ct-')) { h.contour = a.slice(3); recompute(); terrainDirty = true; toast(`${CONTOURS[h.contour].icon} ${CONTOURS[h.contour].name} green.`, 1500); openHoleEd(); return; }
@@ -8887,6 +8932,7 @@ $('holeEdClose').addEventListener('click', () => { $('holeEd').classList.add('hi
 
 
 function updateHint(){
+  try { updateHoleBar(); } catch (e) {}
   if (S.mode === 'build' && S.tray === 'upg') { $('hint').textContent = 'Upgrades you can buy. Tap a facility to see what its next level does, or tap equipment to buy it. Dimmed ones cost more than you have.'; return; }
   if (S.mode === 'play') {
     const hl = S.holes[P.hole]; if (!hl) { $('hint').textContent = ''; return; }
