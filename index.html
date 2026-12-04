@@ -1298,13 +1298,13 @@ const TIERS = {
   ncaa: { org:'National Collegiate Golf Association', field:24, skill:[.78,.98], pay:[8000,12000], gate:55, prestige:3, days:[10,14], country:'amateur', schools:6, perSchool:4, count:3,
     names:() => 'National Collegiate Golf Championship',
     reqs:() => [['holes',9], ['stars',3.5], ['prestige',3], ['par5',2], ['yards',2600]], blurb:'The national championship: the six best college teams and the top young players in the country. A team title and an individual title, with a big crowd.' },
-  senior: { org:'Legends Senior Tour', field:14, skill:[.8,.98], type:'senior', pay:[5000,8000], gate:40, prestige:2, days:[8,12], country:'pro', pro:true, purse:12000,
+  senior: { org:'Legends Senior Tour', field:14, skill:[.8,.98], type:'senior', pay:[5000,8000], gate:40, prestige:2, days:[8,12], country:'pro', pro:true, purse:12000, rounds:1,
     names:() => pick(SPONSORS) + ' Legends Classic',
     reqs:() => [['holes',6], ['stars',3], ['carts',1]], blurb:'Veteran pros who ride carts, so every hole needs cart path access.' },
-  pro: { org:'Atlantic Pro Tour', field:16, skill:[.85,1.05], pay:[6000,10000], gate:45, prestige:2.5, days:[8,12], country:'pro', pro:true, purse:20000,
+  pro: { org:'Atlantic Pro Tour', field:16, skill:[.85,1.05], pay:[6000,10000], gate:45, prestige:2.5, days:[8,12], country:'pro', pro:true, purse:20000, rounds:2,
     names:() => pick(SPONSORS) + ' ' + pick(['Classic','Championship','Invitational']),
     reqs:() => [['holes', pick([6,9])], ['stars',3.5], ['water',2], ['par5',1], ['yards',2000]], blurb:'A professional tour stop with paying crowds, prize money and real prestige.' },
-  major: { org:'United Links Association', field:20, skill:[.95,1.15], pay:[15000,22000], gate:80, prestige:5, days:[10,14], country:'open', pro:true, purse:60000,
+  major: { org:'United Links Association', field:20, skill:[.95,1.15], pay:[15000,22000], gate:80, prestige:5, days:[10,14], country:'open', pro:true, purse:60000, rounds:4,
     names:() => pick(['National Links Open','United Links Championship']),
     reqs:() => [['holes',9], ['stars',4], ['prestige',5], ['water',3], ['par3',2], ['par5',2], ['yards',3200]], blurb:'The big one. Only championship courses get to host a major.' }
 };
@@ -1520,7 +1520,7 @@ function saveGame(){
   if (S.visit || S.visitGhost) return;   // never save someone else's course over your own
   store.saves[S.level] = { species:Array.from(TS), grid:Array.from(G), elev:Array.from(E), bridges:Array.from(BR), facilities:S.facilities, holes:S.holes.map(h => ({ tee:h.tee, pin:h.pin, bend:h.bend || null, plays:h.plays, strokes:h.strokes, gshape:h.gshape || null, grot:h.grot ?? null, stadium:!!h.stadium, contour:h.contour || 'flat', island:!!h.island, teeWear:Math.round(h.teeWear || 0), fwWear:Math.round(h.fwWear || 0) })),
     money:S.money, earned:S.earned, day:S.day, fee:S.fee, feeWE:S.feeWE, feeTW:S.feeTW, turned:S.turned || 0, recent:S.recent, won:S.won,
-    members:S.members, mid:S.mid, dues:S.dues, prestige:S.prestige, eventLast:S.eventLast, history:S.history, clubName:S.clubName, trophy:S.trophy, clubTheme:S.clubTheme || null, matchLog:S.matchLog, matchId:S.matchId, records:S.records, typeSat:S.typeSat, pro:S.pro, offers:S.offers, offerId:S.offerId, books:S.books, lastBooks:S.lastBooks, coins:S.coins, socialDay:S.socialDay ?? null, regulars:S.regulars || [], lessonsLeft:S.lessonsLeft, staff:S.staff, staffId:S.staffId, cond:S.cond, water:S.water, fert:S.fert, gear:S.gear, houseLv:S.houseLv || 1, daily:S.daily || [], month:S.month || {}, report:S.report || null, conf:S.conf || null, awards:S.awards || [], awardBoost:S.awardBoost || 0, awardHit:S.awardHit || 0, bevLv:S.bevLv || 1, bridgeSpans:S.bridges || [], shopPrices:S.shopPrices || {}, shopSold:S.shopSold || {}, pinDaily:!!S.pinDaily, pinV2:true, house:S.house, fb:S.fb, reviews:S.reviews, cupLast:S.cupLast, parcels:S.parcels || [], land:S.land || null, diff:S.diff || 'standard', news:(S.news || []).slice(0, 40), weather:S.weather, forecast:S.forecast, loan:S.loan, stars:S.course.stars, value:propertyValue() };
+    members:S.members, mid:S.mid, dues:S.dues, prestige:S.prestige, eventLast:S.eventLast, history:S.history, clubName:S.clubName, trophy:S.trophy, clubTheme:S.clubTheme || null, matchLog:S.matchLog, matchId:S.matchId, records:S.records, typeSat:S.typeSat, pro:S.pro, offers:S.offers, event: S.event ? JSON.parse(JSON.stringify(S.event)) : null, offerId:S.offerId, books:S.books, lastBooks:S.lastBooks, coins:S.coins, socialDay:S.socialDay ?? null, regulars:S.regulars || [], lessonsLeft:S.lessonsLeft, staff:S.staff, staffId:S.staffId, cond:S.cond, water:S.water, fert:S.fert, gear:S.gear, houseLv:S.houseLv || 1, daily:S.daily || [], month:S.month || {}, report:S.report || null, conf:S.conf || null, awards:S.awards || [], awardBoost:S.awardBoost || 0, awardHit:S.awardHit || 0, bevLv:S.bevLv || 1, bridgeSpans:S.bridges || [], shopPrices:S.shopPrices || {}, shopSold:S.shopSold || {}, pinDaily:!!S.pinDaily, pinV2:true, house:S.house, fb:S.fb, reviews:S.reviews, cupLast:S.cupLast, parcels:S.parcels || [], land:S.land || null, diff:S.diff || 'standard', news:(S.news || []).slice(0, 40), weather:S.weather, forecast:S.forecast, loan:S.loan, stars:S.course.stars, value:propertyValue() };
   saveStore();
 }
 
@@ -2945,7 +2945,7 @@ function draw(now){
   for (const g of crowd) if (g.id === S.follow) { ringWorld(g.x, g.y, .32); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2.5; ctx.stroke(); }
   S.holes.forEach((h,i) => { if (S.mode === 'play' && (i !== P.hole || !P.overview)) return; const p = toScreen(h.tee.x+.5, h.tee.y+.5, 26); badge(p.x, p.y, i+1); });
   const showTags = cam.z > cam.fit*1.7;
-  const leaders = S.event ? new Set(standings(S.event).filter(r => r.thru).slice(0,3).flatMap(r => r.ps)) : null;
+  const leaders = S.event ? new Set(standings(S.event).filter(r => r.played && !r.cut).slice(0,3).flatMap(r => r.ps)) : null;
   for (const g of crowd) if (g.name && (showTags || g.isPro || (g.ep && leaders.has(g.ep)))) { const p = toScreen(g.x, g.y, 25); nameTag(p.x, p.y, (g.isPro ? '🏌️ ' : '') + who(g), !!g.ep, !!g.isPro); }
   { const drawn = [], list = crowd.filter(g => g.thought).sort((a, b) => (b.thought.big ? 1 : 0) - (a.thought.big ? 1 : 0));
     for (const g of list) { const p = toScreen(g.x, g.y, 26); if (chatter() !== 'all' && drawn.some(d => Math.abs(d.x - p.x) < 120 && Math.abs(d.y - p.y) < 28)) continue; drawn.push(p); drawThought(p.x, p.y, g.thought.text); } }
@@ -5207,9 +5207,9 @@ function practiceUse(g, f){
 
 // ---------- your own golf tour ----------
 const TOUR_TIERS = [
-  { need:4, name:'Regional Tour', skill:[.82, 1.0],  field:24, base:15000, gate:60,  prestige:3, purse:60000 },
-  { need:6, name:'National Tour', skill:[.9, 1.08],  field:30, base:30000, gate:90,  prestige:4, purse:150000 },
-  { need:8, name:'World Tour',    skill:[.96, 1.15], field:36, base:60000, gate:130, prestige:6, purse:400000 }
+  { need:4, name:'Regional Tour', skill:[.82, 1.0],  field:24, base:15000, gate:60,  prestige:3, purse:60000, rounds:2 },
+  { need:6, name:'National Tour', skill:[.9, 1.08],  field:30, base:30000, gate:90,  prestige:4, purse:150000, rounds:3 },
+  { need:8, name:'World Tour',    skill:[.96, 1.15], field:36, base:60000, gate:130, prestige:6, purse:400000, rounds:4 }
 ];
 const TOUR_STARS = 3.5;
 const TOUR_PTS = [500, 300, 190, 135, 110, 100, 90, 85, 80, 75, 70, 65, 60, 56, 52, 48, 45, 42, 40, 38];
@@ -5248,7 +5248,7 @@ function syncTourOffer(){
   const T = TOUR_TIERS[t.tier];
   S.offers.unshift({ id:`tour-${t.season}-${S.level}`, tour:true, tier:'major', name:`${S.clubName} Classic`, org:`${t.name} (${T.name}), season ${t.season}`,
     blurb:`Your own tour comes to town. The best players on the ${t.name} chase season points, and TV and sponsors pay big.`,
-    field:T.field, skill:T.skill, prestige:T.prestige, purse:T.purse, pro:true, base:T.base, gate:T.gate, reqs:[['holes', 18], ['stars', TOUR_STARS]], expires:1e9 });
+    field:T.field, skill:T.skill, prestige:T.prestige, purse:T.purse, pro:true, base:T.base, gate:T.gate, rounds:T.rounds || 2, reqs:[['holes', 18], ['stars', TOUR_STARS]], expires:1e9 });
 }
 function tourField(t){
   const tr = store.tour, ps = tr.players.filter(p => p.id !== 'pro').sort((a, b) => b.pts - a.pts || b.skill - a.skill);
@@ -5881,7 +5881,7 @@ function drawBoard(sb){
   const row = (i, a, b, c, col) => { const y = 82 + i*40; x.fillStyle = i % 2 ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.09)'; x.fillRect(14, y - 18, W - 28, 36); x.fillStyle = col || '#fff'; x.textAlign = 'left'; x.fillText(a, 24, y); x.textAlign = 'right'; x.fillText(b, W - 110, y); x.fillText(c, W - 24, y); };
   if (S.event) {
     const st = standings(S.event).slice(0, 5);
-    st.forEach((r, i) => row(i, `${i + 1}. ${(r.p.name || '').slice(0, 18)}`, r.thru ? toParStr(r.toPar) : '–', r.thru >= S.holes.length ? 'F' : (r.thru || '–') + '', r.toPar < 0 ? '#ff8a7a' : '#fff'));
+    st.forEach((r, i) => row(i, `${i + 1}. ${(r.p.name || '').slice(0, 18)}`, r.played ? toParStr(r.toPar) : '–', r.thru >= S.holes.length ? 'F' : (r.thru || (S.event.days > 1 ? 'R' + S.event.round : '–')) + '', r.toPar < 0 ? '#ff8a7a' : '#fff'));
     if (!st.length) row(0, 'Players teeing off…', '', '');
   } else if (S.cup) {
     const c = S.cup; x.textAlign = 'center'; x.font = '700 40px Rubik, system-ui, sans-serif';
@@ -6179,7 +6179,7 @@ const CROWD_MAX = 260;
 function crowdFocus(){
   if (S.mode === 'play' && P.ev) return [P.hole];
   if (!S.event) return [];
-  const st = standings(S.event).filter(r => r.thru < S.holes.length), lead = st[0] && S.golfers.find(g => g.ep === st[0].p);
+  const st = standings(S.event).filter(r => !r.cut && r.thru < S.holes.length), lead = st[0] && S.golfers.find(g => g.ep === st[0].p);
   return lead ? [lead.hole] : [];
 }
 function placeCrowd(){
@@ -6363,8 +6363,8 @@ function renderTvBug(){
   const el = $('tvBug'); if (!el) return false;
   if (!isMajor() || S.mode !== 'build') { el.classList.add('hidden'); return false; }
   const ev = S.event, board = standings(ev).slice(0, 4), fi = crowdFocus()[0], fh = S.holes[fi];
-  el.innerHTML = `<div class="tv-top"><span class="tv-live">LIVE</span><span class="tv-ev">${esc(ev.name)}</span></div>` +
-    board.map((r, i) => `<div class="tv-row${r.ps.some(p => p.isPro) ? ' me' : ''}"><b>${i + 1}</b><span class="tv-nm">${esc(who(r.p))}</span><span class="tv-sc ${r.thru ? (r.toPar < 0 ? 'u' : r.toPar > 0 ? 'o' : 'e') : 'e'}">${r.thru ? toParStr(r.toPar) : '–'}</span><span class="tv-th">${r.thru >= S.holes.length ? 'F' : r.thru}</span></div>`).join('') +
+  el.innerHTML = `<div class="tv-top"><span class="tv-live">LIVE</span><span class="tv-ev">${esc(ev.name)}${ev.days > 1 ? ` · R${Math.min(ev.round, ev.days)}` : ''}</span></div>` +
+    board.map((r, i) => `<div class="tv-row${r.ps.some(p => p.isPro) ? ' me' : ''}"><b>${i + 1}</b><span class="tv-nm">${esc(who(r.p))}</span><span class="tv-sc ${r.played ? (r.toPar < 0 ? 'u' : r.toPar > 0 ? 'o' : 'e') : 'e'}">${r.played ? toParStr(r.toPar) : '–'}</span><span class="tv-th">${r.thru >= S.holes.length ? 'F' : r.thru}</span></div>`).join('') +
     (fh ? `<div class="tv-hole">${gi('flag')}Hole ${fi + 1} · Par ${fh.info.par} · ${fh.info.plays} yds${crowdQuiet ? ' · <i>on the green</i>' : ''}</div>` : '');
   el.classList.remove('hidden'); return true;
 }
@@ -6739,7 +6739,7 @@ function recordTourResults(ev, board, t){
   const SHARE = [.18,.11,.07,.05,.04,.035,.03,.025,.02,.018];
   board.forEach(r => {
     if (r.ps.length !== 1) return;
-    const pl = r.ps[0], pos = 1 + board.filter(x => x.toPar < r.toPar).length, pts = Math.round(base*(POS_F[pos - 1] ?? .05)), prize = Math.round((t.purse || 0)*(SHARE[pos - 1] || 0));
+    const pl = r.ps[0], pos = evPos(board, r), pts = Math.round(base*(POS_F[pos - 1] ?? .05)), prize = Math.round((t.purse || 0)*(SHARE[pos - 1] || 0));
     const add = st => { st.ev = (st.ev || 0) + 1; st.tp = (st.tp || 0) + r.toPar; if (st.best == null || r.toPar < st.best) st.best = r.toPar; if (pos === 1) st.w = (st.w || 0) + 1; if (pos <= 10) st.t10 = (st.t10 || 0) + 1; st.pts = (st.pts || 0) + pts; st.money = (st.money || 0) + prize; st.last = { day:S.day, ev:ev.name, place:(board.filter(x => x.toPar === r.toPar).length > 1 ? 'T' : '') + ord(pos) }; };
     if (pl.rid) { const rp = R.find(x => x.id === pl.rid); if (rp) add(rp.st); }
     if (pl.isPro) { S.pro.rk = S.pro.rk || {}; add(S.pro.rk); }
@@ -7741,7 +7741,19 @@ function reqList(t){ return t.reqs.map(([k,n]) => { const [label, ok, have] = RE
 function eventReq(t){ return reqList(t).filter(r => !r.ok).map(r => r.label); }
 const defOf = id => EVENTS.find(e => e.id === id) || S.offers.find(o => o.id === id);
 function cooldownLeft(t){ if (!t.cooldown) return 0; const last = S.eventLast[t.id]; return last == null ? 0 : Math.max(0, t.cooldown - (S.day - last)); }
-function eventIncome(t, price, withPro){ if (t.kind === 'team') return 0; const g = gateEst(t, price, withPro ?? !!t.pro); return (t.kind ? 0 : t.base) + g.tickets + g.conc + (g.stands || 0); }
+// v111: multi-day events. Pro events only: Legends Senior 1 day, Atlantic Pro 2, majors 4 (cut after round 2).
+// Your own tour: Regional 2, National 3, World 4. Club Championship 2 or 3 (you pick). Amateur, college and team events stay 1 day.
+function evDays(t, st){
+  if (!t) return 1;
+  if (t.kind === 'member') return clamp((st && st.days) || 2, 2, 3);
+  if (t.kind || !t.pro) return 1;
+  if (t.tour) return t.rounds || (store.tour && TOUR_TIERS[store.tour.tier] && TOUR_TIERS[store.tour.tier].rounds) || 2;
+  return t.rounds || (TIERS[t.tier] && TIERS[t.tier].rounds) || 1;
+}
+const dayMult = d => 1 + .7*(Math.max(1, d) - 1);
+const evPos = (board, r) => r.cut ? board.indexOf(r) + 1 : 1 + board.filter(x => !x.cut && x.toPar < r.toPar).length;
+const daysTxt = d => d > 1 ? `${d} rounds over ${d} days` : 'one round';
+function eventIncome(t, price, withPro){ if (t.kind === 'team') return 0; const g = gateEst(t, price, withPro ?? !!t.pro), m = dayMult(evDays(t, S.setup && S.setup.type === t.id ? S.setup : null)); return (t.kind ? 0 : t.base) + Math.round((g.tickets + g.conc + (g.stands || 0))*m); }
 function makeOffer(tierId){
   const T = TIERS[tierId], base = Math.round(lerp(T.pay[0], T.pay[1], Math.random())/50)*50;
   return { id:'o' + (++S.offerId), tier:tierId, name:T.names(), org:T.org, blurb:T.blurb, field:T.field, skill:T.skill, type:T.type, prestige:T.prestige,
@@ -7873,65 +7885,102 @@ function teeOff(){
   const players = st.players.slice();
   if ((!t.kind || t.kind === 'member') && st.withPro) { const g = proGolfer(); players.push({ name:g.name, country:g.country, skill:g.skill, isPro:true, you: !!st.playPro }); }
   const evName = t.kind === 'member' ? S.trophy : t.name;
-  S.event = { gate: t.kind === 'team' ? null : gateEst(t, st.ticket, st.withPro), type:t.id, def:t, name:evName, team: t.kind === 'team', players: players.map((p,i) => ({ ...p, name: p.name.trim() || `Player ${i+1}`, card:[], started:false, done:false })), next:0, spawnT:0 };
+  S.event = { gate: t.kind === 'team' ? null : gateEst(t, st.ticket, st.withPro), type:t.id, def:t, name:evName, team: t.kind === 'team', days: evDays(t, st), round:1, wait:null, players: players.map((p,i) => ({ ...p, name: p.name.trim() || `Player ${i+1}`, card:[], rounds:[], started:false, done:false })), next:0, spawnT:0 };
   if (t.kind) S.eventLast[t.id] = S.day; else S.offers = S.offers.filter(o => o !== t);
   S.setup = null; S.pendingTee = null;
   if (S.speed === 0) { S.speed = 1; updateSpeed(); }
-  closeClub(); toast(`The ${evName} is underway. The course is closed to the public until it ends.`, 2800); updateHUD();
+  closeClub(); toast(`The ${evName} is underway${S.event.days > 1 ? ` (${S.event.days} days)` : ''}. The course is closed to the public until it ends.`, 2800); updateHUD();
   const me = S.event.players.find(p => p.you); if (me) { me.started = true; S.speed = 0; updateSpeed(); startRound({ ev: me }); toast(`🎮 You’re first off the tee in the ${evName}. The field plays after your round.`, 3600); }
 }
 function eventStep(dt){
-  const ev = S.event; ev.spawnT -= dt;
-  while (ev.next < ev.players.length && ev.players[ev.next].you) ev.next++;
+  const ev = S.event;
+  if (ev.wait != null) { if (S.day > ev.wait) nextEventRound(); return; }
+  const me = ev.players.find(p => p.you && !p.cut && !p.started && !p.done);
+  if (me && S.mode !== 'play' && !(RG3 && RG3.open) && !S.visit) { me.started = true; S.speed = 0; updateSpeed(); closeClub(); startRound({ ev: me }); toast(`🎮 ${ev.days > 1 ? `Round ${ev.round}: y` : 'Y'}ou’re first off the tee.`, 3200); return; }
+  ev.spawnT -= dt;
+  while (ev.next < ev.players.length && (ev.players[ev.next].you || ev.players[ev.next].cut)) ev.next++;
   if (ev.next < ev.players.length && ev.spawnT <= 0 && S.golfers.length < MAXG) {
     const p = ev.players[ev.next++], m = p.mid && S.members.find(m => m.id === p.mid); p.started = true;
     makeGolfer({ ...(p.isPro ? proGolfer() : m ? memberGolfer(m) : { country:p.country, type:p.type, skill:p.skill, pow:p.pow, acc:p.acc, put:p.put, at:p.at, ...(p.shirt ? { color:p.shirt, hat:p.hatC, hatStyle:'cap' } : {}) }), name:p.name, ep:p });
     ev.spawnT = ev.team && ev.next % 2 ? .4 : 1.6;
   }
-  if (ev.players.every(p => p.done)) finishEvent();
+  if (ev.players.every(p => p.done)) { if ((ev.round || 1) < (ev.days || 1)) endEventRound(); else finishEvent(); }
+}
+// A round of a multi-day event is done: bank the cards, make the cut, and skip to the next morning.
+function endEventRound(){
+  const ev = S.event, n = S.holes.length;
+  for (const p of ev.players) if (!p.cut) { (p.rounds = p.rounds || []).push(p.card.concat(S.holes.slice(p.card.length).map(h => h.info.par + 2)).slice(0, n)); p.card = []; }
+  let cutTxt = '';
+  if (ev.days >= 4 && ev.round === 2 && !ev.team) {
+    const b = standings(ev), keep = Math.max(2, Math.ceil(b.length*.6)), line = b[keep - 1] ? b[keep - 1].toPar : 0;
+    const out = b.filter((r, i) => i >= keep && r.toPar > line); out.forEach(r => r.ps.forEach(p => p.cut = true)); ev.cutLine = line;
+    const me = ev.players.find(p => p.isPro);
+    cutTxt = ` ✂️ The cut fell at ${toParStr(line)}: ${out.length} player${out.length === 1 ? '' : 's'} go home.` + (me ? (me.cut ? ` ${S.pro.name} missed the cut.` : ` ${S.pro.name} made the cut!`) : '');
+  }
+  const lead = standings(ev)[0];
+  ev.round++; ev.wait = S.day;
+  toast(`📅 Round ${ev.round - 1} of the ${ev.name} is done. ${lead ? `${who(lead.p)} leads at ${toParStr(lead.toPar)}.` : ''}${cutTxt} Round ${ev.round} tees off tomorrow morning.`, 5200);
+  S.dayT = Math.max(S.dayT, DAY - 1); saveGame();
+}
+function nextEventRound(){
+  const ev = S.event; ev.wait = null; ev.next = 0; ev.spawnT = 0;
+  const b = standings(ev), order = b.slice().reverse().flatMap(r => r.ps).filter(p => !p.cut);
+  ev.players = [...order, ...ev.players.filter(p => p.cut)];
+  for (const p of ev.players) if (!p.cut) { p.card = []; p.started = false; p.done = false; }
+  if (S.speed === 0) { S.speed = 1; updateSpeed(); }
+  toast(`⛳ Round ${ev.round} of ${ev.days} at the ${ev.name}. Leaders go out last.`, 3200);
+  updateHUD();
 }
 function standings(ev){
+  const n = S.holes.length, cpar = S.holes.reduce((a, h) => a + h.info.par, 0);
   const row = (ps, name) => {
-    const thru = Math.min(...ps.map(p => p.card.length)); let tot = 0;
-    for (let i=0; i<thru; i++) tot += Math.min(...ps.map(p => p.card[i]));
-    const par = S.holes.slice(0, thru).reduce((a,h) => a + h.info.par, 0);
-    return { p: ps.length > 1 ? { name } : ps[0], ps, thru, tot, toPar: tot - par };
+    const rd = Math.min(...ps.map(p => (p.rounds || []).length)), rs = []; let tot = 0, par = 0;
+    for (let k=0; k<rd; k++) { let t = 0; for (let i=0; i<n; i++) t += Math.min(...ps.map(p => p.rounds[k][i] ?? S.holes[i].info.par + 2)); rs.push(t); tot += t; par += cpar; }
+    const cut = ps.every(p => p.cut), thru = cut ? 0 : Math.min(...ps.map(p => p.card.length)); let ct = 0;
+    for (let i=0; i<thru; i++) ct += Math.min(...ps.map(p => p.card[i]));
+    tot += ct; par += S.holes.slice(0, thru).reduce((a,h) => a + h.info.par, 0);
+    return { p: ps.length > 1 ? { name } : ps[0], ps, thru, tot, toPar: tot - par, rd, rs, cur: thru ? ct : null, played: rd*n + thru, cut };
   };
   let rows;
   if (ev.team) { const tm = {}; ev.players.forEach(p => (tm[p.team] = tm[p.team] || []).push(p)); rows = Object.values(tm).map(ps => row(ps, ps.map(p => p.name).join(' & '))); }
   else rows = ev.players.map(p => row([p]));
-  return rows.sort((a,b) => (b.thru > 0) - (a.thru > 0) || a.toPar - b.toPar || b.thru - a.thru);
+  return rows.sort((a,b) => a.cut - b.cut || (b.played > 0) - (a.played > 0) || a.toPar - b.toPar || b.played - a.played);
 }
 function eventProgress(ev){
   const n = Math.max(1, S.holes.length), board = standings(ev), tot = ev.players.length*n;
-  const done = ev.players.reduce((a, p) => a + Math.min(n, (p.card || []).length), 0), fin = ev.players.filter(p => p.done).length, lead = board.find(r => r.thru);
-  return { pct: tot ? done/tot*100 : 0, fin, board, lead, n };
+  const act = ev.players.filter(p => !p.cut), days = ev.days || 1, rd = Math.min(days, (ev.round || 1) - (ev.wait != null ? 1 : 0));
+  const done = act.reduce((a, p) => a + (ev.wait != null ? n : Math.min(n, (p.card || []).length)), 0), fin = act.filter(p => p.done).length, lead = board.find(r => r.played);
+  const rp = act.length ? done/(act.length*n) : 0;
+  return { pct: tot ? ((rd - 1) + rp)/days*100 : 0, fin, act: act.length, board, lead, n, days };
 }
 function eventLiveHtml(ev){
   const e = eventProgress(ev), fans = ev.gate && ev.gate.fans;
-  let h = `<div class="stiles">${stile('flag', 'Progress', Math.round(e.pct) + '%', e.pct, '', 'var(--g-gold)')}${stile('check', 'Finished', `${e.fin} / ${ev.players.length}`, e.fin/Math.max(1, ev.players.length)*100, '', 'var(--g-green)')}` +
+  let h = `<div class="stiles">${stile('flag', 'Progress', Math.round(e.pct) + '%', e.pct, '', 'var(--g-gold)')}${e.days > 1 ? stile('scorecard', 'Round', ev.wait != null ? `${ev.round - 1} done` : `${ev.round} of ${e.days}`, (ev.round - (ev.wait != null ? 1 : 0))/e.days*100, '', 'var(--g-green)') : ''}${stile('check', 'Finished', `${e.fin} / ${e.act}`, e.fin/Math.max(1, e.act)*100, '', 'var(--g-green)')}` +
     `${stile('club', 'Leader', e.lead ? toParStr(e.lead.toPar) : '–')}${fans ? stile('golfers', 'Crowd', fans.toLocaleString('en-US')) : ''}</div>`;
-  h += `<div class="cgrid lb">` + e.board.slice(0, 24).map((r, i) => { const fin = r.thru >= e.n, solo = r.ps.length === 1;
-    return `<div class="pcard${r.ps.some(p => p.isPro) ? ' me' : ''}" style="--i:${Math.min(i, 12)}"><span class="pc-rank${i < 3 && r.thru ? ' r' + (i + 1) : ''}">#${i + 1}</span><span class="pc-top">${solo ? `<span class="pc-av">${playerFace(r.ps[0], 40)}</span>` : `<span class="pc-ic">${gi('golfers')}</span>`}<span class="pc-id"><span class="pc-name">${esc(who(r.p))}</span><span class="pc-sub">${fin ? 'Finished' : r.thru ? 'On hole ' + (r.thru + 1) : 'Waiting to tee off'}</span></span></span>` +
-      `<span class="pc-row"><span class="pc-score ${r.thru ? (r.toPar < 0 ? 'under' : r.toPar > 0 ? 'over' : '') : ''}">${r.thru ? toParStr(r.toPar) : '–'}<small>${fin ? 'F' : r.thru ? 'thru ' + r.thru : ''}</small></span></span>${sbar('Thru', r.thru/e.n*100, fin ? 'var(--g-green)' : 'var(--g-gold)')}</div>`; }).join('') + `</div>`;
+  if (ev.wait != null) h += `<p class="small">📅 Round ${ev.round} tees off tomorrow morning. Leaders go out last.${ev.cutLine != null ? ` The cut fell at ${toParStr(ev.cutLine)}.` : ''}</p>`;
+  h += `<div class="cgrid lb">` + e.board.slice(0, 24).map((r, i) => { const fin = r.thru >= e.n, solo = r.ps.length === 1, rtxt = r.rs.length ? ' · ' + r.rs.join('-') : '';
+    return `<div class="pcard${r.ps.some(p => p.isPro) ? ' me' : ''}" style="--i:${Math.min(i, 12)}"><span class="pc-rank${i < 3 && r.played ? ' r' + (i + 1) : ''}">#${i + 1}</span><span class="pc-top">${solo ? `<span class="pc-av">${playerFace(r.ps[0], 40)}</span>` : `<span class="pc-ic">${gi('golfers')}</span>`}<span class="pc-id"><span class="pc-name">${esc(who(r.p))}</span><span class="pc-sub">${r.cut ? 'Missed cut' + rtxt : fin ? 'Finished' + rtxt : r.thru ? 'On hole ' + (r.thru + 1) + rtxt : ev.wait != null ? 'Done for the day' + rtxt : 'Waiting to tee off' + rtxt}</span></span></span>` +
+      `<span class="pc-row"><span class="pc-score ${r.played ? (r.toPar < 0 ? 'under' : r.toPar > 0 ? 'over' : '') : ''}">${r.played ? toParStr(r.toPar) : '–'}<small>${r.cut ? 'MC' : fin ? 'F' : r.thru ? 'thru ' + r.thru : ''}</small></span></span>${sbar('Thru', r.thru/e.n*100, fin ? 'var(--g-green)' : 'var(--g-gold)')}</div>`; }).join('') + `</div>`;
   return h;
 }
 // Results podium: 2nd, 1st, 3rd on gold, silver and bronze blocks, with a little confetti for the winner.
 function podiumHtml(rows){
   if (!rows.length) return '';
   const slot = (r, place) => { if (!r) return '<div class="pod-col"></div>'; const solo = r.ps.length === 1, big = place === 1 ? 62 : 50;
-    return `<div class="pod-col p${place}" style="--d:${place === 1 ? 2 : place === 2 ? 1 : 0}"><span class="pod-av">${solo ? playerFace(r.ps[0], big) : gi('golfers')}</span><span class="pod-name">${esc(who(r.p))}</span><span class="pod-sc">${r.thru ? toParStr(r.toPar) : '–'}</span><span class="pod-blk">${place === 1 ? gi('club') : ''}<b>${place}</b></span></div>`; };
+    return `<div class="pod-col p${place}" style="--d:${place === 1 ? 2 : place === 2 ? 1 : 0}"><span class="pod-av">${solo ? playerFace(r.ps[0], big) : gi('golfers')}</span><span class="pod-name">${esc(who(r.p))}</span><span class="pod-sc">${r.played ? toParStr(r.toPar) : '–'}</span><span class="pod-blk">${place === 1 ? gi('club') : ''}<b>${place}</b></span></div>`; };
   const conf = Array.from({ length:16 }, (_, i) => `<i style="--x:${(i*37)%100}%;--t:${(i%5)*.12}s;--c:${['#f2bd44','#2fa84f','#e2483d','#2f6fd6'][i%4]}"></i>`).join('');
   return `<div class="podium"><div class="confetti" aria-hidden="true">${conf}</div>${slot(rows[1], 2)}${slot(rows[0], 1)}${slot(rows[2], 3)}</div>`;
 }
-function boardTable(board){
-  return `<table><thead><tr><th>Pos</th><th>${S.event && S.event.team ? 'Team' : 'Player'}</th><th>To par</th><th>Thru</th></tr></thead><tbody>` +
-    board.map((r,i) => `<tr${r.ps.some(p => p.isPro) ? ' class="cur"' : ''}><td>${i+1}</td><td class="withface">${r.ps.length === 1 ? playerFace(r.ps[0], 24) : ''}${esc(who(r.p))}${r.p && r.p.school ? ' ' + schoolTag(r.p.school) : ''}</td><td>${r.thru ? toParStr(r.toPar) : '–'}</td><td>${r.thru >= S.holes.length ? 'F' : r.thru}</td></tr>`).join('') + '</tbody></table>';
+function boardTable(board, ev){
+  ev = ev || S.event; const nr = Math.max(0, ...board.map(r => r.rs.length)), multi = nr > 1;
+  return `<table><thead><tr><th>Pos</th><th>${ev && ev.team ? 'Team' : 'Player'}</th><th>To par</th>${multi ? Array.from({ length:nr }, (_, k) => `<th>R${k + 1}</th>`).join('') + '<th>Tot</th>' : '<th>Thru</th>'}</tr></thead><tbody>` +
+    board.map((r,i) => `<tr${r.ps.some(p => p.isPro) ? ' class="cur"' : ''}><td>${r.cut ? 'MC' : i+1}</td><td class="withface">${r.ps.length === 1 ? playerFace(r.ps[0], 24) : ''}${esc(who(r.p))}${r.p && r.p.school ? ' ' + schoolTag(r.p.school) : ''}</td><td>${r.played ? toParStr(r.toPar) : '–'}</td>${multi ? Array.from({ length:nr }, (_, k) => `<td>${r.rs[k] ?? '–'}</td>`).join('') + `<td>${r.tot}</td>` : `<td>${r.thru >= S.holes.length ? 'F' : r.thru}</td>`}</tr>`).join('') + '</tbody></table>';
 }
 function finishEvent(){
-  const ev = S.event, t = ev.def || defOf(ev.type);
-  const board = standings(ev), win = board[0], gt = ev.gate, inc = gt ? (t.kind ? 0 : t.base) + gt.tickets + gt.conc + (gt.stands || 0) : eventIncome(t);
-  const table = boardTable(board.slice(0, 10)); S.event = null;
+  const ev = S.event, t = ev.def || defOf(ev.type), days = ev.days || 1, dm = dayMult(days);
+  if (days > 1) for (const p of ev.players) if (!p.cut && p.card.length) { (p.rounds = p.rounds || []).push(p.card.slice()); p.card = []; }
+  const board = standings(ev), win = board[0], gt = ev.gate, inc = gt ? (t.kind ? 0 : t.base) + Math.round((gt.tickets + gt.conc + (gt.stands || 0))*dm) : eventIncome(t);
+  const table = boardTable(board.slice(0, 10), ev); S.event = null;
   S.money += inc; if (inc) book('events', inc); S.prestige += t.prestige;
   const joined = []; let proTxt = '';
   if (t.kind === 'member' || t.kind === 'team') {
@@ -7945,21 +7994,21 @@ function finishEvent(){
   const tourMsg = t.tour ? tourResult(ev, board) : '';
   const pi = board.findIndex(r => r.ps.some(p => p.isPro));
   if (pi >= 0) {
-    const r = board[pi], pos = 1 + board.filter(x => x.toPar < r.toPar).length, tied = board.filter(x => x.toPar === r.toPar).length > 1;
-    const SHARE = [.18,.11,.07,.05,.04,.035,.03,.025,.02,.018], prize = Math.round((t.purse || 0)*(SHARE[pos-1] || 0)), P = S.pro;
+    const r = board[pi], pos = evPos(board, r), tied = !r.cut && board.filter(x => !x.cut && x.toPar === r.toPar).length > 1;
+    const SHARE = [.18,.11,.07,.05,.04,.035,.03,.025,.02,.018], prize = r.cut ? 0 : Math.round((t.purse || 0)*(SHARE[pos-1] || 0)), P = S.pro;
     P.starts++; if (pos === 1) P.wins++; if (pos <= 10) P.top10++; P.earnings += prize;
     if (prize) { S.money += prize; book('prize', prize); }
-    const coins = pos === 1 ? 40 : pos === 2 ? 25 : pos === 3 ? 20 : pos <= 10 ? 12 : 5; S.coins += coins;
-    const place = (tied ? 'T' : '') + ord(pos);
+    const coins = r.cut ? 3 : pos === 1 ? 40 : pos === 2 ? 25 : pos === 3 ? 20 : pos <= 10 ? 12 : 5; S.coins += coins;
+    const place = r.cut ? 'MC' : (tied ? 'T' : '') + ord(pos);
     P.log.unshift({ day:S.day, name:ev.name, place, score:toParStr(r.toPar), prize }); if (P.log.length > 15) P.log.pop();
-    proTxt = ` Your pro ${P.name} finished ${place} at ${toParStr(r.toPar)}${prize ? `, won ${fmt(prize)} for the club` : ''} and earned ${coins} coins.`;
+    proTxt = r.cut ? ` Your pro ${P.name} missed the cut at ${toParStr(r.toPar)} and earned ${coins} coins.` : ` Your pro ${P.name} finished ${place} at ${toParStr(r.toPar)}${prize ? `, won ${fmt(prize)} for the club` : ''} and earned ${coins} coins.`;
   }
   S.history.unshift({ name:ev.name, day:S.day, winner:win.p.name, country:win.ps.length === 1 ? win.p.country : undefined, score:toParStr(win.toPar), total:win.tot });
   if (S.history.length > 30) S.history.pop();
   $('evDoneTitle').textContent = `${win.ps.some(p => p.isPro) ? '🏆 ' : ''}${who(win.p)} win${win.ps.length > 1 ? '' : 's'} the ${ev.name}`;
-  $('evDoneText').textContent = `${toParStr(win.toPar)} (${win.tot} strokes) over ${S.holes.length} holes.` + proTxt +
+  $('evDoneText').textContent = `${toParStr(win.toPar)} (${win.tot} strokes) over ${days > 1 ? `${days} rounds (${win.rs.join('-')})` : S.holes.length + ' holes'}.` + proTxt +
     (ev.def && ev.def.schools ? (() => { const tm = collegeTeams(ev)[0]; if (!tm) return ''; S.history.unshift({ name:ev.name + ' (team)', day:S.day, winner:tm.school, score:toParStr(tm.toPar), total:0 }); return ` 🏫 ${tm.school} won the team title at ${toParStr(tm.toPar)}.` + (ev.def.conf ? confAfter(ev, board) : ''); })() : '') +
-    (gt && gt.fans ? ` 👥 ${gt.fans.toLocaleString('en-US')} fans came out${gt.tickets ? ` at ${fmt(gt.price)} a ticket (${fmt(gt.tickets)})` : ''}${gt.stands ? `, ${gt.seats} filled the grandstands (${fmt(gt.stands)})` : ''}${gt.conc ? `, and spent ${fmt(gt.conc)} at your stands` : ''}.` : '') + (inc ? ` You earned ${fmt(inc)} in all${t.kind ? '' : `, including the ${fmt(t.base)} hosting fee`}.` : ' Your members loved it.') + tourMsg +
+    (gt && gt.fans ? ` 👥 ${gt.fans.toLocaleString('en-US')} fans came out${days > 1 ? ' each day' : ''}${gt.tickets ? ` at ${fmt(gt.price)} a ticket (${fmt(gt.tickets)})` : ''}${gt.stands ? `, ${gt.seats} filled the grandstands (${fmt(gt.stands)})` : ''}${gt.conc ? `, and spent ${fmt(gt.conc)} at your stands` : ''}.` : '') + (inc ? ` You earned ${fmt(inc)} in all${t.kind ? '' : `, including the ${fmt(t.base)} hosting fee`}.` : ' Your members loved it.') + tourMsg +
     (joined.length ? ` ${joined.join(' and ')} enjoyed it so much they joined the club.` : '') + ` Prestige is now ${S.prestige.toFixed(1)}, and the course is open again.`;
   $('evDoneTable').innerHTML = (ev.def && ev.def.schools ? collegeTeamsHtml(ev) + '<h3 class="sec">Individual</h3>' : '') + table;
   $('evPodium').innerHTML = podiumHtml(board.slice(0, 3));
@@ -8086,7 +8135,7 @@ function renderClub(){
     if (S.cup) h += cupLiveHtml();
     else if (S.cupSetup) h += cupSetupHtml();
     else if (S.event) {
-      h += `<h3 style="margin:4px 0">${esc(S.event.name)} (live)</h3><p class="small muted">${S.event.players.filter(p => p.done).length} of ${S.event.players.length} players finished.</p>` + (S.event.def && S.event.def.schools ? collegeTeamsHtml(S.event) + '<h3 class="sec">Individual</h3>' : '') + eventLiveHtml(S.event);
+      h += `<h3 style="margin:4px 0">${esc(S.event.name)} (live)</h3><p class="small muted">${S.event.days > 1 ? (S.event.wait != null ? `Round ${S.event.round - 1} of ${S.event.days} is done. ` : `Round ${S.event.round} of ${S.event.days}. `) : ''}${S.event.players.filter(p => p.done && !p.cut).length} of ${S.event.players.filter(p => !p.cut).length} players finished${S.event.wait != null ? ' for the day' : ''}.</p>` + (S.event.def && S.event.def.schools ? collegeTeamsHtml(S.event) + '<h3 class="sec">Individual</h3>' : '') + eventLiveHtml(S.event);
     } else if (S.matchSetup) {
       const ms = S.matchSetup, A = S.members.find(m => m.id === ms.a), hh = A && A.h2h[ms.b];
       h += `<h3 style="margin:4px 0">Member match</h3><p class="small muted">Pick two members. They head out together and play every hole as match play: win a hole by taking fewer strokes, and whoever wins the most holes wins the match.</p>`;
@@ -8100,6 +8149,9 @@ function renderClub(){
         t.kind === 'team' ? `Entry is ${fmt(t.entry)} a team and it costs ${fmt(t.cost)} to run. Name each member’s guest.` :
         `Pays about ${fmt(eventIncome(t))} in hosting fees and tickets. Change any name or country before tee off.`;
       h += `<h3 style="margin:4px 0">${esc(t.name)}</h3><p class="small muted">${note}</p>`;
+      { const d = evDays(t, S.setup);
+        if (t.kind === 'member') h += `<div class="sortrow" style="margin:4px 0">${[2, 3].map(n => `<button class="chip${d === n ? ' on' : ''}" data-act="evDays" data-d="${n}">📅 ${n} days</button>`).join('')}</div><p class="small muted">${d} rounds, one a day. Lowest total wins the club title.</p>`;
+        else if (d > 1) h += `<p class="small">📅 <b>${d}-day event</b>: one round a day, lowest total wins.${d >= 4 ? ' The field is cut after round 2.' : ''} Fans come every day (about ${dayMult(d).toFixed(1)}× a one-day gate).</p>`; }
       if (!t.kind || t.kind === 'member') {
         h += `<button class="chip${S.setup.withPro ? ' on' : ''}" data-act="togglePro" style="width:100%;margin:4px 0">🏌️ ${S.setup.withPro ? 'Entered' : 'Tap to enter'}: ${esc(S.pro.name)}</button>`;
         if (S.setup.withPro) h += `<button class="chip${S.setup.playPro ? ' on' : ''}" data-act="togglePlay" style="width:100%;margin:4px 0">🎮 ${S.setup.playPro ? 'You’ll play the pro’s round yourself' : 'Tap to play the pro’s round yourself'}</button>`;
@@ -8114,14 +8166,14 @@ function renderClub(){
         S.setup.players.forEach((p,i) => { const m = p.mid && S.members.find(m => m.id === p.mid);
           h += `<div class="mrow"><input data-pid="${i}" value="${esc(p.name)}" maxlength="24" aria-label="Player ${i+1} name">${p.country ? `<select data-pidc="${i}" aria-label="Country for ${esc(p.name)}">${COUNTRIES.map(c => `<option value="${c.code}"${c.code === p.country ? ' selected' : ''}>${FLAGS_OK ? c.flag + ' ' + c.code : c.code}</option>`).join('')}</select>` : ''}<span class="small">${m ? 'Hcp ' + hcp(m.skill) : skillLabel(p.skill)}</span><button class="x" data-act="rmPlayer" data-pid="${i}" aria-label="Remove ${esc(p.name)}">✕</button></div>`; });
       }
-      { const ps = S.setup.players, n = t.kind === 'team' ? new Set(ps.map(p => p.team)).size : ps.length; if (t.conf) h += confInfoHtml(); if (t.kind !== 'team') h += ticketHtml(t); h += eventMath(ps.length, t.kind ? n*t.entry - t.cost + (t.kind === 'member' ? gateEst(t, 0).conc : 0) : eventIncome(t, S.setup.ticket, S.setup.withPro), t.prestige).html; }
+      { const ps = S.setup.players, n = t.kind === 'team' ? new Set(ps.map(p => p.team)).size : ps.length; if (t.conf) h += confInfoHtml(); if (t.kind !== 'team') h += ticketHtml(t); h += eventMath(ps.length, t.kind ? n*t.entry - t.cost + (t.kind === 'member' ? Math.round(gateEst(t, 0).conc*dayMult(evDays(t, S.setup))) : 0) : eventIncome(t, S.setup.ticket, S.setup.withPro), t.prestige).html; }
       h += `<div class="btns">${!t.kind && S.setup.players.length < t.field ? '<button class="btn alt" data-act="addPlayer">Add a player</button>' : ''}<button class="btn" data-act="teeOff">Tee off</button><button class="btn alt" data-act="cancelSetup">Cancel</button></div>`;
     } else {
       h += `<h3 class="sec" style="margin-top:4px">${gi('alert')}Invitations</h3>`;
       if (!S.offers.length) h += `<p class="small muted">No invitations right now. Tours and associations reach out every few days, and bigger ones call as your course improves.</p>`;
       for (const o of S.offers) {
         const rl = reqList(o), ok = rl.every(r => r.ok), left = o.expires - S.day;
-        h += `<div class="ev${o.tour ? ' tourev' : ''}"><h3>${gi(o.tour ? 'golf' : 'flag')}${esc(o.name)}</h3><p class="meta">${o.org}. Field of ${o.field} players. ${o.tour ? 'Your own tour stop: it waits until you’re ready.' : `Expires in ${left} day${left === 1 ? '' : 's'}.`}</p><p class="small" style="margin:4px 0">${o.blurb}</p>` +
+        h += `<div class="ev${o.tour ? ' tourev' : ''}"><h3>${gi(o.tour ? 'golf' : 'flag')}${esc(o.name)}</h3><p class="meta">${o.org}. Field of ${o.field} players${evDays(o) > 1 ? `, ${evDays(o)} days${evDays(o) >= 4 ? ' with a cut' : ''}` : ''}. ${o.tour ? 'Your own tour stop: it waits until you’re ready.' : `Expires in ${left} day${left === 1 ? '' : 's'}.`}</p><p class="small" style="margin:4px 0">${o.blurb}</p>` +
           `<span class="pay">${gi('cash')}Pays about ${fmt(eventIncome(o))}</span><p class="meta">${o.pro ? ` Your pro can enter for a share of the ${fmt(o.purse)} purse.` : ''}</p>` + (S.holes.length ? eventMath(o.field, eventIncome(o), o.prestige).html : '') +
           `<ul class="reqs">${rl.map(r => `<li class="${r.ok ? 'ok' : 'no'}">${r.ok ? '✓' : '✗'} ${r.label}${!r.ok && r.have != null ? ` <span class="muted">(${r.have} now)</span>` : ''}</li>`).join('')}</ul>` +
           `<div class="btns" style="margin-top:6px"><button class="btn" data-act="setup" data-type="${o.id}" ${ok ? '' : 'disabled'}>${ok ? 'Accept and set up' : 'Requirements not met'}</button>${o.tour ? '' : `<button class="btn alt" data-act="decline" data-type="${o.id}">Decline</button>`}</div></div>`;
@@ -8214,6 +8266,7 @@ $('clubBody').addEventListener('click', e => {
   else if (a === 'decline') { S.offers = S.offers.filter(o => o.id !== b.dataset.type); }
   else if (a === 'togglePro') { if (S.setup) { S.setup.withPro = !S.setup.withPro; if (!S.setup.withPro) S.setup.playPro = false; } }
   else if (a === 'togglePlay') { if (S.setup) S.setup.playPro = !S.setup.playPro; }
+  else if (a === 'evDays') { if (S.setup) S.setup.days = clamp(+b.dataset.d || 2, 2, 3); }
   else if (a === 'tixDown' || a === 'tixUp') { if (S.setup) S.setup.ticket = Math.max(1, (S.setup.ticket ?? fairTicket()) + (a === 'tixUp' ? 1 : -1)*Math.max(1, Math.round(fairTicket()*.1))); }
   else if (a === 'matchSetup') { const free = S.members.filter(m => !busy(m.id)); S.matchSetup = { a:(free[0] || S.members[0]).id, b:(free[1] || S.members[1]).id }; }
   else if (a === 'startMatch') { startMatch(S.matchSetup.a, S.matchSetup.b); if (!$('club').classList.contains('hidden')) renderClub(); return; }
@@ -8760,7 +8813,7 @@ function updateHUD(){
   } else if (S.event) {
     const b = standings(S.event)[0];
     const pr = eventProgress(S.event);
-    chip.innerHTML = `<span class="ec-t">${gi('club')}<span>${esc(S.event.name)}: ` + (b && b.thru ? `${esc(who(b.p))} leads at ${toParStr(b.toPar)}` : 'teeing off') + `</span>${S.event.gate && S.event.gate.fans ? `${gi('golfers')}<span>${S.event.gate.fans.toLocaleString('en-US')}</span>` : ''}</span><span class="ec-bar"><i style="width:${Math.round(pr.pct)}%"></i></span>`;
+    chip.innerHTML = `<span class="ec-t">${gi('club')}<span>${esc(S.event.name)}: ` + (S.event.days > 1 ? `R${Math.min(S.event.round, S.event.days)}/${S.event.days} · ` : '') + (b && b.played ? `${esc(who(b.p))} leads at ${toParStr(b.toPar)}` : 'teeing off') + `</span>${S.event.gate && S.event.gate.fans ? `${gi('golfers')}<span>${S.event.gate.fans.toLocaleString('en-US')}</span>` : ''}</span><span class="ec-bar"><i style="width:${Math.round(pr.pct)}%"></i></span>`;
     chip.classList.remove('hidden');
     if (clubTab === 'events' && !$('club').classList.contains('hidden')) renderClub();
   } else chip.classList.add('hidden');
@@ -8910,7 +8963,11 @@ function startLevel(i, cont){
   }
   S.mode = 'build'; P.fl = null; P.drag = null; hist = []; future = []; curAct = null; S.event = null; S.setup = null; S.matches = []; S.matchSetup = null; S.follow = null; $('prof').classList.add('hidden'); scView = null; $('sc').classList.add('hidden'); $('round').classList.add('hidden'); $('club').classList.add('hidden'); $('evDone').classList.add('hidden');
   clearAnimals(); for (const b of rangeBalls) b.on = false; for (const b of bevs) scene.remove(b.mesh); bevs = []; clearCrew(); for (const b of birds) scene.remove(b.g); birds = []; birdT = 15; S.cup = null; S.cupSetup = null; facSel = -1; S.landMode = false; S.landSel = null; $('landBar').classList.add('hidden'); $('stage').classList.remove('landing');
-  S.golfers = []; S.dayT = 0; S.spawnT = 2; S.speed = 0; S.pendingTee = null; S.tool = 'move'; S.tray = null; S.dayFees = 0; S.dayGolfers = 0;
+  S.golfers = []; S.dayT = 0; S.spawnT = 2; S.speed = 0; S.pendingTee = null;
+  if (sv && sv.event && Array.isArray(sv.event.players) && sv.event.players.length && S.holes.length) {   // v111: resume an event; the round in progress restarts
+    const ev = S.event = sv.event; ev.days = ev.days || 1; ev.round = ev.round || 1; ev.next = 0; ev.spawnT = 0; if (ev.wait === undefined) ev.wait = null;
+    for (const p of ev.players) { p.rounds = p.rounds || []; p.card = p.card || []; if (!p.cut && !p.done) { p.card = []; p.started = false; } }
+  } S.tool = 'move'; S.tray = null; S.dayFees = 0; S.dayGolfers = 0;
   S.active = true; setDoor(); computeOwn(); syncTourOffer(); S.editMove = null; editSel = -1; recompute(); buildTools(); cam.ready = false; layout(); terrainDirty = true; updateSpeed(); updateHUD(); updateHint();
   planMembers();
   $('levels').classList.add('hidden');
