@@ -3160,15 +3160,16 @@ function stepGolfer(g, dt){
       return;
     }
     if (g.cartOn && g.cartAt) {
-      const ca = g.cartAt, pT = nearestPath(tx, ty);
+      const ca = g.cartAt, pT = nearestPath(tx, ty), tk = Math.round(tx*2) + ',' + Math.round(ty*2);
       const gain = pT ? Math.hypot(ca.x - tx, ca.y - ty) - Math.hypot(pT[0] + .5 - tx, pT[1] + .5 - ty) : 0;
-      if (pT && gain > 3 && Math.hypot(g.x - tx, g.y - ty) > 3) {
+      if (pT && gain > 3 && Math.hypot(g.x - tx, g.y - ty) > 3 && g.cartFail !== tk) {   // v109: skip the cart if no path route reaches this target (fixes riders stuck pacing by their cart)
         g.cart = false;
         if (Math.hypot(ca.x - g.x, ca.y - g.y) > .35) { mv(ca.x, ca.y, 2.6*pace); return; }   // walk back to the cart
         const p = S.golfers.find(o => o.grp && o.grp === g.grp && o.slot === g.slot + 1 && !o.done);
         if (p && p.wantCart && !p.boarded && Math.hypot(p.x - ca.x, p.y - ca.y) > .6 && (g.waitT = (g.waitT || 0) + dt) < 7) return;   // wait for the passenger
         g.waitT = 0;
         const r = cartRoute(ca.x, ca.y, tx, ty);
+        if (!r || !r.length) g.cartFail = tk;
         if (r && r.length) { g.route = r.slice(); g.stageF = null; if (g.leaving) { const sl = stageSlotFor(g); if (sl) { g.route.push([sl.x, sl.y]); g.stageF = sl.f; } } g.driving = true; g.cartAt = null; g.cart = true; if (p && p.wantCart && Math.hypot(p.x - ca.x, p.y - ca.y) <= .7) { p.boarded = true; g.passenger = p; } return; }
       }
     }
@@ -3199,8 +3200,11 @@ function stepGolfer(g, dt){
 // v101: a group can't tee off while the group ahead is still in range down the fairway (on a par 3: still on the hole).
 function aheadOf(g){
   const h = S.holes[g.hole]; if (!h || !h.info) return null;
+  if (g.waitH === g.hole && (g.waitAcc || 0) > 25) return null;   // v109: never wait forever; after a long wait the group plays on
   const tx = h.tee.x + .5, ty = h.tee.y + .5, L = Math.hypot(h.pin.x - h.tee.x, h.pin.y - h.tee.y), R = h.info.par <= 3 ? 99 : Math.min(9.5, .65*L);
-  return S.golfers.find(o => o !== g && !o.done && !o.leaving && !o.ep && !o.practice && o.hole === g.hole && !o.toTee && !o.atTee && (!g.grp || o.grp !== g.grp) && o.state !== 'practice' && o.state !== 'using' && (() => { const d = Math.hypot(o.bx - tx, o.by - ty); return d > .8 && d < R; })()) || null;
+  // only wait for groups that teed off this hole before our group did (stops two groups waiting on each other)
+  let start = null; for (const m of S.golfers) if ((m === g || (g.grp && m.grp === g.grp)) && m.teeH === g.hole && m.teeT != null && (start == null || m.teeT < start)) start = m.teeT;
+  return S.golfers.find(o => o !== g && !o.done && !o.leaving && !o.ep && !o.practice && o.hole === g.hole && !o.toTee && !o.atTee && (!g.grp || o.grp !== g.grp) && o.teeH === g.hole && (start == null || o.teeT < start) && o.state !== 'practice' && o.state !== 'using' && (() => { const d = Math.hypot(o.bx - tx, o.by - ty); return d > .8 && d < R; })()) || null;
 }
 function waitTick(g, o, dt){
   if (g.waitH !== g.hole) { g.waitH = g.hole; g.waitAcc = 0; } g.waitAcc += dt;
@@ -3212,7 +3216,8 @@ function waitTick(g, o, dt){
 function teeSizeK(h){ if (h._taD !== S.day) { let n = 0; for (let y = h.tee.y - 2; y <= h.tee.y + 2; y++) for (let x = h.tee.x - 2; x <= h.tee.x + 2; x++) if (at(x + .5, y + .5) === T.TEE) n++; h._ta = n; h._taD = S.day; } return clamp(h._ta/4, .6, 3); }
 function swing(g){
   const h = S.holes[g.hole]; if (!h) return goHome(g);
-  if (!g.strokes && !g.ep) { h.teeWear = Math.min(100, (h.teeWear || 0) + .5/teeSizeK(h)); if (h.teeWear > 60 && Math.random() < .05 + .25*(h.teeWear - 60)/40) { say(g, 'These tee boxes are torn up.'); g.sat -= 1.5; } }
+  if (!g.strokes) { g.teeT = S.clock; g.teeH = g.hole; }
+  if (!g.strokes && !g.ep) { h.teeWear = Math.min(100, (h.teeWear || 0) + .4/teeSizeK(h)*(1 - (h.teeWear || 0)/100));   /* v109: wear slows as a tee gets worn, so busy days level off */ if (h.teeWear > 60 && Math.random() < .05 + .25*(h.teeWear - 60)/40) { say(g, 'These tee boxes are torn up.'); g.sat -= 1.5; } }
   const px = h.pin.x+.5, py = h.pin.y+.5, lie = lieAt(g.bx, g.by), d = Math.hypot(px-g.bx, py-g.by);
   const putting = lie === T.GREEN || (d < 1.1 && !isBunker(lie) && lie !== T.WATER && lie !== T.TREES && lie !== T.DEEP && lie !== T.FESCUE);
   const res = putting ? putt(g, px, py, d) : fullShot(g, px, py, d, lie);
@@ -3285,7 +3290,7 @@ function land(g){
   const px = h.pin.x+.5, py = h.pin.y+.5;
   if (r.holed) { g.bx = px; g.by = py; return holeOut(g); }
   let x = r.x, y = r.y; const t = at(x,y);
-  if (t === T.FAIR && !g.ep) { h.fwWear = Math.min(100, (h.fwWear || 0) + .25); if (Math.random() < h.fwWear/100*.18) { say(g, 'Landed in a divot. Fill these in!'); g.sat -= 1; } }
+  if (t === T.FAIR && !g.ep) { h.fwWear = Math.min(100, (h.fwWear || 0) + .25*(1 - (h.fwWear || 0)/100)); if (Math.random() < h.fwWear/100*.18) { say(g, 'Landed in a divot. Fill these in!'); g.sat -= 1; } }
   if (t < 0 || t === T.HOUSE || t === T.ROCK) {
     g.strokes++; g.sat -= 3; say(g, 'Out of bounds!', true); x = f.fx; y = f.fy;
   } else if (t === T.WATER) {
@@ -3319,8 +3324,7 @@ function holeOut(g){
     diff === 0 ? (h.info.q >= 7.5 ? pick(LINES.parGreat) : Math.random() < .45 ? pick(LINES.par) : null) : diff === 1 ? (Math.random() < .45 ? pick(LINES.bogey) : null) : diff === 2 ? pick(LINES.double) : pick(LINES.worse);
   if (diff >= 0 && h.info.q < 4 && Math.random() < .5) text = pick(LINES.boring);
   if (diff <= -1) { g.cel = sc === 1 ? 2 : diff <= -2 ? 1.6 : 1.1; if (Math.random() < .55) mateSay(g, true); }
-  else if (diff >= 2) g.sad = 1.6;   // shoulders drop and a head shake after a double bogey or worse
-  else if (diff >= 2 && Math.random() < .3) mateSay(g, false);
+  else if (diff >= 2) { g.sad = 1.6; if (Math.random() < .3) mateSay(g, false); }   // shoulders drop and a head shake after a double bogey or worse; a partner may say something
   const w = wx();
   if (w.k === 'rain') { g.sat -= .8; if (!text && Math.random() < .3) text = pick(LINES.rain); }
   else if (w.k === 'sunny') { g.sat += .4; if (!text && Math.random() < .12) text = pick(LINES.sunny); }
@@ -3632,7 +3636,7 @@ function maintDay(){
   c.turf = clamp(c.turf + 8*m.turfCov - 5 + m.W.fx + (S.fert ? 1.5 : 0) - dry - tr + gearLv('spr') + (rain ? 2 : 0), 5, 100);
   c.greens = clamp(c.greens + 9*m.greenCov - 6 + m.W.fx*.5 + (S.fert ? 1 : 0) - tr*1.2 + gearLv('roll')*1.5 + (rain ? 1 : 0), 5, 100);
   c.bunkers = clamp(c.bunkers + 6*m.sandCov - 4 - tr*.5, 5, 100);
-  for (const h of S.holes) { h.teeWear = Math.max(0, (h.teeWear || 0) - (6 + 10*Math.min(1.3, m.turfCov))); h.fwWear = Math.max(0, (h.fwWear || 0) - (5 + 8*Math.min(1.3, m.turfCov))); if (staffN('super') && h.teeWear > 55) h.teeWear -= 35; }
+  for (const h of S.holes) { h.teeWear = Math.max(0, (h.teeWear || 0) - (8 + 12*Math.min(1.3, m.turfCov))); h.fwWear = Math.max(0, (h.fwWear || 0) - (6 + 9*Math.min(1.3, m.turfCov))); if (staffN('super') && h.teeWear > 55) h.teeWear -= 35; }
   try { buildDivots(); } catch (e) {}
   c.equip = clamp(c.equip - (.8 + S.staff.filter(s => ['grounds','greens','super'].includes(s.role)).length*.15)*(gearLv('shed') ? .5 : 1), 0, 100);
   const pay = (cat, a) => { if (a) { S.money -= a; book(cat, -a); } };
