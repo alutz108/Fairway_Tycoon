@@ -1290,7 +1290,7 @@ const who = p => (p.country ? flagOf(p.country) + ' ' : '') + p.name;
 function pickCountry(kind){ const usa = kind === 'amateur' ? .7 : kind === 'pro' ? .35 : .2; return Math.random() < usa ? 'USA' : pick(COUNTRIES.filter(c => c.code !== 'USA')).code; }
 const EVENTS = [
   { id:'member', kind:'member', name:'Club Championship', org:'Hosted for your members', reqs:[['holes',3],['members',4]], field:16, entry:50, cost:300, prestige:.5, cooldown:7,
-    blurb:'Your members play for the club title. Entry fees cover most of the cost, and everyone who plays comes away happier.' },
+    blurb:'Your members play for the club title during a normal day: the course stays open and event groups get the early tee times. Entry fees cover the cost, and everyone who plays comes away happier.' },
   { id:'memguest', kind:'team', name:'Member-Guest Invitational', org:'Hosted for your members and their guests', reqs:[['holes',3],['stars',1],['members',4]], field:8, entry:150, cost:600, prestige:.75, cooldown:10,
     blurb:'Each member brings a guest. Two-person teams play best ball, so only the better score on each hole counts. Guests who have fun may join the club.' }
 ];
@@ -3086,7 +3086,8 @@ function makeGolfer(o){
   S.golfers.push(g); if (h) { g.teeSet = g.teeSet || pickTeeSet(g); setGolferTee(g, h); } return g;
 }
 function spawn(){
-  if (S.golfers.length >= MAXG || !S.holes.length || S.event) return 0;
+  if (S.golfers.length >= MAXG || !S.holes.length || (S.event && !S.event.open)) return 0;
+  if (S.event && S.event.open && S.event.wait == null && S.event.next < S.event.players.length && Math.random() < .5) return 0;   // v119: event groups have the early tee times, so fewer public groups go out until they're all off
   if (S.dayGolfers >= parkCap()) { if (S.parkFull !== S.day) { S.parkFull = S.day; toast('🅿️ The parking lot is full, so golfers are being turned away. Build or upgrade a Parking Lot.', 3800); } S.turned = (S.turned || 0) + 1; return 0; }
   const r = Math.random(), want = isWeekend() ? (r < .15 ? 2 : r < .4 ? 3 : 4) : r < .35 ? 2 : r < .7 ? 3 : 4, n = Math.min(want, MAXG - S.golfers.length), grp = n > 1 ? (S.grpId = (S.grpId || 0) + 1) : 0;
   for (let i=0; i<n; i++) {
@@ -3246,7 +3247,7 @@ function stepGolfer(g, dt){
     else if (g.grp && !ballTurn(g)) { turnWait = true; slide(waitSpot(g)); }   // v115: in a group, the player farthest from the hole plays first
     else slide(standSpot(g, 0));
     if (g.grp && g.atTee && S.golfers.some(o => o !== g && o.grp === g.grp && !o.done && !o.leaving && (o.hole < g.hole || (o.hole === g.hole && o.toTee)))) { g.t = .5; g.waiting = true; }
-    else if (g.atTee && !g.ep && !g.practice && (ah = aheadOf(g))) { g.t = .5; g.waiting = true; waitTick(g, ah, dt); }
+    else if (g.atTee && (!g.ep || (S.event && S.event.open)) && !g.practice && (ah = aheadOf(g))) { g.t = .5; g.waiting = true; waitTick(g, ah, dt); }
     else if (turnWait || g.qWalk || (g.atTee && (rank > 0 || onDeck(g)))) { g.t = Math.max(g.t, turnWait || rank > 0 ? .9 : .5); g.waiting = false; }   // wait your turn (the next player in a group steps up quickly)
     else { g.waiting = false; g.up = true; g.t -= dt; if (g.t <= 0) { if (g.atTee) { const s0 = standSpot(g, 0); g.x = s0[0]; g.y = s0[1]; } g.atTee = false; swing(g); } }
   } else if (g.state === 'flight' && g.fl) {
@@ -3306,7 +3307,7 @@ function aheadOf(g){
   const tx = h.tee.x + .5, ty = h.tee.y + .5, L = Math.hypot(h.pin.x - h.tee.x, h.pin.y - h.tee.y), R = h.info.par <= 3 ? 99 : Math.min(9.5, .65*L);
   // only wait for groups that teed off this hole before our group did (stops two groups waiting on each other)
   let start = null; for (const m of S.golfers) if ((m === g || (g.grp && m.grp === g.grp)) && m.teeH === g.hole && m.teeT != null && (start == null || m.teeT < start)) start = m.teeT;
-  return S.golfers.find(o => o !== g && !o.done && !o.leaving && !o.ep && !o.practice && o.hole === g.hole && !o.toTee && !o.atTee && (!g.grp || o.grp !== g.grp) && o.teeH === g.hole && (start == null || o.teeT < start) && o.state !== 'practice' && o.state !== 'using' && (() => { const d = Math.hypot(o.bx - tx, o.by - ty); return d > .8 && d < R; })()) || null;
+  return S.golfers.find(o => o !== g && !o.done && !o.leaving && (!o.ep || (S.event && S.event.open)) && !o.practice && o.hole === g.hole && !o.toTee && !o.atTee && (!g.grp || o.grp !== g.grp) && o.teeH === g.hole && (start == null || o.teeT < start) && o.state !== 'practice' && o.state !== 'using' && (() => { const d = Math.hypot(o.bx - tx, o.by - ty); return d > .8 && d < R; })()) || null;
 }
 function waitTick(g, o, dt){
   if (g.waitH !== g.hole) { g.waitH = g.hole; g.waitAcc = 0; } g.waitAcc += dt;
@@ -3474,7 +3475,7 @@ function sim(dt){
   S.dayT += dt; if (S.dayT >= DAY) { S.dayT -= DAY; endDay(); if (!S.active) return; }
   if (S.event) eventStep(dt);
   else if (S.cup) cupStep(dt);
-  else if (S.holes.length) {
+  if (S.holes.length && !S.cup && (!S.event || S.event.open)) {   // v119: club events leave the course open to the public
     S.spawnT -= dt; if (S.spawnT <= 0) { const n = spawn(); S.spawnT = nextInterval()*Math.max(1, n); } rushNote();
     while (S.memberQueue.length && S.memberQueue[0].t <= S.dayT) {
       const q = S.memberQueue.shift(), m = q.away != null ? (((store.saves[q.away] || {}).members) || []).find(x => x.id === q.mid) : S.members.find(m => m.id === q.mid);
@@ -5070,7 +5071,7 @@ function fixMember(m){
 const memberGolfer = m => ({ name:m.name, mid:m.id, country:m.country, type:m.type, skill:m.skill, at:m.at, patience:m.patience, spend:m.spend, color:m.shirt, pants:m.pants, skin:m.skin, hat:m.hatColor, hatStyle:m.hatStyle, bottoms:m.bottoms });
 const coinCost = v => Math.max(2, Math.round(2 + (v*100 - 50)/7));
 const LESSONS_PER_DAY = 3, LESSON_FEE = 40, LESSON_COINS = 2;
-const busy = id => S.golfers.some(g => g.mid === id && !g.done);
+const busy = id => S.golfers.some(g => g.mid === id && !g.done) || !!(S.event && S.event.players.some(p => p.mid === id && !p.cut));   // v119: members in an event don't also go out for a casual round
 const nameOf = id => { const m = S.members.find(m => m.id === id); return m ? m.name : 'Former member'; };
 function taste(g, h, diff){
   const i = h.info; let d = 0, say = null;
@@ -5896,10 +5897,13 @@ function dailyPublicIncome(){
   const B = S.lastBooks && Object.keys(S.lastBooks).length ? S.lastBooks : S.books, days = S.lastBooks && Object.keys(S.lastBooks).length ? 7 : Math.max(1, ((S.day - 1) % 7) + 1);
   return Math.round(['fees','food','shop','range','carts'].reduce((a, k) => a + Math.max(0, (B && B[k]) || 0), 0)/days);
 }
-function eventMath(field, income, prestige){
-  const spH = S.paceLog && S.paceLog.length ? S.paceLog.reduce((a, b) => a + b, 0)/S.paceLog.length : 19.5;
-  const secs = Math.max(0, field - 1)*1.6 + S.holes.length*spH*1.15 + 15, days = secs/DAY, lost = Math.round(dailyPublicIncome()*days), net = income - lost;
-  return { days, lost, net, html: `<div class="emath ${net >= 0 ? 'good' : 'bad'}">📊 Takes about ${days < 1 ? 'part of a day' : days.toFixed(1) + ' days'}. You normally make about ${fmt(dailyPublicIncome())} a day from public golfers, so closing costs about ${fmt(lost)}. <b>Estimated net: ${net >= 0 ? '+' : '−'}${fmt(Math.abs(net)).replace('−','')}</b>${prestige ? `, plus +${prestige} prestige, which brings more golfers and members afterward` : ''}.</div>` };
+function eventMath(field, income, prestige, evDaysN, open){
+  const spH = S.paceLog && S.paceLog.length ? S.paceLog.reduce((a, b) => a + b, 0)/S.paceLog.length : 19.5, nd = Math.max(1, evDaysN || 1);
+  const secs = Math.max(0, field - 1)*1.6 + S.holes.length*spH*1.15 + 15, days = nd > 1 ? nd : secs/DAY;
+  const lost = Math.round(dailyPublicIncome()*(open ? .08*nd : days)), net = income - lost;
+  const intro = open ? `📊 ${nd > 1 ? `${nd} rounds, one a day` : 'Played during the day'}. The course stays open: event groups get the early tee times, so you give up about ${fmt(lost)} in public tee times.`
+    : `📊 Takes about ${days < 1 ? 'part of a day' : days.toFixed(1) + ' days'}. You normally make about ${fmt(dailyPublicIncome())} a day from public golfers, so closing costs about ${fmt(lost)}${income > 0 && nd >= 1 ? ` (the organizers pay most of it back)` : ''}.`;
+  return { days, lost, net, html: `<div class="emath ${net >= 0 ? 'good' : 'bad'}">${intro} <b>Estimated net: ${net >= 0 ? '+' : '−'}${fmt(Math.abs(net)).replace('−','')}</b>${prestige ? `, plus +${prestige} prestige, which brings more golfers and members afterward` : ''}.</div>` };
 }
 
 // ---------- reshape a hole's green ----------
@@ -6744,7 +6748,7 @@ function bevTarget(c){
   return { x:park[0] + .5, y:park[1] + .5, g:null };
 }
 function stepBevs(dt){
-  const n = S.event || !S.holes.length ? 0 : staffN('bevcart');
+  const n = (S.event && !S.event.open) || !S.holes.length ? 0 : staffN('bevcart');
   const home = nearestDrivable(DOOR.x, DOOR.y, false) || [DOOR.x - .5, DOOR.y - .5];
   while (bevs.length < n) bevs.push({ x:home[0] + .5, y:home[1] + .5, route:null, tx:null, ty:null, pause:0, head:0, mesh:makeBevMesh() });
   while (bevs.length > n) { const b = bevs.pop(); scene.remove(b.mesh); }
@@ -7928,7 +7932,9 @@ function evDays(t, st){
 const dayMult = d => 1 + .7*(Math.max(1, d) - 1);
 const evPos = (board, r) => r.cut ? board.indexOf(r) + 1 : 1 + board.filter(x => !x.cut && x.toPar < r.toPar).length;
 const daysTxt = d => d > 1 ? `${d} rounds over ${d} days` : 'one round';
-function eventIncome(t, price, withPro){ if (t.kind === 'team') return 0; const g = gateEst(t, price, withPro ?? !!t.pro), m = dayMult(evDays(t, S.setup && S.setup.type === t.id ? S.setup : null)); return (t.kind ? 0 : t.base) + Math.round((g.tickets + g.conc + (g.stands || 0))*m); }
+const hostFee = (t, d) => t.kind ? 0 : Math.round((t.base || 0)*(1 + .5*(Math.max(1, d) - 1)));   // v119: longer events pay a bigger hosting fee
+const closeComp = (t, d) => t.kind ? 0 : Math.round(dailyPublicIncome()*Math.max(1, d)*.9);   // and pay back 90% of the public income lost while closed
+function eventIncome(t, price, withPro){ if (t.kind === 'team') return 0; const g = gateEst(t, price, withPro ?? !!t.pro), m = dayMult(evDays(t, S.setup && S.setup.type === t.id ? S.setup : null)); const d = evDays(t, S.setup && S.setup.type === t.id ? S.setup : null); return hostFee(t, d) + closeComp(t, d) + Math.round((g.tickets + g.conc + (g.stands || 0))*m); }
 function makeOffer(tierId){
   const T = TIERS[tierId], base = Math.round(lerp(T.pay[0], T.pay[1], Math.random())/50)*50;
   return { id:'o' + (++S.offerId), tier:tierId, name:T.names(), org:T.org, blurb:T.blurb, field:T.field, skill:T.skill, type:T.type, prestige:T.prestige,
@@ -8144,7 +8150,9 @@ function teeOff(){
   if (t.kind) S.eventLast[t.id] = S.day; else S.offers = S.offers.filter(o => o !== t);
   S.setup = null; S.pendingTee = null;
   if (S.speed === 0) { S.speed = 1; updateSpeed(); }
-  closeClub(); toast(`The ${evName} is underway${S.event.days > 1 ? ` (${S.event.days} days)` : ''}. The course is closed to the public until it ends.`, 2800); updateHUD();
+  S.event.open = !!t.kind;   // v119: club events (Club Championship, Member-Guest) are played inside the day; the course stays open
+  if (!S.event.open) S.event.comp = Math.round(dailyPublicIncome()*S.event.days*.9);   // the tour pays you back for closing the course
+  closeClub(); toast(`The ${evName} is underway${S.event.days > 1 ? ` (${S.event.days} days)` : ''}. ${S.event.open ? 'The course stays open: event groups have the first tee times today.' : 'The course is closed to the public until it ends.'}`, 3000); updateHUD();
   const me = S.event.players.find(p => p.you); if (me) { me.started = true; S.speed = 0; updateSpeed(); startRound({ ev: me }); toast(`🎮 You’re first off the tee in the ${evName}. The field plays after your round.`, 3600); }
 }
 function eventStep(dt){
@@ -8156,8 +8164,9 @@ function eventStep(dt){
   while (ev.next < ev.players.length && (ev.players[ev.next].you || ev.players[ev.next].cut)) ev.next++;
   if (ev.next < ev.players.length && ev.spawnT <= 0 && S.golfers.length < MAXG) {
     const p = ev.players[ev.next++], m = p.mid && S.members.find(m => m.id === p.mid); p.started = true;
-    makeGolfer({ ...(p.isPro ? proGolfer() : m ? memberGolfer(m) : { country:p.country, type:p.type, skill:p.skill, pow:p.pow, acc:p.acc, put:p.put, at:p.at, ...(p.shirt ? { color:p.shirt, hat:p.hatC, hatStyle:'cap' } : {}) }), name:p.name, ep:p });
-    ev.spawnT = ev.team && ev.next % 2 ? .4 : 1.6;
+    let gs = {}; if (ev.open) { if (!ev.grpN || ev.grpN >= (ev.team ? 2 : 3)) { ev.grpN = 0; ev.grp = S.grpId = (S.grpId || 0) + 1; } gs = { grp:ev.grp, slot:ev.grpN++ }; }
+    makeGolfer({ ...(p.isPro ? proGolfer() : m ? memberGolfer(m) : { country:p.country, type:p.type, skill:p.skill, pow:p.pow, acc:p.acc, put:p.put, at:p.at, ...(p.shirt ? { color:p.shirt, hat:p.hatC, hatStyle:'cap' } : {}) }), name:p.name, ep:p, ...gs });
+    ev.spawnT = ev.open ? (ev.grpN < (ev.team ? 2 : 3) ? .4 : 3) : ev.team && ev.next % 2 ? .4 : 1.6;
   }
   if (ev.players.every(p => p.done)) { if ((ev.round || 1) < (ev.days || 1)) endEventRound(); else finishEvent(); }
 }
@@ -8174,8 +8183,8 @@ function endEventRound(){
   }
   const lead = standings(ev)[0];
   ev.round++; ev.wait = S.day;
-  toast(`📅 Round ${ev.round - 1} of the ${ev.name} is done. ${lead ? `${who(lead.p)} leads at ${toParStr(lead.toPar)}.` : ''}${cutTxt} Round ${ev.round} tees off tomorrow morning.`, 5200);
-  S.dayT = Math.max(S.dayT, DAY - 1); saveGame();
+  toast(`📅 Round ${ev.round - 1} of the ${ev.name} is done. ${lead ? `${who(lead.p)} leads at ${toParStr(lead.toPar)}.` : ''}${cutTxt} Round ${ev.round} tees off tomorrow morning${ev.open ? '; the public has the course for the rest of today' : ''}.`, 5200);
+  if (!ev.open) S.dayT = Math.max(S.dayT, DAY - 1); saveGame();
 }
 function nextEventRound(){
   const ev = S.event; ev.wait = null; ev.next = 0; ev.spawnT = 0;
@@ -8234,7 +8243,7 @@ function boardTable(board, ev){
 function finishEvent(){
   const ev = S.event, t = ev.def || defOf(ev.type), days = ev.days || 1, dm = dayMult(days);
   if (days > 1) for (const p of ev.players) if (!p.cut && p.card.length) { (p.rounds = p.rounds || []).push(p.card.slice()); p.card = []; }
-  const board = standings(ev), win = board[0], gt = ev.gate, inc = gt ? (t.kind ? 0 : t.base) + Math.round((gt.tickets + gt.conc + (gt.stands || 0))*dm) : eventIncome(t);
+  const board = standings(ev), win = board[0], gt = ev.gate, inc = gt ? hostFee(t, days) + (ev.comp || 0) + Math.round((gt.tickets + gt.conc + (gt.stands || 0))*dm) : eventIncome(t);
   const table = boardTable(board.slice(0, 10), ev); S.event = null;
   S.money += inc; if (inc) book('events', inc); S.prestige += t.prestige;
   const joined = []; let proTxt = '';
@@ -8424,7 +8433,7 @@ function renderClub(){
         S.setup.players.forEach((p,i) => { const m = p.mid && S.members.find(m => m.id === p.mid);
           h += `<div class="mrow"><input data-pid="${i}" value="${esc(p.name)}" maxlength="24" aria-label="Player ${i+1} name">${p.country ? `<select data-pidc="${i}" aria-label="Country for ${esc(p.name)}">${COUNTRIES.map(c => `<option value="${c.code}"${c.code === p.country ? ' selected' : ''}>${FLAGS_OK ? c.flag + ' ' + c.code : c.code}</option>`).join('')}</select>` : ''}<span class="small">${m ? 'Hcp ' + hcp(m.skill) : skillLabel(p.skill)}</span><button class="x" data-act="rmPlayer" data-pid="${i}" aria-label="Remove ${esc(p.name)}">✕</button></div>`; });
       }
-      { const ps = S.setup.players, n = t.kind === 'team' ? new Set(ps.map(p => p.team)).size : ps.length; if (t.conf) h += confInfoHtml(); if (t.kind !== 'team') h += ticketHtml(t); h += eventMath(ps.length, t.kind ? n*t.entry - t.cost + (t.kind === 'member' ? Math.round(gateEst(t, 0).conc*dayMult(evDays(t, S.setup))) : 0) : eventIncome(t, S.setup.ticket, S.setup.withPro), t.prestige).html; }
+      { const ps = S.setup.players, n = t.kind === 'team' ? new Set(ps.map(p => p.team)).size : ps.length; if (t.conf) h += confInfoHtml(); if (t.kind !== 'team') h += ticketHtml(t); h += eventMath(ps.length, t.kind ? n*t.entry - t.cost + (t.kind === 'member' ? Math.round(gateEst(t, 0).conc*dayMult(evDays(t, S.setup))) : 0) : eventIncome(t, S.setup.ticket, S.setup.withPro), t.prestige, evDays(t, S.setup), !!t.kind).html; }
       h += `<div class="btns">${!t.kind && S.setup.players.length < t.field ? '<button class="btn alt" data-act="addPlayer">Add a player</button>' : ''}<button class="btn" data-act="teeOff">Tee off</button><button class="btn alt" data-act="cancelSetup">Cancel</button></div>`;
     } else {
       h += `<h3 class="sec" style="margin-top:4px">${gi('alert')}Invitations</h3>`;
@@ -8432,7 +8441,7 @@ function renderClub(){
       for (const o of S.offers) {
         const rl = reqList(o), ok = rl.every(r => r.ok), left = o.expires - S.day;
         h += `<div class="ev${o.tour ? ' tourev' : ''}"><h3>${gi(o.tour ? 'golf' : 'flag')}${esc(o.name)}</h3><p class="meta">${o.org}. Field of ${o.field} players${evDays(o) > 1 ? `, ${evDays(o)} days${evDays(o) >= 4 ? ' with a cut' : ''}` : ''}. ${o.tour ? 'Your own tour stop: it waits until you’re ready.' : `Expires in ${left} day${left === 1 ? '' : 's'}.`}</p><p class="small" style="margin:4px 0">${o.blurb}</p>` +
-          `<span class="pay">${gi('cash')}Pays about ${fmt(eventIncome(o))}</span><p class="meta">${o.pro ? ` Your pro can enter for a share of the ${fmt(o.purse)} purse.` : ''}</p>` + (S.holes.length ? eventMath(o.field, eventIncome(o), o.prestige).html : '') +
+          `<span class="pay">${gi('cash')}Pays about ${fmt(eventIncome(o))}</span><p class="meta">${o.pro ? ` Your pro can enter for a share of the ${fmt(o.purse)} purse.` : ''}</p>` + (S.holes.length ? eventMath(o.field, eventIncome(o), o.prestige, evDays(o), false).html : '') +
           `<ul class="reqs">${rl.map(r => `<li class="${r.ok ? 'ok' : 'no'}">${r.ok ? '✓' : '✗'} ${r.label}${!r.ok && r.have != null ? ` <span class="muted">(${r.have} now)</span>` : ''}</li>`).join('')}</ul>` +
           `<div class="btns" style="margin-top:6px"><button class="btn" data-act="setup" data-type="${o.id}" ${ok ? '' : 'disabled'}>${ok ? 'Accept and set up' : 'Requirements not met'}</button>${o.tour ? '' : `<button class="btn alt" data-act="decline" data-type="${o.id}">Decline</button>`}</div></div>`;
       }
@@ -8446,7 +8455,7 @@ function renderClub(){
         const field = t.kind === 'member' ? 'up to ' + t.field + ' members' : 'up to ' + t.field + ' teams';
         const money = t.kind === 'member' ? `Entry fees ${fmt(t.entry)} each, costs ${fmt(t.cost)}.` : `Entry fees ${fmt(t.entry)} a team, costs ${fmt(t.cost)}.`;
         h += `<div class="ev${ok ? '' : ' off'}"><h3>${gi(t.kind === 'team' ? 'golfers' : 'club')}${t.name}</h3><p class="meta">${t.org}. Field of ${field}.</p><p class="small" style="margin:4px 0">${t.blurb}${t.kind === 'member' ? ` Played for the ${esc(S.trophy)}.` : ''}</p>` +
-          `<p class="meta">${money}${cd ? ` Available again in ${cd} day${cd === 1 ? '' : 's'}.` : ''}</p>` + (S.holes.length ? (() => { const n = Math.min(t.field, S.members.length); return eventMath(t.kind === 'team' ? n*2 : n, n*t.entry - t.cost, t.prestige).html; })() : '') +
+          `<p class="meta">${money}${cd ? ` Available again in ${cd} day${cd === 1 ? '' : 's'}.` : ''}</p>` + (S.holes.length ? (() => { const n = Math.min(t.field, S.members.length); return eventMath(t.kind === 'team' ? n*2 : n, n*t.entry - t.cost + (t.kind === 'member' ? Math.round(gateEst(t, 0).conc*dayMult(evDays(t))) : 0), t.prestige, evDays(t), true).html; })() : '') +
           `<ul class="reqs">${rl.map(r => `<li class="${r.ok ? 'ok' : 'no'}">${r.ok ? '✓' : '✗'} ${r.label}</li>`).join('')}</ul>` +
           `<button class="btn" data-act="setup" data-type="${t.id}" ${ok ? '' : 'disabled'}>Set up</button></div>`;
       }
