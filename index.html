@@ -366,6 +366,8 @@ body{overflow:hidden;-webkit-touch-callout:none}
 .emath.bad{background:rgba(226,72,61,.1)}
 .shapechip svg{vertical-align:middle}
 .shoprow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+#leOpts button.locked{opacity:.78;border-style:dashed}
+#leOpts button small{display:block;font-size:.7em;opacity:.8;font-weight:600}
 .shopic{font-size:1.3rem}
 .shopnm{flex:1;display:flex;flex-direction:column;min-width:0}
 .shopp{min-width:62px;text-align:center;font-weight:700}
@@ -2347,10 +2349,10 @@ function golferLook(g){
 // Turn palette numbers into colors, and dress a golfer in a uniform when they wear one.
 function resolveLook(l, uni){
   const c = clubLogo(), col = i => LK_CLOTH[i] ?? LK_CLOTH[0];
-  const R = { ...l, skinH:LK_SKIN[l.skin] || LK_SKIN[1], hairH:LK_HAIR[l.hairC] || LK_HAIR[1], hatH:col(l.hatC), shirtH:col(l.shirtC), shirt2H:col(l.shirtC2), pantsH:col(l.pantsC), shoesH:col(l.shoesC), bagH:col(l.bagC ?? 1), bag2H:col(l.bagC2 ?? 4),
+  const R = { ...l, skinH:LK_SKIN[l.skin] || LK_SKIN[1], hairH:LK_HAIR[l.hairC] || LK_HAIR[1], hatH:col(l.hatC), shirtH:col(l.shirtC), shirt2H:col(l.shirtC2), pantsH:col(l.pantsC), shoesH:col(l.shoesC), bagH:col(l.bagC ?? 1), bag2H:col(l.bagC2 ?? 4), pants2H:col(l.pantsC2 ?? 4),
     logo:{ emblem:c.emblem, initials:c.initials, c1:col(c.c1), c2:col(c.c2) } };
   if (uni && uni.pants) R.pantsH = uni.pants;
-  if (uni) Object.assign(R, { shirt: l.shirt === 'vest' || l.shirt === 'zip' ? l.shirt : 'polo', shirtH:uni.c1, shirt2H:uni.c2, hatH:uni.c1, bagH:uni.c1, bag2H:uni.c2, logoCap:true, logoShirt:true, logoBag:true, logo:{ emblem:uni.emblem, initials:uni.initials, c1:uni.c1, c2:uni.c2 } });
+  if (uni) Object.assign(R, { shirt: ['vest', 'zip', 'sweater', 'rain', 'argyle'].includes(l.shirt) ? l.shirt : 'polo', shirtH:uni.c1, shirt2H:uni.c2, hatH:uni.c1, bagH:uni.c1, bag2H:uni.c2, logoCap:true, logoShirt:true, logoBag:true, logo:{ emblem:uni.emblem, initials:uni.initials, c1:uni.c1, c2:uni.c2 } });
   return R;
 }
 const GC_GRAD = (() => { const d = new Uint8Array([120,120,120, 200,200,200, 255,255,255]); const t = new TH.DataTexture(d, 3, 1, TH.RGBFormat); t.minFilter = t.magFilter = TH.NearestFilter; t.needsUpdate = true; return t; })();
@@ -2382,15 +2384,19 @@ function buildGolferGroup(l, det, logos, cc){
     return { pos: V(HR.x*Math.cos(p)*Math.sin(y), HR.y*Math.sin(p), HR.z*Math.cos(p)*Math.cos(y)).addScaledVector(n, lift || 0), q: new TH.Quaternion().setFromUnitVectors(Z, n) }; };
   const feature = (head, geo, c, yaw, pitch, lift, scale, spin) => { const { pos, q } = onHead(yaw, pitch, lift), m = new TH.Mesh(geo, typeof c === 'string' ? M(c) : c); m.position.copy(pos); m.quaternion.copy(q); if (spin) m.rotateZ(spin); if (scale) m.scale.set(...scale); m.userData.part = 'body'; head.add(m); return m; };
   const decal = (parent, size, pos, quat) => { if (!logos) return; const m = new TH.Mesh(new TH.PlaneGeometry(size, size), new TH.MeshBasicMaterial({ map:emblemTex(l.logo), transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2 })); m.position.copy(pos); if (quat) m.quaternion.copy(quat); m.userData.part = 'decal'; parent.add(m); };
-  const skin = l.skinH, white = '#ffffff', dark = '#2a2420';
+  const skin = l.skinH, white = '#ffffff', dark = '#2a2420', longSl = ['zip', 'sweater', 'rain', 'argyle', 'champ'].includes(l.shirt);
   // legs (each in its own pivot so it can walk)
   const legs = [];
   for (const s of [-1, 1]) {
     const tag = s < 0 ? 'legL' : 'legR', pv = new TH.Group(); pv.position.set(s*.11, .98, 0); pv.userData.part = tag; body.add(pv); legs.push(pv);
     const hip = V(0, 0, 0), knee = V(s*.005, -.46, .02), ankle = V(s*.01, -.88, 0);
-    if (l.pants === 'pants') { limb(pv, hip, knee, .105, .095, l.pantsH, tag); limb(pv, knee, ankle, .095, .085, l.pantsH, tag); add(pv, SPH(.096), l.pantsH, knee.toArray(), null, null, tag); }
+    if (l.pants === 'pants' || l.pants === 'plaid') { limb(pv, hip, knee, .105, .095, l.pantsH, tag); limb(pv, knee, ankle, .095, .085, l.pantsH, tag); add(pv, SPH(.096), l.pantsH, knee.toArray(), null, null, tag);
+      if (l.pants === 'plaid') { for (const t of [.12, .3, .62, .8]) add(pv, CYL(.111 - .022*t, .111 - .022*t, .024, 16), l.pants2H, [s*.01*t, -.88*t, t < .52 ? .04*t : .02*(1 - (t - .52)/.48)], null, null, tag);
+        for (const dx of [-.045, .045]) { limb(pv, V(dx, -.04, .1), V(s*.005 + dx, -.45, .112), .011, .011, l.pants2H, tag); limb(pv, V(s*.005 + dx, -.47, .112), V(s*.01 + dx*.8, -.84, .085), .011, .011, l.pants2H, tag); } } }
+    else if (l.pants === 'knickers') { const kb = V(s*.006, -.52, .025); limb(pv, hip, kb, .112, .118, l.pantsH, tag); add(pv, SPH(.118), l.pantsH, kb.toArray(), [1, .8, 1], null, tag);
+      limb(pv, kb, ankle, .072, .06, l.pants2H, tag); for (const y of [-.64, -.75]) add(pv, CYL(.074 + (y + .64)*.1, .074 + (y + .64)*.1, .02, 14), l.pantsH, [s*.008, y, .012], null, null, tag); }
     else { const top = l.pants === 'shorts' ? V(s*.003, -.26, .01) : hip; if (l.pants === 'shorts') limb(pv, hip, V(s*.003, -.28, .01), .11, .105, l.pantsH, tag); limb(pv, top, knee, .075, .068, skin, tag); limb(pv, knee, ankle, .068, .058, skin, tag); add(pv, SPH(.069), skin, knee.toArray(), null, null, tag); add(pv, CYL(.062, .062, .06), white, [s*.01, -.84, 0], null, null, tag); }
-    add(pv, SPH(.11), l.shoesH, [s*.01, -.895, .06], [1, .6, 1.6], null, tag); add(pv, CYL(.115, .118, .03), '#f4f4ef', [s*.01, -.96, .06], [1, 1, 1.55], null, tag);
+    add(pv, SPH(.11), l.shoes === 'saddle' ? '#f4f1e8' : l.shoesH, [s*.01, -.895, .06], [1, .6, 1.6], null, tag); if (l.shoes === 'saddle') add(pv, SPH(.112), l.shoesH, [s*.01, -.885, .055], [1.02, .56, .75], null, tag); add(pv, CYL(.115, .118, .03), '#f4f4ef', [s*.01, -.96, .06], [1, 1, 1.55], null, tag);
     if (l.shoes === 'boot') add(pv, CYL(.09, .1, .15), l.shoesH, [s*.01, -.81, 0], null, null, tag);
   }
   if (l.pants === 'skirt') add(body, CYL(.2, .29, .34, 24), l.pantsH, [0, .84, 0], [1, 1, .86]);
@@ -2399,11 +2405,22 @@ function buildGolferGroup(l, det, logos, cc){
   add(body, CYL(.214, .214, .055, 28), '#2a2a2a', [0, .99, 0], [1, 1, .8]); add(body, new TH.BoxGeometry(.06, .045, .02), '#d8c36a', [0, .99, .172]);
   if (l.shirt === 'stripe') for (let i=0;i<4;i++) add(body, CYL(.236, .224, .045, 28), l.shirt2H, [0, 1.1 + i*.11, 0], [1, 1, .81]);
   if (l.shirt === 'vest') { add(body, new TH.LatheGeometry([[.216,0],[.208,.14],[.238,.34],[.24,.42],[0,.42]].map(([x, y]) => new TH.Vector2(x, y)), seg(28)), l.shirt2H, [0, 1.03, 0], [1, 1, .82]); add(body, new TH.ConeGeometry(.08, .15, 3), l.shirtH, [0, 1.38, .18], [1, 1, .25], [Math.PI, 0, 0]); }
-  if (l.shirt === 'zip') { add(body, CYL(.1, .115, .11, 20), l.shirtH, [0, 1.68, 0]); add(body, new TH.BoxGeometry(.014, .26, .01), '#d8d8d2', [0, 1.52, .19]); }
+  if (l.shirt === 'zip' || l.shirt === 'rain') { add(body, CYL(.1, .115, .11, 20), l.shirtH, [0, 1.68, 0]); add(body, new TH.BoxGeometry(.014, .26, .01), '#d8d8d2', [0, 1.52, .19]);
+    if (l.shirt === 'rain') { add(body, CYL(.252, .25, .1, 28), l.shirt2H, [0, 1.47, 0], [1, 1, .81]); add(body, new TH.BoxGeometry(.014, .44, .01), '#d8d8d2', [0, 1.22, .186]); add(body, CYL(.232, .228, .07, 28), l.shirtH, [0, .99, 0], [1, 1, .81]); } }
+  else if (l.shirt === 'champ') {
+    add(body, CYL(.232, .226, .16, 28), l.shirtH, [0, 1.0, 0], [1, 1, .81]);
+    add(body, new TH.ConeGeometry(.085, .22, 3), white, [0, 1.52, .182], [1, 1, .25], [Math.PI, 0, 0]); add(body, new TH.TorusGeometry(.09, .022, seg(8), seg(20)), white, [0, 1.66, 0], [1, .82, 1], [Math.PI/2, 0, 0]);
+    for (const s of [-1, 1]) add(body, new TH.BoxGeometry(.05, .28, .022), l.shirtH, [s*.068, 1.49, .19], null, [0, 0, s*.36]);
+    for (const y of [1.3, 1.18]) add(body, SPH(.017, 10, 8), '#d8c36a', [0, y, .192]); add(body, new TH.BoxGeometry(.065, .075, .012), '#d8c36a', [.115, 1.42, .186]);
+  }
   else { add(body, new TH.TorusGeometry(.095, .028, seg(8), seg(20)), l.shirt === 'stripe' ? l.shirt2H : white, [0, 1.66, 0], [1, .82, 1], [Math.PI/2, 0, 0]); for (const y of [1.58, 1.52]) add(body, SPH(.013, 10, 8), white, [0, y, .19]); }
-  if (l.logoShirt) decal(body, .105, V(.095, 1.47, l.shirt === 'vest' ? .2 : .193));
+  if (l.shirt === 'sweater' || l.shirt === 'argyle') add(body, CYL(.232, .228, .07, 28), l.shirtH, [0, .99, 0], [1, 1, .81]);
+  if (l.shirt === 'argyle') for (let r=0; r<3; r++) for (let c=-1; c<=1; c++) if ((r + c + 2) % 2 === 0) add(body, new TH.BoxGeometry(.075, .075, .012), l.shirt2H, [c*.085, 1.13 + r*.1, .178 + r*.006], [1, 1.35, 1], [0, 0, Math.PI/4]);
+  if (l.shirt === 'island') for (const [x, y, z] of [[-.12, 1.15, .18], [.1, 1.25, .182], [-.04, 1.38, .19], [.13, 1.07, .175], [-.15, 1.32, .17], [.02, 1.1, .182], [.07, 1.45, .19], [-.1, 1.1, -.18], [.08, 1.3, -.185], [-.02, 1.45, -.19]])
+    add(body, SPH(.032, 8, 6), l.shirt2H, [x, y, z], [1, 1, .35]);
+  if (l.logoShirt && l.shirt !== 'champ') decal(body, .105, V(.095, 1.47, l.shirt === 'vest' ? .2 : .193));
   for (const s of [-1, 1]) {
-    const sh = V(s*.27, 1.56, 0), el = V(s*.33, 1.25, .03), wr = V(s*.35, .97, .05), se = V(s*.305, 1.38, .015), arm = l.shirt === 'zip' ? l.shirtH : skin;
+    const sh = V(s*.27, 1.56, 0), el = V(s*.33, 1.25, .03), wr = V(s*.35, .97, .05), se = V(s*.305, 1.38, .015), arm = longSl ? l.shirtH : skin;
     add(body, SPH(.082), l.shirtH, sh.toArray(), null, null, 'arms'); limb(body, sh, se, .083, .08, l.shirtH, 'arms');
     limb(body, se, el, .062, .058, arm, 'arms'); limb(body, el, wr, .058, .05, arm, 'arms'); add(body, SPH(.059), arm, el.toArray(), null, null, 'arms');
     add(body, SPH(.066), s < 0 ? white : skin, [wr.x, wr.y - .05, wr.z], [1, 1.15, .85], null, 'arms');
@@ -2412,20 +2429,27 @@ function buildGolferGroup(l, det, logos, cc){
   const grip = new TH.Group(); grip.position.set(0, 1.45, .04); grip.userData.part = 'grip'; body.add(grip);
   const hands = V(0, -.5, .3);
   for (const s of [-1, 1]) {
-    const sh = V(s*.27, .11, -.04), mid = V(s*.21, -.05, .06), el = V(s*.13, -.22, .19), arm = l.shirt === 'zip' ? l.shirtH : skin;
+    const sh = V(s*.27, .11, -.04), mid = V(s*.21, -.05, .06), el = V(s*.13, -.22, .19), arm = longSl ? l.shirtH : skin;
     add(grip, SPH(.082), l.shirtH, sh.toArray(), null, null, 'grip'); limb(grip, sh, mid, .082, .078, l.shirtH, 'grip');
     limb(grip, mid, el, .062, .058, arm, 'grip'); add(grip, SPH(.059), arm, el.toArray(), null, null, 'grip'); limb(grip, el, hands, .058, .05, arm, 'grip');
   }
   add(grip, SPH(.068), white, hands.toArray(), [1.25, 1, 1], null, 'grip');
   grip.visible = det !== true;
   // bag on the back (on a pull trolley for walkers is handled by the course model)
-  const bs = l.bag || 'stand', bag = new TH.Group(), R = bs === 'tour' ? .16 : bs === 'pencil' ? .085 : bs === 'cart' ? .14 : .125, Hh = bs === 'tour' ? .8 : bs === 'pencil' ? .62 : .72;
+  const bs = l.bag || 'stand', bag = new TH.Group(), R = bs === 'staff' ? .175 : bs === 'tour' ? .16 : bs === 'pencil' ? .085 : bs === 'cart' ? .14 : .125, Hh = bs === 'staff' ? .86 : bs === 'tour' ? .8 : bs === 'pencil' ? .62 : .72, big = bs === 'tour' || bs === 'staff';
   bag.position.set(0, 1.25, -.27 - (R - .125)); bag.rotation.set(.18, 0, -.45); bag.userData.part = 'body'; if (bs !== 'none') body.add(bag);
   add(bag, CYL(R, R*.92, Hh, 22), l.bagH, [0, 0, 0]); add(bag, CYL(R*1.08, R*1.08, .09, 22), l.bag2H, [0, Hh/2 - .02, 0]); add(bag, CYL(R*1.04, R*1.04, .06, 22), l.bag2H, [0, -Hh/2 + .05, 0]);
   if (bs !== 'pencil') add(bag, new TH.BoxGeometry(R*1.1, Hh*.45, .05), l.bag2H, [0, -.02, -R*.95]);
-  if (bs === 'tour') add(bag, new TH.BoxGeometry(R*1.25, .16, .03), white, [0, .17, -R*.98]);
-  [l.bag2H, l.bagH, '#2a2a2a'].forEach((c, i) => add(bag, SPH(.045, 12, 10), c, [(i - 1)*.045, Hh/2 + .1 + (i === 1 ? .03 : 0), (i % 2 ? .02 : -.02)], [1, 1.3, 1]));
-  if (l.logoBag) decal(bag, bs === 'tour' ? .15 : .1, V(0, bs === 'tour' ? .17 : bs === 'pencil' ? .05 : -.02, bs === 'tour' ? -R*.98 - .018 : bs === 'pencil' ? -R - .005 : -R*.95 - .028), new TH.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI));
+  if (big) add(bag, new TH.BoxGeometry(R*1.25, .16, .03), white, [0, .17, -R*.98]);
+  if (bs === 'staff') { add(bag, CYL(R*1.03, R*1.03, .06, 22), white, [0, Hh*.32, 0]); add(bag, CYL(R*1.03, R*1.03, .035, 22), l.bag2H, [0, Hh*.32 - .05, 0]); }
+  { const cv = l.covers || 'std';
+    for (let i=0; i<3; i++) { const p = [(i - 1)*.045, Hh/2 + .1 + (i === 1 ? .03 : 0), (i % 2 ? .02 : -.02)];
+      if (cv === 'tiger') { add(bag, SPH(.05, 12, 10), '#f08a24', p, [1, 1.25, 1]); add(bag, SPH(.0505, 12, 10, 0, Math.PI*2, 1.25, .22), '#2a2a2a', p, [1, 1.25, 1]); for (const s of [-1, 1]) add(bag, SPH(.017, 8, 6), '#2a2a2a', [p[0] + s*.03, p[1] + .052, p[2]]); }
+      else if (cv === 'plaid') { add(bag, SPH(.047, 12, 10), i % 2 ? l.bagH : l.bag2H, p, [1, 1.3, 1]); add(bag, CYL(.049, .049, .014, 12), i % 2 ? l.bag2H : l.bagH, [p[0], p[1] + .01, p[2]]); add(bag, CYL(.047, .047, .012, 12), '#2a2a2a', [p[0], p[1] - .02, p[2]]); }
+      else if (cv === 'pom') { add(bag, SPH(.046, 12, 10), [l.bagH, l.bag2H, l.bagH][i], p, [1, 1.3, 1]); add(bag, SPH(.026, 8, 6), white, [p[0], p[1] + .07, p[2]]); }
+      else if (cv === 'trophy') { add(bag, SPH(.047, 12, 10), '#f2bd44', p, [1, 1.3, 1]); add(bag, CYL(.018, .03, .035, 10), '#d89c1e', [p[0], p[1] + .07, p[2]]); }
+      else add(bag, SPH(.045, 12, 10), [l.bag2H, l.bagH, '#2a2a2a'][i], p, [1, 1.3, 1]); } }
+  if (l.logoBag) decal(bag, big ? .15 : .1, V(0, big ? .17 : bs === 'pencil' ? .05 : -.02, big ? -R*.98 - .018 : bs === 'pencil' ? -R - .005 : -R*.95 - .028), new TH.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI));
   if (bs !== 'none') add(body, new TH.BoxGeometry(.05, .58, .02), bs === 'pencil' ? l.bag2H : l.bagH, [.02, 1.36, .185], null, [0, 0, -.62]);
   // head
   const head = new TH.Group(); head.position.y = 1.98; head.userData.part = 'body'; body.add(head);
@@ -2441,7 +2465,7 @@ function buildGolferGroup(l, det, logos, cc){
     if (l.face === 'mustache' || l.face === 'beard' || l.face === 'goatee') for (const s of [-1, 1]) feature(head, SPH(.04, 12, 8), l.hairH, s*7, -13, .004, [1.25, .5, .5], s*.3);
     if (l.face === 'goatee') feature(head, SPH(.05, 12, 8), l.hairH, 0, -36, -.004, [.9, 1, .6]);
   }
-  const covered = l.hat === 'cap' || l.hat === 'back' || l.hat === 'bucket';
+  const covered = ['cap', 'back', 'bucket', 'flat', 'beanie', 'straw', 'tam'].includes(l.hat);
   if (l.hair !== 'bald') {
     if (!covered) {
       if (l.hair === 'curly') for (let i=0;i<16;i++) { const a = i/16*Math.PI*2; add(head, SPH(.085, 14, 10), l.hairH, [Math.cos(a)*.2, .17 + (i % 2)*.04, Math.sin(a)*.19 - .04]); }
@@ -2459,14 +2483,19 @@ function buildGolferGroup(l, det, logos, cc){
     const brim = add(g, CYL(.21, .21, .024, 26, false, -Math.PI/2, Math.PI), l.hatH, [0, .085, .25], [1.08, 1, 1.15]); brim.rotation.x = .2;
     add(g, SPH(.028, 10, 8), l.hatH, [0, .085 + HR.y*.9, 0]);
     if (l.logoCap) { const p = .62, ry = HR.y*.9, rz = HR.z*1.08, n = V(0, Math.sin(p)/ry, Math.cos(p)/rz).normalize(); decal(g, .145, V(0, .085 + ry*Math.sin(p), rz*Math.cos(p)).addScaledVector(n, .006), new TH.Quaternion().setFromUnitVectors(Z, n)); } };
+  if (l.hat === 'flat') { add(head, SPH(1, 26, 10, 0, Math.PI*2, 0, Math.PI*.5), l.hatH, [0, .08, .02], [HR.x*1.1, HR.y*.6, HR.z*1.16]); const b = add(head, CYL(.17, .17, .022, 22, false, -Math.PI/2, Math.PI), l.hatH, [0, .085, .24], [1.15, 1, .75]); b.rotation.x = .25; add(head, SPH(.022, 8, 6), l.hatH, [0, .085 + HR.y*.6, .03]); }
+  if (l.hat === 'beanie') { add(head, SPH(1, 26, 14, 0, Math.PI*2, 0, Math.PI*.52), l.hatH, [0, .045, 0], [HR.x*1.09, HR.y*1.08, HR.z*1.09]); add(head, CYL(.3, .305, .085, 26), l.hatH, [0, .07, 0], [1, 1, HR.z/HR.x*1.02]); add(head, SPH(.075, 12, 10), white, [0, .37, 0]); }
+  if (l.hat === 'straw') { const st = '#e3cf96'; add(head, CYL(.2, .25, .2, 26), st, [0, .24, 0], [1, 1, HR.z/HR.x]); add(head, CYL(.255, .262, .055, 26), l.hatH, [0, .17, 0], [1, 1, HR.z/HR.x]); add(head, CYL(.43, .43, .022, 30), st, [0, .14, 0], [1, 1, HR.z/HR.x]); add(head, SPH(.12, 12, 8), st, [0, .33, 0], [1.4, .25, 1.2]); }
+  if (l.hat === 'tam') { add(head, CYL(.285, .29, .06, 26), l.hatH, [0, .12, 0], [1, 1, HR.z/HR.x]); add(head, SPH(1, 24, 12), l.hatH, [.02, .2, -.02], [.37, .11, .35]); add(head, SPH(.06, 10, 8), '#e2483d', [.02, .31, -.02]); }
   if (l.hat === 'cap') capOn(false);
   if (l.hat === 'back') capOn(true);
   if (l.hat === 'visor') { add(head, new TH.TorusGeometry(1, .045, seg(8), seg(40)), l.hatH, [0, .13, 0], [HR.x*1.02, HR.z*1.02, 1.2], [Math.PI/2, 0, 0]); const b = add(head, CYL(.19, .19, .02, 26, false, -Math.PI/2, Math.PI), l.hatH, [0, .13, .2], [1.05, 1, .9]); b.rotation.x = .1; if (l.logoCap) decal(head, .085, V(0, .13, .3)); }
   if (l.hat === 'bucket') { if (l.logoCap) decal(head, .13, V(0, .2, .25), new TH.Quaternion().setFromAxisAngle(V(1, 0, 0), -.28)); add(head, CYL(.23, .29, .2, 28), l.hatH, [0, .2, 0], [1, 1, HR.z/HR.x]); add(head, CYL(.24, .24, .02, 28), l.hatH, [0, .3, 0], [1, 1, HR.z/HR.x]); add(head, CYL(.33, .42, .06, 30), l.hatH, [0, .1, 0], [1, 1, .95]); }
   if (l.glasses !== 'none') { const fr = l.glasses === 'round' ? '#3a2a1e' : '#1b1b1b';
     if (l.glasses === 'sport') feature(head, new TH.BoxGeometry(.32, .065, .025), '#ff8a3d', 0, 4, .02, null, 0);
+    else if (l.glasses === 'aviator') for (const s of [-1, 1]) { feature(head, SPH(.06, 12, 8), '#3d4c5c', s*19, 1, .012, [1, .9, .3]); feature(head, new TH.TorusGeometry(.058, .006, seg(6), seg(18)), '#d8c36a', s*19, 1, .016, [1, .9, 1]); }
     else for (const s of [-1, 1]) { if (l.glasses === 'round') feature(head, new TH.TorusGeometry(.05, .009, seg(8), seg(20)), fr, s*19, 3, .012); else feature(head, new TH.BoxGeometry(.105, .068, .02), fr, s*19, 3, .014); }
-    if (l.glasses !== 'sport') feature(head, new TH.BoxGeometry(.05, .01, .01), fr, 0, 6, .02); }
+    if (l.glasses !== 'sport') feature(head, new TH.BoxGeometry(.05, .01, .01), l.glasses === 'aviator' ? '#d8c36a' : fr, 0, 6, .02); }
   // a club held in front (swings on the course)
   const club = new TH.Group(); club.position.copy(hands); club.rotation.x = -.36; club.userData.part = 'club'; grip.add(club);
   add(club, CYL(.016, .014, .95, 8), '#b9c0c7', [0, -.47, 0], null, null, 'club'); add(club, SPH(.07, 12, 8), '#3a3f46', [0, -.95, .05], [1.3, .55, 1.6], null, 'club');
@@ -4604,7 +4633,7 @@ const bagList = names => (names || DEF_BAG).map(n => CLUB_CAT.find(c => c.name =
 const CLUBS = [...bagList(DEF_BAG), PUTTER_CLUB];
 function applyBag(){
   let list = bagList(S.pro && S.pro.bag); if (list.length !== BAG_N || new Set(list).size !== BAG_N) list = bagList(DEF_BAG);
-  CLUBS.length = 0; CLUBS.push(...list, PUTTER_CLUB); if (P.club >= CLUBS.length) P.club = 0;
+  CLUBS.length = 0; CLUBS.push(...list.map(gearOf), PUTTER_CLUB); if (P.club >= CLUBS.length) P.club = 0;
 }
 const PUTTER = CLUBS.length - 1;
 const clubOk = i => !CLUBS[i].tee || P.strokes === 0 || at(P.bx, P.by) === T.TEE;   // driver off the tee only
@@ -4838,7 +4867,7 @@ function landP(){
   resetShot();   // on the green you putt yourself now
 }
 function puttP(acc){
-  const m = P.meter, sk = A(S.pro, 'pt'), ang = P.aim + acc*.2 + gauss()*(.002 + .007*(1 - sk)), want = clubMaxP()*Math.min(m.power, 1.1)*PFT*(1 + gauss()*(.01 + .025*(1 - sk)));
+  const m = P.meter, sk = A(S.pro, 'pt'), pg = (gearItem('putter') || {}).putt || {}, ang = P.aim + acc*.2 + gauss()*(.002 + .007*(1 - sk))*(pg.aim || 1), want = clubMaxP()*Math.min(m.power, 1.1)*PFT*(1 + gauss()*(.01 + .025*(1 - sk))*(pg.pace || 1));
   const r = rollPutt(P.bx, P.by, ang, puttV0(want)), dur = Math.max(.6, r.path.length/30*.8);
   P.fl = { fx:P.bx, fy:P.by, tx:r.x, ty:r.y, path:r.path, t:0, T:dur, apex:0, holed:r.holed, putting:true, lip:r.lip };
   if (r.lip) P.puttNote = 'Lipped out! ';
@@ -4858,7 +4887,7 @@ function holeOutP(){
   { const pr = S.pro, d = todayKey(); if (!S.visit && !S.visitGhost) { if (!pr.act || pr.act.d !== d) pr.act = { d, holes:0 }; pr.act.holes++; } }
   proXp('cm', diff <= -1 ? 5 : diff === 0 ? 3 : diff === 1 ? 2 : 1);
   const name = P.strokes === 1 ? 'Hole in one!' : diff <= -3 ? 'Albatross!' : diff === -2 ? 'Eagle!' : diff === -1 ? 'Birdie!' : diff === 0 ? 'Par.' : diff === 1 ? 'Bogey.' : diff === 2 ? 'Double bogey.' : `${diff} over.`;
-  const c = P.strokes === 1 ? 15 : diff <= -2 ? 6 : diff === -1 ? 3 : diff === 0 ? 1 : 0;
+  const c = P.strokes === 1 ? 10 : diff <= -2 ? 2 : diff === -1 ? 1 : 0;   // v113: ace 10, eagle 2, birdie 1, par or worse 0
   P.coins += c; S.coins += c; if (c) saveGame();
   let mNote = '';
   if (P.ev && S.event && diff >= 0) crowdClap = 1.6;
@@ -4892,7 +4921,7 @@ function showCard(){
   } else if (P.match) {
     const mm = P.match, first = mm.name.split(' ')[0];
     if (mm.over && !mm.recorded) {
-      mm.recorded = true; const m = S.members.find(x => x.id === mm.mid), c = mm.up > 0 ? 8 : mm.up === 0 ? 4 : 2;
+      mm.recorded = true; const m = S.members.find(x => x.id === mm.mid), c = mm.up > 0 ? 4 : mm.up === 0 ? 2 : 1;
       if (m) { m.vsPro = m.vsPro || { w:0, l:0, h:0 }; const v = m.vsPro, res = mm.up < 0 ? 'W' : mm.up > 0 ? 'L' : 'H'; if (res === 'L') v.l++; else if (res === 'W') v.w++; else v.h++; v.streak = res === 'W' ? (v.streak > 0 ? v.streak + 1 : 1) : res === 'L' ? (v.streak < 0 ? v.streak - 1 : -1) : 0; v.last = res; v.day = S.day; m.sat = clamp(m.sat + (mm.up < 0 ? 10 : 5), 0, 100); }
       S.coins += c; mm.coins = c; saveGame();
     }
@@ -4912,7 +4941,7 @@ function showCard(){
   if (finished && !P.paid && S.visit && !S.visit.ai) postVisitScore(tot, d);
   if (finished && !P.paid && S.visit && S.visit.chal && S.visit.chal.kind === 'cup' && S.visit.chal.mode === 'create' && !S.visit.chal.done) { cupRoundDone(null); }
   else if (finished && !P.paid && S.visit && S.visit.chal && S.visit.chal.mode === 'create' && !S.visit.chal.done) { sendChallenge(tot, d); $('roundText').textContent += ' Sending your challenge…'; }
-  if (finished && !P.paid) { P.paid = true; const bonus = 5 + (d < 0 ? 5 : 0); P.coins += bonus; S.coins += bonus; saveGame(); }
+  if (finished && !P.paid) { P.paid = true; const bonus = 1;   /* v114: 1 coin for finishing, no under-par bonus */ P.coins += bonus; S.coins += bonus; saveGame(); }
   if (P.coins) $('roundText').textContent += ` ${S.pro.name} earned ${P.coins} coin${P.coins === 1 ? '' : 's'} this round${finished ? ', including a round bonus' : ''}.`;
   if (finished && S.visit && !S.visit.ai && cloud.user && S.visit.owner !== cloud.user.uid) $('roundTable').insertAdjacentHTML('beforeend', rateHtml());
   $('roundBack').textContent = finished ? (S.visit ? 'Leave course' : 'Back to building') : 'Keep playing';
@@ -4955,7 +4984,7 @@ function fixMember(m){
 }
 const memberGolfer = m => ({ name:m.name, mid:m.id, country:m.country, type:m.type, skill:m.skill, at:m.at, patience:m.patience, spend:m.spend, color:m.shirt, pants:m.pants, skin:m.skin, hat:m.hatColor, hatStyle:m.hatStyle, bottoms:m.bottoms });
 const coinCost = v => Math.max(2, Math.round(2 + (v*100 - 50)/7));
-const LESSONS_PER_DAY = 3, LESSON_FEE = 40, LESSON_COINS = 4;
+const LESSONS_PER_DAY = 3, LESSON_FEE = 40, LESSON_COINS = 2;
 const busy = id => S.golfers.some(g => g.mid === id && !g.done);
 const nameOf = id => { const m = S.members.find(m => m.id === id); return m ? m.name : 'Former member'; };
 function taste(g, h, diff){
@@ -5549,9 +5578,9 @@ const RG_FOCUS = [
   { k:'pt', name:'Putting', max:36, tg:[5, 10, 18, 28], unit:'ft', putt:true, need:'putting' }
 ];
 const RG_LV = [
-  { name:'Bronze', icon:'🥉', need:12, k:1.35, wind:0, coins:4, xp:8 },
-  { name:'Silver', icon:'🥈', need:16, k:1, wind:7, coins:8, xp:14 },
-  { name:'Gold', icon:'🥇', need:20, k:.72, wind:13, coins:15, xp:22 }
+  { name:'Bronze', icon:'🥉', need:12, k:1.35, wind:0, coins:2, xp:8 },
+  { name:'Silver', icon:'🥈', need:16, k:1, wind:7, coins:4, xp:14 },
+  { name:'Gold', icon:'🥇', need:20, k:.72, wind:13, coins:8, xp:22 }
 ];
 let RG = null, RG3 = null, rgSel = 'dr';
 const rgOpen = () => !!RG3 && RG3.open;
@@ -5991,7 +6020,7 @@ function syncProFace(){
   if (!S.pro) return; const l = lookOf(S.pro); if (!l) return;
   const hs = { short:'short', spiky:'buzz', curly:'curly', long:'long', pony:'pony', bald:'bald' }[l.hair] || 'short';
   const beard = { none:'none', stubble:'stubble', mustache:'stache', goatee:'goatee', beard:'beard' }[l.face || 'none'] || 'none';
-  const glasses = { none:'none', round:'round', sun:'sun', sport:'sun' }[l.glasses || 'none'] || 'none';
+  const glasses = { none:'none', round:'round', sun:'sun', sport:'sun', aviator:'sun' }[l.glasses || 'none'] || 'none';
   S.pro.face = { ...(S.pro.face || {}), skin: LK_SKIN[l.skin] || LK_SKIN[1], hs, hair: LK_HAIR[l.hairC] || LK_HAIR[1], beard, glasses }; S.pro.skin = S.pro.face.skin;
 }
 function setFacePart(k, raw){
@@ -7173,31 +7202,32 @@ const MILES = [
 ];
 function checkMiles(){
   if (!S.active) return; store.miles = store.miles || {}; const got = [];
-  for (const [id, icon, name, , coins, test] of MILES) { if (store.miles[id]) continue; let ok = false; try { ok = test(); } catch(e) {} if (!ok) continue;
-    store.miles[id] = { day:S.day, lv:S.level, name: icon + ' ' + name }; S.coins += coins; S.prestige += .2; got.push(`${icon} ${name} (+${coins} 🪙)`); }
+  for (const [id, icon, name, , , test] of MILES) { if (store.miles[id]) continue; let ok = false; try { ok = test(); } catch(e) {} if (!ok) continue;
+    store.miles[id] = { day:S.day, lv:S.level, name: icon + ' ' + name }; S.prestige += .2; got.push(`${icon} ${name}`); }
   if (got.length) { toast(`🎖️ Milestone${got.length > 1 ? 's' : ''}: ${got.join(', ')}`, 4200); logNews && logNews(`🎖️ Milestone: ${got.join(', ')}`); saveStore(); }
 }
 function milesHtml(){
   const M = store.miles || {}, n = MILES.filter(m => M[m[0]]).length;
-  return `<h3 class="sec">🎖️ Milestones (${n} of ${MILES.length})</h3><div class="miles">` + MILES.map(([id, icon, name, desc, coins]) => { const m = M[id];
-    return `<div class="mile${m ? ' done' : ''}"><span class="mi1">${m ? icon : '🔒'}</span><span class="mi2"><b>${name}</b><span class="small muted">${m ? `Day ${m.day} · ${esc(LEVELS[m.lv] ? (m.lv === S.level ? (S.clubName || LEVELS[m.lv].name) : LEVELS[m.lv].name) : '')}` : `${desc} · +${coins} 🪙`}</span></span></div>`; }).join('') + `</div>`;
+  return `<h3 class="sec">🎖️ Milestones (${n} of ${MILES.length})</h3><div class="miles">` + MILES.map(([id, icon, name, desc]) => { const m = M[id];
+    return `<div class="mile${m ? ' done' : ''}"><span class="mi1">${m ? icon : '🔒'}</span><span class="mi2"><b>${name}</b><span class="small muted">${m ? `Day ${m.day} · ${esc(LEVELS[m.lv] ? (m.lv === S.level ? (S.clubName || LEVELS[m.lv].name) : LEVELS[m.lv].name) : '')}` : desc}</span></span></div>`; }).join('') + `</div>`;
 }
 
 // ---------- golfer creator in the game: edit any golfer's look ----------
 const LE_TABS = [
   ['hair','💇','Hair', [['short','✂️','Short'],['spiky','⚡','Spiky'],['curly','🌀','Curly'],['long','💁','Long'],['pony','🎀','Ponytail'],['bald','🥚','Bald']], 'hairC', 'hair'],
   ['face','🧔','Facial hair', [['none','🙂','None'],['stubble','🌑','Stubble'],['mustache','🥸','Mustache'],['goatee','🐐','Goatee'],['beard','🧔','Full beard']], null, null],
-  ['hat','🧢','Hat', [['cap','🧢','Cap'],['back','🔄','Backward'],['visor','🕶️','Visor'],['bucket','👒','Bucket'],['none','🚫','None']], 'hatC', 'cloth'],
-  ['shirt','👕','Shirt', [['polo','👕','Polo'],['stripe','🦓','Striped'],['vest','🧥','Sweater vest'],['zip','🤐','Quarter-zip']], 'shirtC', 'cloth'],
-  ['pants','👖','Bottoms', [['pants','👖','Pants'],['shorts','🩳','Shorts'],['skirt','👗','Skort']], 'pantsC', 'cloth'],
-  ['shoes','👟','Shoes', [['sneaker','👟','Sneakers'],['spikes','⛳','Spikes'],['boot','🥾','Boots']], 'shoesC', 'cloth'],
-  ['glasses','👓','Glasses', [['none','🚫','None'],['round','👓','Round'],['sun','🕶️','Sunglasses'],['sport','🥽','Sport']], null, null],
-  ['bag','🎒','Bag', [['stand','🦵','Stand bag'],['cart','🛒','Cart bag'],['tour','🏆','Tour bag'],['pencil','✏️','Pencil bag']], 'bagC', 'cloth'],
+  ['hat','🧢','Hat', [['cap','🧢','Cap'],['back','🔄','Backward'],['visor','🕶️','Visor'],['bucket','👒','Bucket'],['flat','🧢','Flat cap'],['beanie','🧶','Pom beanie'],['straw','👒','Straw fedora'],['tam','🏴','Tam'],['none','🚫','None']], 'hatC', 'cloth'],
+  ['shirt','👕','Shirt', [['polo','👕','Polo'],['stripe','🦓','Striped'],['vest','🧥','Sweater vest'],['zip','🤐','Quarter-zip'],['sweater','🧶','Crew sweater'],['rain','🌧️','Rain jacket'],['argyle','🔷','Argyle sweater'],['island','🌺','Island print'],['champ','🏆','Champion’s jacket']], 'shirtC', 'cloth'],
+  ['pants','👖','Bottoms', [['pants','👖','Pants'],['shorts','🩳','Shorts'],['skirt','👗','Skort'],['plaid','🟥','Plaid pants'],['knickers','🧦','Knickers']], 'pantsC', 'cloth'],
+  ['shoes','👟','Shoes', [['sneaker','👟','Sneakers'],['spikes','⛳','Spikes'],['boot','🥾','Boots'],['saddle','👞','Saddle shoes']], 'shoesC', 'cloth'],
+  ['glasses','👓','Glasses', [['none','🚫','None'],['round','👓','Round'],['sun','🕶️','Sunglasses'],['sport','🥽','Sport'],['aviator','🕶️','Aviators']], null, null],
+  ['bag','🎒','Bag', [['stand','🦵','Stand bag'],['cart','🛒','Cart bag'],['tour','🏆','Tour bag'],['pencil','✏️','Pencil bag'],['staff','🏆','Staff bag']], 'bagC', 'cloth'],
+  ['covers','🧸','Headcovers', [['std','⚪','Classic'],['tiger','🐯','Tiger'],['plaid','🟥','Plaid'],['pom','🧶','Knit pom'],['trophy','🏆','Gold trophy']], null, null],
   ['body','🧍','Body', [], null, null],
   ['skin','🖐️','Skin', [], 'skin', 'skin'],
   ['logo','🛡️','Club logo', [], null, null]
 ];
-const LE_GI = { hair:'hair', face:'beard', hat:'cap', shirt:'shirt', pants:'pants', shoes:'shoe', glasses:'glasses', bag:'bag', body:'body', skin:'skin', logo:'shield' };
+const LE_GI = { hair:'hair', face:'beard', hat:'cap', shirt:'shirt', pants:'pants', shoes:'shoe', glasses:'glasses', bag:'bag', covers:'bag', body:'body', skin:'skin', logo:'shield' };
 const LE = { target:null, look:null, tab:'hat', name:'', note:'', r:null, scene:null, cam:null, G:null, yaw:.45, drag:null, raf:0 };
 const lePal = k => k === 'hair' ? LK_HAIR : k === 'skin' ? LK_SKIN : LK_CLOTH;
 // who to edit for a golfer on the course: their member record, the pro, their tour/college record, or the guest themself
@@ -7233,12 +7263,15 @@ function leBuild(){
 function leRender(){
   const l = LE.look, T = LE_TABS.find(t => t[0] === LE.tab), c = clubLogo();
   $('leTabs').innerHTML = LE_TABS.map(([k, ic, n]) => `<button class="${LE.tab === k ? 'on' : ''}" data-let="${k}" aria-label="${n}" title="${n}">${gi(LE_GI[k] || 'brush')}<small>${n === 'Facial hair' ? 'Face' : n === 'Club logo' ? 'Logo' : n}</small></button>`).join('');
-  $('leOpts').innerHTML = T[3].map(([v, ic, n]) => `<button class="${(l[LE.tab] || (LE.tab === 'face' || LE.tab === 'glasses' ? 'none' : '')) === v ? 'on' : ''}" data-leo="${v}">${n}</button>`).join('');
+  $('leOpts').innerHTML = T[3].map(([v, ic, n]) => { const it = shopLook(LE.tab, v), lock = it && !lookOwned(it);
+    return `<button class="${(l[LE.tab] || (LE.tab === 'face' || LE.tab === 'glasses' ? 'none' : LE.tab === 'covers' ? 'std' : '')) === v ? 'on' : ''}${lock ? ' locked' : ''}" data-leo="${v}">${lock ? '🔒 ' : ''}${n}${lock ? `<small>${it.win ? '🏆 win to unlock' : '🪙' + it.price}</small>` : ''}</button>`; }).join('');
   const swatch = (key, pal, label) => `<div class="le-swl">${label}</div><div class="le-sw">` + pal.map((h, i) => `<button class="${(l[key] ?? -1) === i ? 'on' : ''}" style="background:${h}" data-les="${key}" data-i="${i}" aria-label="${label} ${i + 1}"></button>`).join('') + `</div>`;
   let sw = '';
   if (T[4]) sw += swatch(T[4], lePal(T[5]), LE.tab === 'skin' ? 'Skin tone' : LE.tab === 'shirt' ? 'Main color' : 'Color');
   if (LE.tab === 'shirt') sw += swatch('shirtC2', LK_CLOTH, 'Second color (stripes, vest, collar)');
-  if (LE.tab === 'bag') sw += swatch('bagC2', LK_CLOTH, 'Trim and headcovers');
+  if (LE.tab === 'bag' || LE.tab === 'covers') sw += swatch('bagC2', LK_CLOTH, 'Trim and headcovers');
+  if (LE.tab === 'pants') sw += swatch('pantsC2', LK_CLOTH, 'Second color (plaid, knicker socks)');
+  if (T[3].some(([v]) => { const it = shopLook(LE.tab, v); return it && !lookOwned(it); })) sw += `<p class="small muted" style="margin:8px 0 0">🔒 Items unlock in Club → Pro → Pro shop.</p>`;
   if (LE.tab === 'body') sw += `<div class="le-swl">Height</div><div class="le-row">` + [['short','Short'],['avg','Average'],['tall','Tall']].map(([v, n]) => `<button class="chip${(l.height || 'avg') === v ? ' on' : ''}" data-leb="height:${v}">${n}</button>`).join('') + `</div><div class="le-swl">Build</div><div class="le-row">` + [['slim','Slim'],['avg','Average'],['stocky','Stocky']].map(([v, n]) => `<button class="chip${(l.build || 'avg') === v ? ' on' : ''}" data-leb="build:${v}">${n}</button>`).join('') + `</div>`;
   if (LE.tab === 'logo') {
     $('leOpts').innerHTML = EMBLEMS.map(([v, ic, n]) => `<button class="${c.emblem === v ? 'on' : ''}" data-lee="${v}"><span>${ic}</span>${n}</button>`).join('');
@@ -7253,7 +7286,7 @@ function leRender(){
 $('leSide').addEventListener('click', e => {
   const l = LE.look, b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.let) { LE.tab = d.let; leRender(); return; }
-  if (d.leo) l[LE.tab] = d.leo; else if (d.les) l[d.les] = +d.i; else if (d.leb) { const [k, v] = d.leb.split(':'); l[k] = v; }
+  if (d.leo) { const it = shopLook(LE.tab, d.leo); if (it && !lookOwned(it)) { toast(it.win ? `🏆 ${it.name}: ${it.note}.` : `🔒 ${it.name} is in the Pro shop for 🪙${it.price} (Club → Pro).`, 3200); return; } l[LE.tab] = d.leo; } else if (d.les) l[d.les] = +d.i; else if (d.leb) { const [k, v] = d.leb.split(':'); l[k] = v; }
   else if (d.lew) l[d.lew] = !l[d.lew]; else if (d.lee) clubLogo().emblem = d.lee; else if (d.lec) clubLogo()[d.lec] = +d.i; else return;
   leBuild(); leRender();
 });
@@ -7805,7 +7838,7 @@ function yardageHtml(){
   const p = S.pro, bag = bagList(p.bag && p.bag.length === BAG_N ? p.bag : DEF_BAG), yb = p.yb || {};
   let h = `<h3 class="sec">📒 Yardage book</h3><p class="small muted">Full swing from the fairway. Distances grow as Driving goes up; the spread shrinks as accuracy, iron play and chipping improve. "Yours" is the average of real full swings in Play round.</p>`;
   h += `<table class="ybook"><thead><tr><th>Club</th><th>Carry</th><th>Total</th><th>±</th><th>Yours</th><th></th></tr></thead><tbody>`;
-  h += bag.map(c => { const b = clubBook(c), r = yb[c.name], on = bagSel === c.name;
+  h += bag.map(c => { const b = clubBook(gearOf(c)), r = yb[c.name], on = bagSel === c.name;
     return `<tr class="${on ? 'on' : ''}"><td><b>${esc(c.name)}</b>${c.tee ? ' <span class="small muted">tee only</span>' : ''}</td><td>${b.carry}</td><td>${b.total}</td><td>${b.spread}</td><td>${r && r.n >= 3 ? Math.round(r.sum/r.n) + `<span class="small muted"> (${r.n})</span>` : '<span class="small muted">–</span>'}</td><td><button class="btn alt sm" data-bagsel="${esc(c.name)}">${on ? 'Cancel' : 'Swap'}</button></td></tr>`; }).join('');
   h += `<tr><td><b>Putter</b></td><td colspan="5" class="small muted">Always in the bag</td></tr></tbody></table>`;
   if (bagSel) { const out = CLUB_CAT.filter(c => !bag.includes(c)), gap = c => { const near = bag.filter(b => b.name !== bagSel).map(b => Math.abs(b.f - c.f)).sort((a, b) => a - b)[0]; return near < .02 ? ' · close to another club' : ''; };
@@ -7820,6 +7853,85 @@ function bagClick(e){
     if (i >= 0 && !cur.includes(b.dataset.bagput)) { cur[i] = b.dataset.bagput; p.bag = bagList(cur).map(c => c.name); applyBag(); saveGame(); toast(`${b.dataset.bagput} is in the bag. ${bagSel} is out.`); }
     bagSel = null; }
   const sc = $('prof').querySelector('.card'), y = sc.scrollTop; renderProfile(); sc.scrollTop = y; return true;
+}
+// ---------- pro shop (v112) ----------
+// Coins buy clothes and gear for your pro. Gear changes the club, never the pro's skills, and only by 1-3%.
+const GEAR_SLOTS = [['driver', 'Driver'], ['woods', 'Woods & hybrids'], ['irons', 'Irons'], ['wedges', 'Wedges'], ['putter', 'Putter'], ['ball', 'Ball']];
+const PRO_GEAR = [
+  { id:'drv-forg', slot:'driver', name:'Forgiving driver', price:90, fx:{ sw:1.03, e:.98, f:.99 }, txt:'Sweet spot 3% bigger, misses 2% straighter, 1% shorter.' },
+  { id:'drv-tour', slot:'driver', name:'Tour driver', price:130, fx:{ f:1.02, sw:.98 }, txt:'2% longer, sweet spot 2% smaller.' },
+  { id:'wd-easy', slot:'woods', name:'Easy-launch woods', price:80, fx:{ rough:1.03, e:.98 }, txt:'3% better out of the rough, 2% straighter.' },
+  { id:'ir-cav', slot:'irons', name:'Cavity-back irons', price:100, fx:{ sw:1.03, e:.98 }, txt:'Sweet spot 3% bigger, 2% straighter.' },
+  { id:'ir-forged', slot:'irons', name:'Forged irons', price:120, fx:{ f:1.01, roll:.92 }, txt:'1% longer, and they stop a little quicker on the green.' },
+  { id:'wg-spin', slot:'wedges', name:'Spin wedges', price:80, fx:{ roll:.88, e:.98 }, txt:'Less roll-out, 2% straighter.' },
+  { id:'pt-mallet', slot:'putter', name:'Mallet putter', price:90, putt:{ aim:.97 }, txt:'Putts start 3% closer to your line.' },
+  { id:'pt-blade', slot:'putter', name:'Milled blade putter', price:110, putt:{ pace:.97 }, txt:'Pace 3% more consistent.' },
+  { id:'ball-dist', slot:'ball', name:'Distance ball', price:40, fx:{ f:1.01, roll:1.04 }, txt:'1% longer with a little more roll.' },
+  { id:'ball-tour', slot:'ball', name:'Tour ball', price:60, fx:{ roll:.9 }, only:['iron', 'wedge'], txt:'Irons and wedges roll out a little less.' }
+];
+const SHOP_LOOKS = [
+  { id:'hat-straw', tab:'hat', v:'straw', name:'Straw fedora', price:30 },
+  { id:'hat-tam', tab:'hat', v:'tam', name:'Tam (Scottish cap)', price:40 },
+  { id:'sh-argyle', tab:'shirt', v:'argyle', name:'Argyle sweater', price:35 },
+  { id:'sh-island', tab:'shirt', v:'island', name:'Island print polo', price:30 },
+  { id:'pt-plaid', tab:'pants', v:'plaid', name:'Plaid pants', price:30 },
+  { id:'pt-knick', tab:'pants', v:'knickers', name:'Knickers & long socks', price:45 },
+  { id:'sho-saddle', tab:'shoes', v:'saddle', name:'Saddle shoes', price:20 },
+  { id:'bag-staff', tab:'bag', v:'staff', name:'Staff bag', price:40 },
+  { id:'hc-tiger', tab:'covers', v:'tiger', name:'Tiger headcovers', price:25 },
+  { id:'hc-plaid', tab:'covers', v:'plaid', name:'Plaid headcovers', price:20 },
+  { id:'hc-pom', tab:'covers', v:'pom', name:'Knit pom headcovers', price:20 },
+  { id:'sh-champ', tab:'shirt', v:'champ', name:'Champion’s jacket', win:'major', note:'win a major with your pro' },
+  { id:'hc-trophy', tab:'covers', v:'trophy', name:'Gold trophy headcovers', win:'any', note:'win any event with your pro' }
+];
+const SHOP_TABS = [['gear', 'Gear'], ['clothes', 'Clothes'], ['bag', 'Bag & covers']];
+let shopTab = 'gear';
+const shopLook = (tab, v) => SHOP_LOOKS.find(x => x.tab === tab && x.v === v);
+const lookOwned = it => !!(S.pro && S.pro.owned && S.pro.owned[it.id]);
+function gearItem(slot, id){ const g = (S.pro && S.pro.gear) || {}; id = id ?? g[slot]; return id ? PRO_GEAR.find(x => x.id === id && x.slot === slot && S.pro.owned && S.pro.owned[x.id]) : null; }
+function gearOf(c){
+  if (!c || c.putter) return c;
+  const m = { f:1, e:1, sw:1, roll:1, rough:1 }, mul = it => { if (it && it.fx) for (const k in it.fx) m[k] *= it.fx[k]; };
+  mul(gearItem(c.tee ? 'driver' : c.kind === 'wood' || c.kind === 'hybrid' ? 'woods' : c.kind === 'iron' ? 'irons' : 'wedges'));
+  const ball = gearItem('ball'); if (ball && (!ball.only || ball.only.includes(c.kind))) mul(ball);
+  for (const k of ['f', 'e', 'sw', 'rough']) m[k] = clamp(m[k], .97, 1.03);   // gear never adds up to more than 3%
+  if (m.f === 1 && m.e === 1 && m.sw === 1 && m.roll === 1 && m.rough === 1) return c;
+  return { ...c, f:c.f*m.f, e:c.e*m.e, sw:c.sw*m.sw, roll:c.roll*m.roll, rough: c.rough >= 1 ? c.rough : Math.min(.995, c.rough*m.rough) };
+}
+function refreshProLook(){ syncProFace(); for (const g of S.golfers) g.lookR = null; for (const id of [...people.keys()]) dropPerson(id); }
+function proShopHtml(){
+  const p = S.pro, o = p.owned || {}, g = p.gear || {}, c = S.coins || 0;
+  const row = (icon, name, sub, btn) => `<div class="shoprow"><span class="shopic">${icon}</span><span class="shopnm"><b>${name}</b><span class="small muted">${sub}</span></span><div class="group">${btn}</div></div>`;
+  const buyBtn = it => `<button class="btn sm" data-shopbuy="${it.id}" ${c >= it.price ? '' : 'disabled'}>🪙${it.price}</button>`;
+  let h = `<h3 class="sec">🛍️ Pro shop <span class="small muted">· you have 🪙${c}</span></h3><p class="small muted">Coins are earned slowly: birdies and better, round bonuses, event finishes, member matches, lessons and range medals. Gear changes the club by 1–3% (3% at most, even combined), never your skills. Clothes unlock for everyone in your Golfer Creator.</p>`;
+  h += `<div class="sortrow">${SHOP_TABS.map(([k, n]) => `<button class="chip${shopTab === k ? ' on' : ''}" data-shoptab="${k}">${n}</button>`).join('')}</div>`;
+  if (shopTab === 'gear') for (const [slot, sn] of GEAR_SLOTS) {
+    const cur = gearItem(slot);
+    h += `<p class="small" style="margin:10px 0 0"><b>${sn}</b> · <span class="muted">${cur ? 'Using ' + esc(cur.name) : 'Stock'}</span></p>`;
+    for (const it of PRO_GEAR.filter(x => x.slot === slot)) { const on = cur === it;
+      h += row(on ? '✅' : '🏌️', esc(it.name), it.txt, !o[it.id] ? buyBtn(it) : `<button class="btn ${on ? '' : 'alt '}sm" data-shopuse="${it.id}">${on ? 'In the bag' : 'Use'}</button>`); }
+  } else {
+    const list = SHOP_LOOKS.filter(it => shopTab === 'bag' ? it.tab === 'bag' || it.tab === 'covers' : it.tab !== 'bag' && it.tab !== 'covers'), l = lookOf(p);
+    for (const it of list) { const wearing = (l[it.tab] || (it.tab === 'covers' ? 'std' : '')) === it.v;
+      h += row(it.win ? '🏆' : '👕', esc(it.name), it.win ? (o[it.id] ? 'Earned!' : 'Can’t be bought: ' + it.note + '.') : o[it.id] ? 'Owned' : 'Unlocks for your whole club',
+        o[it.id] ? `<button class="btn ${wearing ? '' : 'alt '}sm" data-shopwear="${it.id}">${wearing ? 'Wearing' : 'Wear'}</button>` : it.win ? '<span class="small muted">🔒</span>' : buyBtn(it)); }
+    h += `<div class="btns"><button class="btn alt" data-lookpro="1">🎨 Open Golfer Creator</button></div><p class="small muted">Free new styles too: flat cap, pom beanie, crew sweater, rain jacket and aviators.</p>`;
+  }
+  return h;
+}
+function shopClick(e){
+  const b = e.target.closest('[data-shopbuy],[data-shopuse],[data-shopwear],[data-shoptab]'); if (!b) return false;
+  const p = S.pro; p.owned = p.owned || {}; p.gear = p.gear || {}; const d = b.dataset;
+  if (d.shoptab) shopTab = d.shoptab;
+  else if (d.shopbuy) { const it = PRO_GEAR.find(x => x.id === d.shopbuy) || SHOP_LOOKS.find(x => x.id === d.shopbuy);
+    if (!it || it.win || p.owned[it.id] || (S.coins || 0) < it.price) return true;
+    S.coins -= it.price; p.owned[it.id] = true;
+    if (it.slot) { p.gear[it.slot] = it.id; applyBag(); toast(`🛍️ ${it.name} is in the bag.`); }
+    else { lookOf(p)[it.tab] = it.v; refreshProLook(); toast(`🛍️ ${p.name} is wearing the ${it.name}.`); } }
+  else if (d.shopuse) { const it = PRO_GEAR.find(x => x.id === d.shopuse); if (!it || !p.owned[it.id]) return true; p.gear[it.slot] = p.gear[it.slot] === it.id ? null : it.id; applyBag(); toast(p.gear[it.slot] ? `${it.name} is in the bag.` : `Back to the stock ${it.slot}.`); }
+  else if (d.shopwear) { const it = SHOP_LOOKS.find(x => x.id === d.shopwear); if (!it || !p.owned[it.id]) return true; const l = lookOf(p);
+    l[it.tab] = l[it.tab] === it.v ? (it.tab === 'covers' ? 'std' : autoLook(p.name)[it.tab]) : it.v; refreshProLook(); }
+  saveGame(); updateHUD(); const sc = $('club').querySelector('.card'), y = sc ? sc.scrollTop : 0; renderClub(); if (sc) sc.scrollTop = y; return true;
 }
 function fixPro(p){
   p = Object.assign({ name:'Your Club Pro', country:'', shirt:'#1f5c35', pants:'#d9cfb4', skin:SKIN[0], hatStyle:'cap', hatColor:'#1f5c35', bottoms:'pants', starts:0, wins:0, top10:0, earnings:0, log:[] }, p || {});
@@ -7837,6 +7949,7 @@ function fixPro(p){
     const after = Math.round(avgSkill({ at:p.at })*100);
     if (typeof S !== 'undefined') S._rescaleNote = `New skill scale: ${p.name} went from ${before} to ${after} overall (with a veteran bonus for past work). From now on skills only grow by playing and practicing.`;
   }
+  p.owned = p.owned || {}; p.gear = p.gear || {};
   p.skill = avgSkill(p); return p;
 }
 const proGolfer = () => ({ name:S.pro.name, country:S.pro.country, skill:avgSkill(S.pro), at:S.pro.at, color:S.pro.shirt, pants:S.pro.pants, skin:S.pro.skin, hat:S.pro.hatColor, hatStyle:S.pro.hatStyle, bottoms:S.pro.bottoms, isPro:true });
@@ -7998,10 +8111,12 @@ function finishEvent(){
     const SHARE = [.18,.11,.07,.05,.04,.035,.03,.025,.02,.018], prize = r.cut ? 0 : Math.round((t.purse || 0)*(SHARE[pos-1] || 0)), P = S.pro;
     P.starts++; if (pos === 1) P.wins++; if (pos <= 10) P.top10++; P.earnings += prize;
     if (prize) { S.money += prize; book('prize', prize); }
-    const coins = r.cut ? 3 : pos === 1 ? 40 : pos === 2 ? 25 : pos === 3 ? 20 : pos <= 10 ? 12 : 5; S.coins += coins;
+    const coins = r.cut ? 0 : pos === 1 ? 25 : pos === 2 ? 10 : pos === 3 ? 5 : 2; S.coins += coins;
     const place = r.cut ? 'MC' : (tied ? 'T' : '') + ord(pos);
-    P.log.unshift({ day:S.day, name:ev.name, place, score:toParStr(r.toPar), prize }); if (P.log.length > 15) P.log.pop();
-    proTxt = r.cut ? ` Your pro ${P.name} missed the cut at ${toParStr(r.toPar)} and earned ${coins} coins.` : ` Your pro ${P.name} finished ${place} at ${toParStr(r.toPar)}${prize ? `, won ${fmt(prize)} for the club` : ''} and earned ${coins} coins.`;
+    P.log.unshift({ day:S.day, name:ev.name, place, score:toParStr(r.toPar), prize });
+    const got = []; if (!r.cut && pos === 1) { P.owned = P.owned || {}; if (!P.owned['hc-trophy']) { P.owned['hc-trophy'] = true; got.push('the Gold trophy headcovers'); }
+      if (t.tier === 'major' && (!t.tour || (store.tour && store.tour.tier === 2)) && !P.owned['sh-champ']) { P.owned['sh-champ'] = true; got.push('the Champion’s jacket'); } } if (P.log.length > 15) P.log.pop();
+    proTxt = r.cut ? ` Your pro ${P.name} missed the cut at ${toParStr(r.toPar)}.` : ` Your pro ${P.name} finished ${place} at ${toParStr(r.toPar)}${prize ? `, won ${fmt(prize)} for the club` : ''} and earned ${coins} coin${coins === 1 ? '' : 's'}.` + (got.length ? ` 🏆 Unlocked ${got.join(' and ')} (Pro shop).` : '');
   }
   S.history.unshift({ name:ev.name, day:S.day, winner:win.p.name, country:win.ps.length === 1 ? win.p.country : undefined, score:toParStr(win.toPar), total:win.tot });
   if (S.history.length > 30) S.history.pop();
@@ -8096,6 +8211,7 @@ function renderClub(){
     h += `</details>`;
   } else if (clubTab === 'pro') {
     h += `<button class="mcard" data-act="profile" data-mid="pro"><span class="mavf">${proFace(44)}${S.pro.country ? `<span class="fflag">${flagTxt(S.pro.country)}</span>` : ''}</span><span class="mi"><b>${esc(S.pro.name)}</b><span class="small muted">Your club pro: ${S.pro.starts} start${S.pro.starts === 1 ? '' : 's'}, ${S.pro.wins} win${S.pro.wins === 1 ? '' : 's'}, ${fmt(S.pro.earnings)} won</span></span><span class="chev" aria-hidden="true">›</span></button>`;
+    h += proShopHtml();
     const ls = S.lessonSetup || (S.lessonSetup = { mid:(S.members[0] || {}).id, k:'dr' });
     if (!S.members.find(m => m.id === ls.mid) && S.members.length) ls.mid = S.members[0].id;
     h += `<h3 class="sec">Pro lessons <span class="small muted">(${S.lessonsLeft} of ${LESSONS_PER_DAY} left today)</span></h3>`;
@@ -8217,6 +8333,7 @@ $('pcardBody').addEventListener('click', e => {
   if (dl) { const p = ensureRoster().find(x => x.id === dl.dataset.rpdel); if (p && confirm(`Remove ${p.name} from the tour? They won’t play in your events anymore.`)) { p.gone = true; saveStore(); $('pcard').classList.add('hidden'); toast(`${p.name} has left the tour.`); renderClub(); } }
 });
 $('clubBody').addEventListener('click', e => { if (e.target.closest('[data-courses]')) { closeClub(); openCourses(); } if (e.target.closest('[data-report]')) { openReport(!S.reportNew); renderClub(); } });
+$('clubBody').addEventListener('click', e => { shopClick(e); });
 $('clubBody').addEventListener('click', e => { const db = e.target.closest('[data-cdiff]'); if (!db) return; S.diff = db.dataset.cdiff; saveGame(); toast(`${diffOf().icon} ${diffOf().name} difficulty.`); const card = $('club').querySelector('.card'), st = card ? card.scrollTop : 0; renderClub(); if (card) card.scrollTop = st; });
 $('clubBody').addEventListener('click', e => { const fb = e.target.closest('[data-feeadj]'); if (!fb) return; const k = fb.dataset.feeadj; ensureFees(); S[k] = clamp((S[k] || S.fee) + +fb.dataset.d, 5, 300); updateHUD(); const card = $('club').querySelector('.card'), st = card ? card.scrollTop : 0; renderClub(); if (card) card.scrollTop = st; });
 $('clubBody').addEventListener('click', e => { const ch = e.target.closest('[data-challenge]'); if (ch) { challengeMember(+ch.dataset.challenge); } });
