@@ -866,6 +866,8 @@ h3.sec .gi{width:26px;height:26px}
 .pushcard .chips{margin-top:8px}.okc{color:#2fa84f;font-weight:700}
 
 #onlineBody .tabs{overflow-x:auto;scrollbar-width:none}#onlineBody .tabs::-webkit-scrollbar{display:none}
+/* v122: on a desktop (mouse) the tab rows wrap onto a second line instead of hiding tabs off the edge */
+@media (pointer:fine), (min-width:760px){ #club .tabs, #onlineBody .tabs, #sc .tabs{flex-wrap:wrap;overflow-x:visible} #club .tabs button, #onlineBody .tabs button{flex:0 1 auto} }
 .teamhead{display:flex;gap:12px;align-items:center;background:var(--chip);border-radius:16px;padding:10px 12px;margin:0 0 8px}
 .teamhead .tname{font-size:1.15rem;display:block}.teamhead small{color:var(--muted);font-size:.76rem}
 .unirow{margin:8px 0 2px}.swatches{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
@@ -1799,7 +1801,7 @@ function recompute(){
   if (!S.holes.length) { S.course = { stars:0, avgQ:0 }; return; }
   const r = courseRatings(), avgQ = r.design;
   let tot = 0; for (const k in RATING_W) tot += r[k]*RATING_W[k];
-  const raw = clamp(tot/2 + Math.min(.3, new Set(S.facilities.map(f => f.type)).size*.05) - clubGapPenalty(), 0, 5), stars = Math.min(raw, beautyCap(r.beauty));
+  const raw = clamp(5*Math.pow(clamp(tot, 0, 10)/10, 1.2) + Math.min(.3, new Set(S.facilities.map(f => f.type)).size*.05) - clubGapPenalty(), 0, 5), stars = Math.min(raw, beautyCap(r.beauty), memberCapStars(r.memberMood));
   S.course = { stars, avgQ, r, raw };
 }
 
@@ -3038,7 +3040,7 @@ function draw(now){
   if (S.mode === 'build' && S.tray && S.cursor && S.cursor.x >= 0 && S.cursor.y >= 0 && S.cursor.x < COLS && S.cursor.y < ROWS) {
     const tl = TOOLS[S.tool], F = tl && tl.fac ? FACS[tl.fac] : null;
     let x0 = S.cursor.x, y0 = S.cursor.y, w = 1, h2 = 1;
-    if (F) { w = F.w; h2 = F.h; x0 -= Math.floor((w-1)/2); y0 -= Math.floor((h2-1)/2); } else if (S.brush === 3 && !['hole','dogleg'].includes(S.tool)) { x0 -= 1; y0 -= 1; w = h2 = 3; }
+    if (F) { w = F.w; h2 = F.h; x0 -= Math.floor((w-1)/2); y0 -= Math.floor((h2-1)/2); } else if ((S.brush || 1) > 1 && !['hole','dogleg'].includes(S.tool) && !(tl && tl.thin)) { const rr = Math.floor((S.brush - 1)/2); x0 -= rr; y0 -= rr; w = h2 = 2*rr + 1; }
     ctx.beginPath(); const pts = [[x0,y0],[x0+w,y0],[x0+w,y0+h2],[x0,y0+h2]];
     pts.forEach(([px2,py2], k) => { const q = proj(px2, py2, heightAt(clamp(px2,0,COLS-.01), clamp(py2,0,ROWS-.01)) + .03); if (k) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }); ctx.closePath();
     ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
@@ -3385,7 +3387,7 @@ function swing(g){
   const h = S.holes[g.hole]; if (!h) return goHome(g);
   if (!g.strokes) { g.teeT = S.clock; g.teeH = g.hole; }
   if (!g.strokes && !g.ep) { h.teeWear = Math.min(100, (h.teeWear || 0) + .4/teeSizeK(h)*(1 - (h.teeWear || 0)/100));   /* v109: wear slows as a tee gets worn, so busy days level off */ if (h.teeWear > 60 && Math.random() < .05 + .25*(h.teeWear - 60)/40) { say(g, 'These tee boxes are torn up.'); g.sat -= 1.5; } }
-  const px = h.pin.x+.5, py = h.pin.y+.5, lie = lieAt(g.bx, g.by), d = Math.hypot(px-g.bx, py-g.by);
+  const px = h.pin.x+.5, py = h.pin.y+.5, lie = !g.strokes ? T.TEE : lieAt(g.bx, g.by), d = Math.hypot(px-g.bx, py-g.by);   // v122: tee shots from a clean lie
   const putting = lie === T.GREEN || (d < 1.1 && !isBunker(lie) && lie !== T.WATER && lie !== T.TREES && lie !== T.DEEP && lie !== T.FESCUE);
   const res = putting ? putt(g, px, py, d) : fullShot(g, px, py, d, lie);
   g.fl = { fx:g.bx, fy:g.by, tx:res.x, ty:res.y, t:0, T: putting ? .85 + Math.min(d,2)*.35 : 1.1 + res.len*.08, apex: putting ? 0 : Math.min(2.4, .4 + res.len*.13), res };
@@ -3948,7 +3950,8 @@ const RATING_CATS = [
   ['satisfaction','Golfer happiness','See what each type of golfer thinks in Club → Club, and add facilities.']
 ];
 const RATING_W = { design:.22, challenge:.1, beauty:.15, variety:.1, fairness:.1, greens:.1, condition:.1, pace:.05, satisfaction:.08 };
-const beautyCap = b => 2 + b*.4;   // v117: a bare course can't be a 5-star course (beauty 5 → 4★ max, 7.5 → 5★)
+const beautyCap = b => 2 + b*.4;
+const memberCapStars = mm => mm == null ? 5 : mm < 35 ? 3.5 : mm < 50 ? 4.2 : 5;   // v122: unhappy members hold the rating down   // v117: a bare course can't be a 5-star course (beauty 5 → 4★ max, 7.5 → 5★)
 function courseRatings(){
   const H = S.holes, n = H.length || 1, avg = f => H.reduce((a,h) => a + f(h), 0)/n;
   const r = {};
@@ -3975,7 +3978,8 @@ function courseRatings(){
   r.condition = condScore()/10;
   const spH = S.paceLog && S.paceLog.length ? S.paceLog.reduce((a,b) => a+b, 0)/S.paceLog.length : 19.5;
   r.paceMin = Math.round(spH*18*.72); r.pace = clamp(10 - (spH - 19)*.37, 0, 10);
-  r.satisfaction = (S.recent.length ? S.recent.reduce((a,b) => a+b, 0)/S.recent.length : 50)/10;
+  { const pub = S.recent.length ? S.recent.reduce((a,b) => a+b, 0)/S.recent.length : 50, mm = S.members.length >= 4 ? S.members.reduce((a, m) => a + m.sat, 0)/S.members.length : null;
+    r.memberMood = mm; r.satisfaction = (mm == null ? pub : pub*.6 + mm*.4)/10; }   // v122: members' mood counts too
   return r;
 }
 function openRating(){
@@ -3985,6 +3989,7 @@ function openRating(){
   const weakest = RATING_CATS.filter(([k]) => S.holes.length).slice().sort((a,b) => r[a[0]] - r[b[0]]).slice(0, 2);
   const tip = k => k === 'challenge' ? (r.overPar < .8 ? 'Too easy: add bunkers and water near landing areas.' : 'Too hard: widen fairways and pull hazards back from landing areas.') : RATING_CATS.find(c => c[0] === k)[2];
   let h = `<p class="small muted">Your star rating blends these scores. Hole design counts the most. Better ratings bring more golfers, members and tournament invitations.</p>`;
+  if (S.course.r && S.course.r.memberMood != null && memberCapStars(S.course.r.memberMood) < 5 && S.course.raw > memberCapStars(S.course.r.memberMood)) h += `<div style="background:rgba(226,72,61,.12);border:1px solid rgba(226,72,61,.45);border-radius:12px;padding:10px;margin:6px 0"><b>😠 Unhappy members are holding you to ★ ${memberCapStars(S.course.r.memberMood).toFixed(1)}</b> (member mood ${Math.round(S.course.r.memberMood)}/100). Give them what they expect: restrooms, benches, food and drinks. ${fixBtn('members')}</div>`;
   if (S.course.raw != null && S.course.raw > st + .05) h += `<div style="background:rgba(232,185,58,.16);border:1px solid rgba(232,185,58,.5);border-radius:12px;padding:10px;margin:6px 0"><b>🌸 Beauty is holding you to ★ ${st.toFixed(1)}</b> (you'd be ★ ${S.course.raw.toFixed(1)}). A course needs beauty ${((Math.min(5, S.course.raw) - 2)/.4).toFixed(1)} for that. Plant flowers and shrubs by tees and greens and put benches by the tees. ${fixBtn('paint:flowers')} ${fixBtn('build:f_bench')}</div>`;
   if (!S.holes.length) h += `<p class="muted">Build a hole to get rated.</p>`;
   else h += RATING_CATS.map(([k, label]) => { const v = r[k];
@@ -3996,6 +4001,7 @@ function openRating(){
   const hb = $('happyBtn'); if (hb) hb.onclick = () => { $('rating').classList.add('hidden'); openScores(); scView = { mode:'fb' }; renderScores(); };
 }
 $('ratingClose').addEventListener('click', () => $('rating').classList.add('hidden'));
+document.addEventListener('wheel', e => { const t = e.target.closest && e.target.closest('.tabs'); if (!t || t.scrollWidth <= t.clientWidth + 2 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; t.scrollLeft += e.deltaY; e.preventDefault(); }, { passive:false });   // v122: mouse wheel scrolls a tab row
 $('stars').addEventListener('click', openRating);
 $('crewChip').addEventListener('click', () => openClub('staff'));
 $('showRating').addEventListener('click', () => { $('goals').classList.add('hidden'); openRating(); });
@@ -4506,7 +4512,7 @@ function smoothE(src, x, y){ let s = 0, n = 0; for (let dy=-1; dy<=1; dy++) for 
 function paintAt(tx, ty){
   if (S.event) { if (!warnedCash) { toast('The course is locked while an event is on'); warnedCash = true; } return; }
   const tool = TOOLS[S.tool], cells = [];
-  const r = S.brush === 3 && !tool.thin ? 1 : 0;
+  const r = !tool.thin ? Math.floor(((S.brush || 1) - 1)/2) : 0;   // v122: brushes 1×1, 3×3, 5×5, 7×7
   for (let dy=-r; dy<=r; dy++) for (let dx=-r; dx<=r; dx++) if (ownedAt(tx+dx, ty+dy)) cells.push([tx+dx, ty+dy]);
   if (!cells.length) return notOwned();
   let changed = false;
@@ -4541,6 +4547,7 @@ function paintAt(tx, ty){
       const hi = S.holes.findIndex(h => (h.tee.x===x && h.tee.y===y) || (h.pin.x===x && h.pin.y===y));
       if (hi >= 0) { removeHole(hi); changed = true; }
     }
+    if (S.tool !== 'clear' && S.tool !== 'tee' && tool.paint !== T.TEE && S.holes.some(h => h.tee.x === x && h.tee.y === y)) { if (!warnedCash) { toast('Tee boxes stay flat, mowed grass. Paint around them.'); warnedCash = true; } continue; }   // v122
     if (S.tool === 'clear' && BR[y*COLS+x]) { if (S.money >= 10) { S.money -= 10; book('build', -10); spend(10); BR[y*COLS+x] = 0; changed = true; } continue; }
     if (cur === tool.paint && !(tool.species && TS[y*COLS+x] !== SPEC.indexOf(tool.species))) continue;
     const cost = S.tool === 'clear' ? (cur === T.WATER ? 40 : cur === T.ROCK ? 80 : 10) : tool.cost;
@@ -4607,6 +4614,7 @@ function holeTap(x, y){
   if (!S.pendingTee) {
     if (t === T.WATER || t === T.HOUSE || t === T.ROCK) return toast('Tees can’t go on water, rocks or the clubhouse');
     if (S.holes.length >= 18) return toast('18 holes is the limit');
+    { const need = holeGate(S.holes.length); if (need.length) return toast(`Before hole ${S.holes.length + 1}, your golfers need ${need.join(', ')}.`, 4200); }
     S.pendingTee = { x, y }; updateHint(); return;
   }
   const tee = S.pendingTee;
@@ -4745,7 +4753,7 @@ function screenWipe(label, icon){
   const w = document.createElement('div'); w.id = 'wipe'; w.setAttribute('aria-hidden', 'true'); w.innerHTML = `<b>${gi(icon)}${esc(label)}</b>`;
   $('stage').appendChild(w); setTimeout(() => w.remove(), 1000);
 }
-const playLie = () => lieAt(P.bx, P.by);
+const playLie = () => P.strokes === 0 && !P.retee ? T.TEE : lieAt(P.bx, P.by);   // v122: the tee shot is always from a clean tee lie
 function pinOf(){ const h = S.holes[P.hole]; return { x:h.pin.x+.5, y:h.pin.y+.5 }; }
 function onGreenP(){ const lie = playLie(), p = pinOf(); return lie === T.GREEN || (Math.hypot(p.x-P.bx, p.y-P.by) < 1.1 && !isBunker(lie) && lie !== T.WATER && lie !== T.TREES && lie !== T.DEEP && lie !== T.FESCUE); }
 // v102: a real 13-club bag. f = share of driver carry, e = spread (long clubs miss by more), sw = sweet spot size,
@@ -4862,8 +4870,8 @@ function swingUp(){
 }
 function lockPower(){
   const m = P.meter; m.power = Math.max(.02, m.v); P.lastPow = m.power;
-  if (CLUBS[P.club].putter) { hitP(gauss()*(.006 + .02*(1 - A(S.pro, 'pt')))); return; }
-  if (swingEasy()) { const sw = sweetW(); hitP(gauss()*sw*.5*(1.3 - .6*clamp(shotSkill(), .3, 1.1))); return; }
+  if (CLUBS[P.club].putter) { hitP(gauss()*(.01 + .03*(1 - A(S.pro, 'pt')))); return; }
+  if (swingEasy()) { const sw = sweetW(); hitP(gauss()*sw*(.95 - .35*clamp(shotSkill(), .3, 1.1))); return; }   // v122: easy swing isn't a free pass
   m.phase = 'acc'; m.adir = Math.random() < .5 ? 1 : -1; m.v = -m.adir*ACC_A;
 }
 function swingTap(){ const was = P.meter && P.meter.phase; swingDown(); if (was === 'idle' && P.meter.phase === 'power') P.meter.held = false; }
@@ -4883,26 +4891,26 @@ function lieDiff(){
   const kk = P.divot ? Math.max(k, .3) : k; return { speed: 1 + Math.max(0, kk), narrow: 1/(1 + Math.max(0, kk)*.9), name: P.divot ? 'In a divot' : nm };
 }
 function stanceOf(){   // slope under the ball along the aim (up/down) and across it (ball above/below the feet)
-  if (CLUBS[P.club].putter) return { up:0, side:0, txt:'' };
+  if (CLUBS[P.club].putter || (P.strokes === 0 && !P.retee)) return { up:0, side:0, txt:'' };   // v122: tee boxes are flat
   const e = .35, c = Math.cos(P.aim), s2 = Math.sin(P.aim), h0 = heightAt(P.bx, P.by), up = (heightAt(P.bx + c*e, P.by + s2*e) - h0)/e, side = (heightAt(P.bx - s2*e, P.by + c*e) - h0)/e;   // side > 0: ground rises to the left = ball above feet (for this camera)
   const U = clamp(up*6, -1, 1), Sd = clamp(side*6, -1, 1);
   const txt = [Math.abs(U) > .25 ? (U > 0 ? 'Uphill lie' : 'Downhill lie') : '', Math.abs(Sd) > .25 ? (Sd > 0 ? 'Ball above feet' : 'Ball below feet') : ''].filter(Boolean).join(' · ');
   return { up:U, side:Sd, txt };
 }
 function shotSkill(){ const putt = CLUBS[P.club].putter, p = pinOf(), d = Math.hypot(p.x-P.bx, p.y-P.by), chip = !putt && d < 2.5; return A(S.pro, putt ? 'pt' : chip ? 'ch' : d < 8 ? 'ir' : 'ac'); }
-function sweetW(){ return (.02 + .075*clamp(shotSkill(), .2, 1.1))*lieDiff().narrow*(CLUBS[P.club].sw || 1); }
+function sweetW(){ return (.016 + .062*clamp(shotSkill(), .2, 1.1))*lieDiff().narrow*(CLUBS[P.club].sw || 1); }
 // Better players get a calmer meter: up to ~25% slower.
-const meterTimes = () => { const k = clamp(shotSkill(), .3, 1.1), L = lieDiff(); if (CLUBS[P.club].putter) return { up: 2.2 + .6*k, down: 1.5 }; return { up: (1.35 + .55*k)/L.speed, down: (1.05 + .45*k)/L.speed }; };
+const meterTimes = () => { const k = clamp(shotSkill(), .3, 1.1), L = lieDiff(); if (CLUBS[P.club].putter) return { up: 2.2 + .6*k, down: 1.5 }; return { up: (1.3 + .55*k)/L.speed, down: (.92 + .5*k)/L.speed }; };   // v122: a quicker accuracy needle for weaker players
 function hitP(acc){
   hideCaddie();
   if (CLUBS[P.club].putter) return puttP(acc);
   const putting = CLUBS[P.club].putter, lie = playLie(), p = pinOf(), m = P.meter, dToPin = Math.hypot(p.x-P.bx, p.y-P.by);
   const chip = !putting && dToPin < 2.5, sk = putting ? A(S.pro,'pt') : chip ? A(S.pro,'ch') : A(S.pro, dToPin < 8 ? 'ir' : 'ac');
   const lieErr = putting ? 1 : lieAdj(lie, S.pro).err, sw = sweetW(), over = Math.max(0, m.power - 1);
-  const off = acc*.9, CE = CLUBS[P.club].e || 1, pf = (Math.abs(acc) <= sw*.18 ? .4 : Math.abs(acc) <= sw/2 ? .75 : 1)*CE;
-  const ang = P.aim + off*(putting ? .45 : 1.1)*lieErr + pf*gauss()*(putting ? .005 + .01*(1-sk) : (.008 + .02*Math.max(0, 1-sk))*lieErr) + (over ? gauss()*over*.7 : 0);
+  const off = acc*.9, CE = CLUBS[P.club].e || 1, pf = (Math.abs(acc) <= sw*.18 ? .55 : Math.abs(acc) <= sw/2 ? .8 : 1)*CE;   // v122: even a perfect swing has some scatter
+  const ang = P.aim + off*(putting ? .45 : 1.1)*lieErr + pf*gauss()*(putting ? .005 + .01*(1-sk) : (.012 + .04*Math.max(0, 1-sk))*lieErr) + (over ? gauss()*over*.7 : 0);
   const stn = stanceOf(), ang2 = ang + stn.side*.035;   // ball above the feet pulls it left, below pushes it right
-  const dd = Math.max(.05, clubMaxP()*Math.min(m.power, 1.1)*(1 + pf*gauss()*(putting ? .025 + .03*(1-sk) : (.02 + .03*Math.max(0, 1-sk))*lieErr))*(1 - stn.up*.06));   // uphill plays shorter, downhill runs longer
+  const dd = Math.max(.05, clubMaxP()*Math.min(m.power, 1.1)*(1 + pf*gauss()*(putting ? .025 + .03*(1-sk) : (.03 + .06*Math.max(0, 1-sk))*lieErr))*(1 - stn.up*.06));   // uphill plays shorter, downhill runs longer
   let x = P.bx + Math.cos(ang2)*dd, y = P.by + Math.sin(ang2)*dd, holed = false;
   const SH = SHOT_H[P.shape.h] || SHOT_H.normal, shaped = !putting; let bow = null, carry = null;
   if (!putting) { const d2 = Math.max(.05, dd*SH.carry - (elevAt(x,y) - elevAt(P.bx,P.by))*ELH); if (m.power >= .9 && m.power <= 1.02 && (lie === T.FAIR || lie === T.TEE || lie === T.FCUT)) ybLog(CLUBS[P.club].name, dd*SH.carry*YD); x = P.bx + Math.cos(ang)*d2; y = P.by + Math.sin(ang)*d2; const wd = windDrift(d2, A(S.pro,'cm')); x += wd.x*SH.wind; y += wd.y*SH.wind;
@@ -5015,7 +5023,7 @@ function landP(){
   resetShot();   // on the green you putt yourself now
 }
 function puttP(acc){
-  const m = P.meter, sk = A(S.pro, 'pt'), pg = (gearItem('putter') || {}).putt || {}, ang = P.aim + acc*.2 + gauss()*(.002 + .007*(1 - sk))*(pg.aim || 1), want = clubMaxP()*Math.min(m.power, 1.1)*PFT*(1 + gauss()*(.01 + .025*(1 - sk))*(pg.pace || 1));
+  const m = P.meter, sk = A(S.pro, 'pt'), pg = (gearItem('putter') || {}).putt || {}, ang = P.aim + acc*.2 + gauss()*(.003 + .012*(1 - sk))*(pg.aim || 1), want = clubMaxP()*Math.min(m.power, 1.1)*PFT*(1 + gauss()*(.02 + .045*(1 - sk))*(pg.pace || 1));   // v122: putts aren't automatic
   const r = rollPutt(P.bx, P.by, ang, puttV0(want)), dur = Math.max(.6, r.path.length/30*.8);
   P.fl = { fx:P.bx, fy:P.by, tx:r.x, ty:r.y, path:r.path, t:0, T:dur, apex:0, holed:r.holed, putting:true, lip:r.lip };
   if (r.lip) P.puttNote = 'Lipped out! ';
@@ -5193,6 +5201,7 @@ function clubDay(){
     if (f.wed !== S.day + 1 && Math.random() < (.28 + .07*lv)*wi.bookMul) { f.wed = S.day + 1; msgs.push('💒 Tomorrow: a wedding on the Event Lawn.'); } }
   for (const f of S.facilities) if ((f.type === 'tennis' || f.type === 'pickle') && f.tourn === S.day) { const c = courtTourState(f.type);
     if (c && c.pro) { S.money += c.pay; book('events', c.pay); S.prestige += .15; for (const m of S.members) m.sat = Math.min(100, m.sat + 2); msgs.push(`${c.T.icon} The ${c.T.name} drew a full draw and a crowd +${fmt(c.pay)}.`); } }
+  if (S.members.length && S.holes.length) { const miss = memberNeeds().filter(x => !x.ok).length; for (const m of S.members) m.sat = clamp(m.sat + (miss ? -1.5*miss : .6), 0, 100); }   // v122
   { const sg = typeLv('shortgame'); if (sg) for (const m of S.members) { m.skill = Math.min(.98, m.skill + .00025*sg); m.sat = Math.min(100, m.sat + .1*sg); } }
   { const am = S.facilities.filter(f => FACS[f.type] && FACS[f.type].kind === 'club');
     if (am.length) { let inc = 0; for (const f of am) inc += (10 + 6*facLvOf(f))*(3 + S.members.length*.2)*({ tennis:1, pickle:.9, pool:1.3, shortgame:.5, fitness:1.4 }[f.type] || 1)*facCond(f)*((f.type === 'tennis' && staffN('tennispro')) || (f.type === 'pickle' && staffN('picklepro')) ? 1.5 : 1); inc = Math.round(inc/10)*10; S.money += inc; book('club', inc);
@@ -5471,13 +5480,15 @@ function teeSpots(h){
   const tx = h.tee.x + .5, ty = h.tee.y + .5, aim = h.bend ? { x:h.bend.x + .5, y:h.bend.y + .5 } : { x:h.pin.x + .5, y:h.pin.y + .5 };
   const d = Math.hypot(aim.x - tx, aim.y - ty) || 1, ux = (aim.x - tx)/d, uy = (aim.y - ty)/d, yds = h.info ? h.info.yards : 300;
   const out = { back:{ x:tx, y:ty } };
-  const ok = (x, y) => { const t = at(x, y); return t >= 0 && t !== T.WATER && t !== T.HOUSE && t !== T.ROCK && t !== T.GREEN && t !== T.TREES; };
+  const ok = (x, y) => { const t = at(x, y); return t === T.TEE || t === T.FAIR || t === T.FCUT || t === T.ROUGH; };   // v122: tee markers stay on grass, never in a bunker
   const steps = yds < 180 ? [['mid', .75]] : yds < 260 ? [['mid', .75], ['fwd', 1.4]] : [['mid', .85], ['fwd', 1.7]];
   for (const [k, s] of steps) { const x = tx + ux*s, y = ty + uy*s; if (ok(x, y)) out[k] = { x, y }; }
   return out;
 }
 function pickTeeSet(g){ if (g.ep || g.isPro) return 'back'; const s = g.skill ?? .5; return g.type === 'senior' || s < .4 ? 'fwd' : s >= .78 || g.type === 'grinder' ? 'back' : 'mid'; }
 function teeFor(g, h){ const sp = teeSpots(h), w = g.ep || g.isPro ? 'back' : (g.teeSet || 'mid'); return sp[w] || sp.mid || sp.back; }
+// v122: every hole's tee box is real tee turf (older saves may have painted over one)
+function fixTees(){ for (const h of S.holes) { const t = tile(h.tee.x, h.tee.y); if (t >= 0 && t !== T.TEE && t !== T.WATER && t !== T.HOUSE) setTile(h.tee.x, h.tee.y, T.TEE); } }
 function setGolferTee(g, h){ const t = teeFor(g, h); g.bx = t.x; g.by = t.y; }
 
 // ---------- pin positions ----------
@@ -5624,11 +5635,40 @@ function shapeSVG(k){
 // v106: what to do about unhappy members. Each one shows why (their last round's main complaint, or that they rarely
 // get to play) and three fixes: a free pro lesson, a comped week of dues, or a members' social for everyone.
 const SOCIAL_COST = () => 150 + 10*S.members.length;
+// v122: members expect the basics around the course: restrooms, benches, food and drinks. Missing ones wear their mood down
+// every day, and nothing else (lessons, comps, socials) makes up for it.
+// v122: a bigger course needs the basics first. Before hole 10: a restroom and 2 benches. Before hole 13: a halfway house, or food and drinks.
+// Before hole 16: 2 restrooms and 4 benches.
+function holeGate(n){
+  const cnt = t => S.facilities.filter(f => f.type === t).length, out = [], rest = cnt('restroom') + cnt('halfway'), bench = cnt('bench');
+  if (n >= 9) { const nr = n >= 15 ? 2 : 1, nb = n >= 15 ? 4 : 2;
+    if (rest < nr) out.push(nr - rest === 1 ? (rest ? 'another restroom' : 'a restroom') : `${nr - rest} restrooms`);
+    if (bench < nb) out.push(`${nb - bench} more bench${nb - bench === 1 ? '' : 'es'}`); }
+  if (n >= 12 && !hasFac('halfway') && !((hasFac('snack') || hasFac('restaurant')) && (hasFac('drinks') || staffN('bevcart')))) out.push('a halfway house (or food and drinks)');
+  return out;
+}
+function memberNeeds(){
+  const n = Math.max(1, S.holes.length), cnt = t => S.facilities.filter(f => f.type === t).length, per9 = Math.max(1, Math.ceil(n/9));
+  return [
+    ['🚻', 'Restrooms', cnt('restroom') + cnt('halfway'), per9, 'build:f_restroom', 'one for every 9 holes (a halfway house counts)'],
+    ['🪑', 'Benches', cnt('bench'), Math.max(1, Math.ceil(n/4)), 'build:f_bench', 'one for every 4 holes'],
+    ['🌭', 'Food', cnt('snack') + cnt('halfway') + (hasFac('restaurant') ? 1 : 0), per9, 'build:f_snack', 'a snack bar, halfway house or restaurant for every 9 holes'],
+    ['🥤', 'Drinks', cnt('drinks') + cnt('halfway') + staffN('bevcart'), per9, 'build:f_drinks', 'a drink stand, halfway house or beverage cart for every 9 holes']
+  ].map(([ic, label, have, need, fix, rule]) => ({ ic, label, have, need, fix, rule, ok: have >= need }));
+}
+function memberNeedsHtml(){
+  if (!S.holes.length) return '';
+  const N = memberNeeds(), miss = N.filter(x => !x.ok);
+  return `<div class="${miss.length ? 'attn' : ''}" style="margin:0 0 10px;${miss.length ? '' : 'background:rgba(79,191,90,.12);border:1px solid rgba(79,191,90,.4);border-radius:14px;padding:10px 12px'}"><h3 class="sec" style="margin-top:0">🏌️ What members expect${miss.length ? ` <span class="small" style="color:var(--g-red)">${miss.length} missing</span>` : ' ✓'}</h3>` +
+    N.map(x => `<div class="spread" style="margin:4px 0"><span>${x.ic} <b>${x.label}</b> <span class="small muted">${x.have}/${x.need} · ${x.rule}</span></span>${x.ok ? '<span>✅</span>' : fixBtn(x.fix)}</div>`).join('') +
+    `<p class="small muted" style="margin:6px 0 0">${miss.length ? `Every day something is missing, members get less happy (−${(1.5*miss.length).toFixed(1)} a day now). Unhappy members also pull down your course rating.` : 'Members have what they need, so their mood slowly improves.'}</p></div>`;
+}
 function memberWhy(m){
+  { const miss = memberNeeds().filter(x => !x.ok); if (miss.length) return { txt:`The club is missing ${miss.map(x => x.label.toLowerCase()).join(', ')}`, tip:'Members expect restrooms, benches, food and drinks around the course.', fix: miss[0].fix }; }
   if (m.gripe && FBK[m.gripe]) { const f = FBK[m.gripe]; return { txt:`Last round: “${m.gripe}”`, tip:f.tip }; }
   if (!m.rounds) return { txt:'Hasn’t played a round here yet', tip:'Members play more on a course with more holes and good condition.' };
   if (m.lastSat != null && m.lastSat < 50) return { txt:`Didn’t enjoy their last round (${m.lastSat}/100)`, tip:'Check Golfers → Feedback for what golfers dislike.' };
-  return { txt:'Feeling left out at the club', tip:'Lessons, socials and club events cheer members up.' };
+  return { txt:'Feeling left out at the club', tip:'Club events and a well-kept course cheer members up.' };
 }
 function unhappyHtml(){
   const U = S.members.filter(m => m.sat < 45).sort((a, b) => a.sat - b.sat); if (!U.length) return '';
@@ -5636,10 +5676,10 @@ function unhappyHtml(){
   let h = `<div class="attn"><h3 class="sec" style="margin-top:0">😠 ${U.length} unhappy member${U.length === 1 ? '' : 's'}</h3><p class="small muted" style="margin:0 0 6px">Members under 45 mood may quit at the end of a day. Here is why, and what you can do.</p>`;
   h += U.slice(0, 8).map(m => { const w = memberWhy(m), comp = m.compDay != null && S.day - m.compDay < 7;
     return `<div class="unrow"><div class="spread" style="margin:0"><b class="withface">${memberFace(m, 26)} ${esc(m.name)}</b><span class="small">${m.sat < 30 ? '😠' : '😐'} ${Math.round(m.sat)}</span></div>
-      <div class="small">${esc(w.txt)}</div>${w.tip ? `<div class="small muted">💡 ${esc(w.tip)}</div>` : ''}${m.gripe && FBK[m.gripe] && FBK_FIX[FBK[m.gripe].label] ? `<div style="margin-top:4px">${fixBtn(FBK_FIX[FBK[m.gripe].label])}</div>` : ''}
-      <div class="btns" style="margin:6px 0 0"><button class="btn alt sm" data-act="unLesson" data-mid="${m.id}" ${S.lessonsLeft > 0 ? '' : 'disabled'}>${S.lessonsLeft > 0 ? 'Free lesson (+10)' : 'No lessons left'}</button><button class="btn alt sm" data-act="unComp" data-mid="${m.id}" ${comp ? 'disabled' : ''}>${comp ? 'Dues comped' : `Comp a week (${fmt(S.dues)}, +14)`}</button></div></div>`; }).join('');
+      <div class="small">${esc(w.txt)}</div>${w.tip ? `<div class="small muted">💡 ${esc(w.tip)}</div>` : ''}${w.fix ? `<div style="margin-top:4px">${fixBtn(w.fix)}</div>` : m.gripe && FBK[m.gripe] && FBK_FIX[FBK[m.gripe].label] ? `<div style="margin-top:4px">${fixBtn(FBK_FIX[FBK[m.gripe].label])}</div>` : ''}
+      <div class="btns" style="margin:6px 0 0"><button class="btn alt sm" data-act="unLesson" data-mid="${m.id}" ${S.lessonsLeft > 0 ? '' : 'disabled'}>${S.lessonsLeft > 0 ? 'Free lesson (+2)' : 'No lessons left'}</button><button class="btn alt sm" data-act="unComp" data-mid="${m.id}" ${comp ? 'disabled' : ''}>${comp ? 'Dues comped' : `Comp a week (${fmt(S.dues)}, +4)`}</button></div></div>`; }).join('');
   if (U.length > 8) h += `<p class="small muted">…and ${U.length - 8} more.</p>`;
-  h += `<div class="btns" style="margin:8px 0 0"><button class="btn sm" data-act="unSocial" ${soc ? 'disabled' : ''}>${soc ? 'Social held this week' : `🎉 Members’ social night (${fmt(sc)}, everyone +6)`}</button></div>`;
+  h += `<div class="btns" style="margin:8px 0 0"><button class="btn sm" data-act="unSocial" ${soc ? 'disabled' : ''}>${soc ? 'Social held this week' : `🎉 Members’ social night (${fmt(sc)}, everyone +2)`}</button></div>`;
   if (S.dues > fairDues()) h += `<p class="small muted" style="margin:6px 0 0">Your dues (${fmt(S.dues)}) are above the fair ${fmt(fairDues())}. Lowering them also helps keep members.</p>`;
   return h + `</div>`;
 }
@@ -8460,7 +8500,7 @@ function renderClub(){
       `<p class="small muted">Money comes from green fees, weekly member dues, hosting events, your pro’s prize money and lesson fees. Building and upkeep cost money.</p>`;
     h += empireSection();
   } else if (clubTab === 'members') {
-    h += unhappyHtml();
+    h += memberNeedsHtml() + unhappyHtml();
     h += `<p class="muted small">${S.members.length} of ${memberCap()} spots filled. People apply when your rating is good and dues are fair. Tap a name to see their card.</p>`;
     h += `<div class="spread"><span>Weekly dues</span><div class="group"><button data-act="duesDown" aria-label="Lower dues">−</button><span style="padding:0 8px;font-weight:700">${fmt(S.dues)}</span><button data-act="duesUp" aria-label="Raise dues">+</button></div></div>`;
     h += `<p class="small muted">Fair dues for your course right now are about ${fmt(fairDues())} a week.</p>`;
@@ -8576,9 +8616,9 @@ $('clubBody').addEventListener('click', e => {
   else if (a === 'profile') { openProfile(b.dataset.mid === 'pro' ? 'pro' : +b.dataset.mid); return; }
   else if (a === 'lk') { S.lessonSetup.k = b.dataset.k; }
   else if (a === 'range') { openRange(); return; }
-  else if (a === 'unLesson') { const m = S.members.find(x => x.id === +b.dataset.mid); if (!m || S.lessonsLeft <= 0) return; S.lessonsLeft--; m.sat = Math.min(100, m.sat + 10); m.lessons = (m.lessons || 0) + 1; toast(`${S.pro.name} gave ${m.name} a free lesson. They feel better about the club.`); }
-  else if (a === 'unComp') { const m = S.members.find(x => x.id === +b.dataset.mid); if (!m || (m.compDay != null && S.day - m.compDay < 7)) return; S.money -= S.dues; book('dues', -S.dues); m.compDay = S.day; m.sat = Math.min(100, m.sat + 14); toast(`You comped ${m.name}'s dues this week. −${fmt(S.dues)}`); updateHUD(); }
-  else if (a === 'unSocial') { if (S.socialDay != null && S.day - S.socialDay < 7) return; const c = SOCIAL_COST(); S.money -= c; book('events', -c); S.socialDay = S.day; for (const m of S.members) m.sat = Math.min(100, m.sat + 6); toast(`🎉 Members' social night at the clubhouse. Everyone's a little happier. −${fmt(c)}`, 2800); updateHUD(); }
+  else if (a === 'unLesson') { const m = S.members.find(x => x.id === +b.dataset.mid); if (!m || S.lessonsLeft <= 0) return; S.lessonsLeft--; m.sat = Math.min(100, m.sat + 2); m.lessons = (m.lessons || 0) + 1; toast(`${S.pro.name} gave ${m.name} a free lesson. They feel better about the club.`); }
+  else if (a === 'unComp') { const m = S.members.find(x => x.id === +b.dataset.mid); if (!m || (m.compDay != null && S.day - m.compDay < 7)) return; S.money -= S.dues; book('dues', -S.dues); m.compDay = S.day; m.sat = Math.min(100, m.sat + 4); toast(`You comped ${m.name}'s dues this week. −${fmt(S.dues)}`); updateHUD(); }
+  else if (a === 'unSocial') { if (S.socialDay != null && S.day - S.socialDay < 7) return; const c = SOCIAL_COST(); S.money -= c; book('events', -c); S.socialDay = S.day; for (const m of S.members) m.sat = Math.min(100, m.sat + 2); toast(`🎉 Members' social night at the clubhouse. Everyone's a little happier. −${fmt(c)}`, 2800); updateHUD(); }
   else if (a === 'memOpen') { const id = +b.dataset.mid; memOpen = memOpen === id ? null : id; }
   else if (a === 'teeMove') { if (S.teeMoved === S.day) return; S.teeMoved = S.day; for (const h of S.holes) h.teeWear = Math.max(0, (h.teeWear || 0) - 35); toast('Tee markers moved to fresh grass on every hole.'); }
   else if (a === 'fillDiv') { const c = 15*S.holes.length; if (S.money < c) { toast('Not enough money.'); return; } S.money -= c; book('repairs', -c); for (const h of S.holes) h.fwWear = Math.max(0, (h.fwWear || 0) - 50); buildDivots(); toast(`Your crew filled the divots with sand and seed. −${fmt(c)}`); updateHUD(); }
@@ -8586,7 +8626,7 @@ $('clubBody').addEventListener('click', e => {
     const ls = S.lessonSetup, m = S.members.find(m => m.id === ls.mid); if (!m || S.lessonsLeft <= 0) return;
     const name = ATTRS.find(([k]) => k === ls.k)[1];
     S.lessonsLeft--; S.coins += LESSON_COINS; S.money += LESSON_FEE; book('lessons', LESSON_FEE);
-    m.at[ls.k] = Math.min(1, m.at[ls.k] + .01); m.skill = avgSkill(m); m.sat = Math.min(100, m.sat + 4); m.lessons++;
+    m.at[ls.k] = Math.min(1, m.at[ls.k] + .01); m.skill = avgSkill(m); m.sat = Math.min(100, m.sat + 1); m.lessons++;
     toast(`${S.pro.name} gave ${m.name} a ${name.toLowerCase()} lesson. +${LESSON_COINS} 🪙, +${fmt(LESSON_FEE)}.`, 2600); updateHUD();
   }
   else if (a === 'hireNeed') { const sh = crewShort(); for (let i=0; i<sh.grounds; i++) hireStaff('grounds'); for (let i=0; i<sh.greens; i++) hireStaff('greens'); toast(`Hired ${sh.grounds + sh.greens} crew. Your course will start recovering tomorrow.`); updateHUD(); }
@@ -9114,7 +9154,7 @@ function buildTools(){
     if (S.tray === 'turf' && S.tool === 'bridge') add('tool', `<span class="ic">${gi('bridge')}</span><span class="nm">Style</span><span class="pr">${BSTYLES[bStyle()].name} · ${fmt(BSTYLES[bStyle()].cost)}</span>`, () => { const k = Object.keys(BSTYLES); S.bridgeStyle = k[(k.indexOf(bStyle()) + 1) % k.length]; buildTools(); updateHint(); });
     if (S.tray === 'greens') add('tool', `<span class="ic">${gi('rotate')}</span><span class="nm">Rotate</span><span class="pr">${(S.shapeRot || 0)*45}°</span>`, () => { S.shapeRot = ((S.shapeRot || 0) + 1) % 8; buildTools(); });
     if (S.tray === 'upg') { const cards = upgradeCards(); for (const c of cards) { const b = add('tool' + (c.can ? '' : ' dim') + (c.max ? ' maxed' : ''), `<span class="ic">${giFor(c.ic)}</span><span class="nm">${esc(c.nm)}</span><span class="pr">${c.pr}</span>`, () => useUpgradeCard(c)); } if (!cards.some(c => c.fi != null)) add('tool dim', `<span class="ic">${gi('fac')}</span><span class="nm">No facilities yet</span><span class="pr">Build some first</span>`, () => openTray('fac')); }
-    if (!['move','hole','dogleg','edit','house','upgrade','bridge'].includes(S.tool) && !TOOLS[S.tool].gshape && !TOOLS[S.tool].fac && !TOOLS[S.tool].thin) add('tool', `<span class="ic" style="font-size:.8rem;font-weight:800;color:var(--g-ink)">${S.brush === 3 ? '3×3' : '1×1'}</span><span class="nm">Brush</span><span class="pr">${S.brush === 3 ? 'Large' : 'Small'}</span>`, () => { S.brush = S.brush === 3 ? 1 : 3; buildTools(); });
+    if (!['move','hole','dogleg','edit','house','upgrade','bridge'].includes(S.tool) && !TOOLS[S.tool].gshape && !TOOLS[S.tool].fac && !TOOLS[S.tool].thin) add('tool', `<span class="ic" style="font-size:.8rem;font-weight:800;color:var(--g-ink)">${S.brush || 1}×${S.brush || 1}</span><span class="nm">Brush</span><span class="pr">${{ 1:'Small', 3:'Large', 5:'Bigger', 7:'Huge' }[S.brush || 1]}</span>`, () => { S.brush = { 1:3, 3:5, 5:7, 7:1 }[S.brush || 1] || 1; buildTools(); toast(`Brush ${S.brush}×${S.brush}: ${S.brush*S.brush} tile${S.brush > 1 ? 's' : ''} at a time.`, 1400); });
   }
   const dock = document.createElement('div'); dock.className = 'dock six'; nav.appendChild(dock);
   const mk = (ic, nm, fn, on, extra) => { const b = document.createElement('button'); b.className = 'dockbtn' + (on ? ' on' : ''); b.innerHTML = `<span class="di">${giFor(ic)}</span><span>${nm}</span>${extra || ''}`; b.addEventListener('click', fn); dock.appendChild(b); };
@@ -9325,6 +9365,7 @@ function startLevel(i, cont){
     const ev = S.event = sv.event; ev.days = ev.days || 1; ev.round = ev.round || 1; ev.next = 0; ev.spawnT = 0; if (ev.wait === undefined) ev.wait = null;
     for (const p of ev.players) { p.rounds = p.rounds || []; p.card = p.card || []; if (!p.cut && !p.done) { p.card = []; p.started = false; } }
   } S.tool = 'move'; S.tray = null; S.dayFees = 0; S.dayGolfers = 0;
+  fixTees();
   S.active = true; setDoor(); computeOwn(); syncTourOffer(); S.editMove = null; editSel = -1; recompute(); buildTools(); cam.ready = false; layout(); terrainDirty = true; updateSpeed(); updateHUD(); updateHint();
   planMembers();
   $('levels').classList.add('hidden');
@@ -9592,7 +9633,7 @@ async function shareCourse(lvl, vis){
   const old = await ref.get().catch(() => ({ exists:false })), od = old.exists ? old.data() : {};
   await ref.set({ owner:cloud.user.uid, ownerName:ON.me.name, ownerCode:ON.me.code, club: sv.clubName || LEVELS[lvl].name + ' Golf Club', level:lvl, setting:LEVELS[lvl].name, vis, friends:ON.me.friends,
     holes: sv.holes.length, par: live ? S.holes.reduce((a, h) => a + h.info.par, 0) : od.par || null, yards: live ? S.holes.reduce((a, h) => a + h.info.yards, 0) : od.yards || null,
-    stars: live ? Math.round(S.course.stars*10)/10 : od.stars || null, plays: od.plays || 0, ratingSum: od.ratingSum || 0, ratingN: od.ratingN || 0, updated: Date.now(), ...payload });
+    stars: live ? Math.round(S.course.stars*10)/10 : od.stars || null, members: live ? S.members.length : (sv.members || []).length, plays: od.plays || 0, ratingSum: od.ratingSum || 0, ratingN: od.ratingN || 0, updated: Date.now(), ...payload });
   o.vis[lvl] = vis; if (o.seen[ref.id] == null) o.seen[ref.id] = od.plays || 0; saveStore();
 }
 async function loadCourses(){
@@ -10031,8 +10072,10 @@ function ranksHtml(){
     ${o.trophies.length ? `<div class="chips" style="margin-top:6px">${o.trophies.slice(-6).reverse().map(t => `<span class="chip on">${gi('club')} ${seasonName(t.season)}: #${t.place} of ${t.of}</span>`).join('')}</div>` : ''}</div>`;
   h += `<div class="chips">${[['clubs', 'Clubs'], ['players', 'Players'], ['courses', 'Courses']].map(([k, l]) => `<button class="chip ${R.view === k ? 'on' : ''}" data-on="rview" data-k="${k}">${l}</button>`).join('')}</div><div class="chips">${[['friends', 'Friends'], ['all', 'Everyone']].map(([k, l]) => `<button class="chip ${R.scope === k ? 'on' : ''}" data-on="rscope" data-k="${k}">${l}</button>`).join('')}</div>`;
   if (R.view === 'courses') {
-    const list = [...ON.fcourses, ...(R.scope === 'all' ? ON.pcourses : []), ...ON.mine.map(c => ({ ...c, ownerName: c.ownerName || 'You' }))].sort((a, b) => crsScore(b) - crsScore(a)).slice(0, 100);
-    return h + (list.length ? `<table class="onboard rk">${list.map((c, i) => `<tr class="${c.owner === me ? 'me' : ''}"><td>${i + 1}</td><td><b>${esc(c.club)}</b><br><small class="muted">${esc(c.ownerName || '')} · ${c.holes} holes · ${c.plays || 0} rounds</small></td><td style="text-align:right"><b>${c.ratingN ? '★ ' + (c.ratingSum/c.ratingN).toFixed(1) : '–'}</b><br><small class="muted">${c.ratingN || 0} rating${c.ratingN === 1 ? '' : 's'}</small></td></tr>`).join('')}</table>` : '<p class="small muted">No shared courses to rank yet.</p>') + '<p class="small muted">Rate a course after you finish a round on it.</p>';
+    const by = R.cby || 'stars', key = { stars: c => c.stars || 0, visitors: c => crsScore(c), members: c => c.members || 0, rounds: c => c.plays || 0 }[by];   // v122: rank by course rating, visitor rating, members or rounds
+    const list = [...ON.fcourses, ...(R.scope === 'all' ? ON.pcourses : []), ...ON.mine.map(c => ({ ...c, ownerName: c.ownerName || 'You' }))].sort((a, b) => key(b) - key(a) || crsScore(b) - crsScore(a)).slice(0, 100);
+    h += `<div class="chips">${[['stars', '★ Course rating'], ['visitors', '👍 Visitor rating'], ['members', '👥 Members'], ['rounds', '⛳ Rounds played']].map(([k, l]) => `<button class="chip ${by === k ? 'on' : ''}" data-on="rcby" data-k="${k}">${l}</button>`).join('')}</div>`;
+    return h + (list.length ? `<table class="onboard rk">${list.map((c, i) => `<tr class="${c.owner === me ? 'me' : ''}"><td>${i + 1}</td><td><b>${esc(c.club)}</b><br><small class="muted">${esc(c.ownerName || '')} · ${c.holes} holes · ${c.plays || 0} rounds${c.members != null ? ` · ${c.members} members` : ''}</small></td><td style="text-align:right"><b>${by === 'members' ? '👥 ' + (c.members ?? '–') : by === 'rounds' ? '⛳ ' + (c.plays || 0) : by === 'stars' ? (c.stars != null ? '★ ' + (+c.stars).toFixed(1) : '–') : (c.ratingN ? '👍 ' + (c.ratingSum/c.ratingN).toFixed(1) : '–')}</b><br><small class="muted">${by === 'visitors' ? `${c.ratingN || 0} rating${c.ratingN === 1 ? '' : 's'}` : c.ratingN ? `visitors ★ ${(c.ratingSum/c.ratingN).toFixed(1)}` : 'no visitor ratings'}</small></td></tr>`).join('')}</table>` : '<p class="small muted">No shared courses to rank yet. Share yours in Profile, and ask friends to share theirs.</p>') + '<p class="small muted">Course rating is the club’s own star rating. Members counts update when the owner shares or updates their course. Rate a course after you finish a round on it.</p>';
   }
   if (R.loaded !== R.view + R.scope || !R.rows) { loadRanks().then(renderOnline).catch(e => { ON.err = onErr(e); renderOnline(); }); return h + '<p class="muted">Loading…</p>'; }
   const rows = R.rows.filter(r => R.view === 'players' ? r.hcp != null : true).sort((a, b) => R.view === 'players' ? a.hcp - b.hcp : (b.power || 0) - (a.power || 0));
@@ -10290,6 +10333,7 @@ $('onlineBody').addEventListener('click', e => {
   else if (a === 'fprofBack') { ON.viewFriend = null; renderOnline(); }
   else if (a === 'aiplay' || a === 'aiteam') playAI(aiClub(+b.dataset.s, +b.dataset.t), a === 'aiteam');
   else if (a === 'rview') { ON.rank.view = b.dataset.k; renderOnline(); }
+  else if (a === 'rcby') { ON.rank.cby = b.dataset.k; renderOnline(); }
   else if (a === 'rscope') { ON.rank.scope = b.dataset.k; renderOnline(); }
   else if (a === 'fkind') { ON.form.kind = b.dataset.k; renderOnline(); }
   else if (a === 'tname') { const t = teamOf(ON.teamLvl), n = prompt('Team name:', t.name); if (n && n.trim()) { t.name = n.trim().slice(0, 32); teamChanged(); renderOnline(); } }
