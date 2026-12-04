@@ -2661,11 +2661,11 @@ function syncGolfers(){
     }
     const h = S.holes[g.hole], face = g.state === 'practice' && g.pface != null ? g.pface : g.state === 'address' && h ? Math.atan2(h.pin.x+.5 - g.bx, h.pin.y+.5 - g.by) : null;
     const follow = g.state === 'flight' && g.fl && g.fl.t < .45 && g.fl.apex > 0;
-    let swingA = 0; if (g.state === 'practice') swingA = g.pf && (g.pf.type === 'range' || g.pf.type === 'putting') ? Math.sin(performance.now()/260 + g.id)*1.8 : 0; else if (g.state === 'address') swingA = swingCurve(1 - clamp(g.t/.5, 0, 1)); else if (follow) swingA = 1.7;
-    const hitting = (g.state === 'address' || follow) && h, putt = hitting && at(g.bx, g.by) === T.GREEN;
+    let swingA = 0; if (g.state === 'practice') swingA = g.pf && (g.pf.type === 'range' || g.pf.type === 'putting') ? Math.sin(performance.now()/260 + g.id)*1.8 : 0; else if (g.state === 'address' && g.up !== false) swingA = swingCurve(1 - clamp(g.t/.5, 0, 1)); else if (follow) swingA = 1.7;
+    const hitting = ((g.state === 'address' && (g.up || g.up === undefined)) || follow) && h, putt = hitting && at(g.bx, g.by) === T.GREEN;
     let px = g.x, py = g.y, fc = follow ? rec.head : face;
     if (hitting) { const ux = h.pin.x + .5 - g.bx, uy = h.pin.y + .5 - g.by, d = Math.hypot(ux, uy) || 1, fx = -uy/d, fy = ux/d; px = g.bx - fx*.17; py = g.by - fy*.17; fc = Math.atan2(fx, fy); }
-    placePerson(rec, px, py, { cart: g.cart && g.state === 'walk', walking: g.state === 'walk', swing: g.state === 'address' || follow || (g.state === 'practice' && swingA !== 0), swingA, putt, cheer: g.cel > 0, sad: g.sad, face: fc });
+    placePerson(rec, px, py, { cart: g.cart && g.state === 'walk', walking: g.state === 'walk' || !!g.qWalk, swing: (g.state === 'address' && g.up !== false) || follow || (g.state === 'practice' && swingA !== 0), swingA, putt, cheer: g.cel > 0, sad: g.sad, face: fc });
     if (g.cel > 0) { rec.root.position.y += Math.abs(Math.sin(g.cel*11))*.2; rec.legL.rotation.x = -.5; rec.legR.rotation.x = .5; }
     if (g.fl) { const f = g.fl, t = clamp(f.t/f.T, 0, 1); placeBall(rec, true, lerp(f.fx, f.tx, t), lerp(f.fy, f.ty, t), f.apex*4*t*(1-t)*.42); }
     else placeBall(rec, !g.leaving && !g.toTee, g.bx, g.by, 0);
@@ -3152,12 +3152,13 @@ function stepGolfer(g, dt){
   if (!g.leaving && !g.practice && !S.holes[g.hole]) goHome(g);
   if (g.state === 'practice' && !g.pf) g.state = 'walk';
   if (g.state === 'walk') {
-    const sl = g.toTee ? (g.slot || 0) : 0, dtr = !g.leaving && g.detour, tx = g.leaving ? DOOR.x : dtr ? dtr.x : g.bx - .3 - sl*.24, ty = g.leaving ? DOOR.y : dtr ? dtr.y : g.by + .14 + sl*.12;
+    const dtr = !g.leaving && g.detour, sp = g.leaving || dtr ? null : g.toTee ? queueSpot(g, teeRank(g, true)) : standSpot(g, 0), tx = g.leaving ? DOOR.x : dtr ? dtr.x : sp[0], ty = g.leaving ? DOOR.y : dtr ? dtr.y : sp[1];
     // Carts stay on the cart paths. A rider drives the path to the spot nearest their ball, parks there (the cart stays
     // visible), walks to the ball, then walks back to the cart when the next shot or tee is far enough to be worth driving.
     const drv = g.grp && g.slot % 2 === 1 ? S.golfers.find(o => o.grp === g.grp && o.slot === g.slot - 1 && !o.done) : null;
     g.inCart = null;
     const rider = !!((g.mid || g.rented) && !g.ep && cartsAvail()), mv = (x, y, sp) => { const d = Math.hypot(x - g.x, y - g.y), st = sp*dt; if (d <= st) { g.x = x; g.y = y; return true; } g.x += (x - g.x)/d*st; g.y += (y - g.y)/d*st; return false; };
+    const walkTo = (x, y, sp) => { const wp = Math.hypot(x - g.x, y - g.y) > sp*dt ? walkVia(g, x, y, true) : null; if (wp) { if (mv(wp[0], wp[1], sp)) g.wr.shift(); return false; } return mv(x, y, sp); };   // v115: walking to a cart goes around water and rocks too
     const pace = (staffN('marshal') ? 1.12 : 1)*(wx().k === 'rain' ? .85 : 1);
     let riding = false;
     if (drv && rider && drv.cartOn) {   // passenger in a group mate's cart
@@ -3168,8 +3169,11 @@ function stepGolfer(g, dt){
       g.wantCart = false; g.cart = false;
       if (drv.driving && Math.hypot(drv.x - g.x, drv.y - g.y) < .7) { g.boarded = true; g.cartWait = 0; return; }
       const ca = drv.cartAt;
-      if (ca && Math.hypot(tx - g.x, ty - g.y) > 3.5 && Math.hypot(ca.x - tx, ca.y - ty) > 3.5 && (g.cartWait || 0) < 7) {
-        g.wantCart = true; if (Math.hypot(ca.x - g.x, ca.y - g.y) > .4) { mv(ca.x + .25, ca.y + .1, 2.6*pace); g.cartWait = 0; } else g.cartWait = (g.cartWait || 0) + dt;
+      const pk = ca ? (g.toTee ? 'tee' + g.hole : Math.round(tx) + ',' + Math.round(ty)) + '|' + Math.round(ca.x) + ',' + Math.round(ca.y) : '';
+      if (g.pDecK !== pk) { g.pDecK = pk; g.pDec = !!(ca && Math.hypot(tx - g.x, ty - g.y) > 3.5 && Math.hypot(ca.x - tx, ca.y - ty) > 3.5); }   // v115: decide once, no flip-flopping
+      if (Math.hypot(tx - g.x, ty - g.y) <= 3.5) g.pDec = false;   // close to where they're going: just walk (stays decided until the target or cart moves)
+      if (ca && g.pDec && (g.cartWait || 0) < 7) {
+        g.wantCart = true; if (Math.hypot(ca.x - g.x, ca.y - g.y) > .4) { walkTo(ca.x + .25, ca.y + .1, 2.6*pace); g.cartWait = 0; } else g.cartWait = (g.cartWait || 0) + dt;
         return;
       }
       if (Math.hypot(tx - g.x, ty - g.y) <= 3.5) g.cartWait = 0;
@@ -3189,16 +3193,19 @@ function stepGolfer(g, dt){
       return;
     }
     if (g.cartOn && g.cartAt) {
-      const ca = g.cartAt, pT = nearestPath(tx, ty), tk = Math.round(tx*2) + ',' + Math.round(ty*2);
+      const ca = g.cartAt, pT = nearestPath(tx, ty), tk = g.toTee ? 'tee' + g.hole : g.leaving ? 'home' : Math.round(tx*2) + ',' + Math.round(ty*2);   // v115: a tee counts as one place, wherever in line they stand
       const gain = pT ? Math.hypot(ca.x - tx, ca.y - ty) - Math.hypot(pT[0] + .5 - tx, pT[1] + .5 - ty) : 0;
-      if (pT && gain > 3 && Math.hypot(g.x - tx, g.y - ty) > 3 && g.cartFail !== tk) {   // v109: skip the cart if no path route reaches this target (fixes riders stuck pacing by their cart)
+      const dk = tk + '|' + Math.round(ca.x*2) + ',' + Math.round(ca.y*2);
+      if (g.cDecK !== dk) { g.cDecK = dk; g.cDec = !!(pT && gain > 3 && Math.hypot(g.x - tx, g.y - ty) > 3) && !(g.cartFails && g.cartFails.includes(tk));
+        if (g.cDec) { const r0 = cartRoute(ca.x, ca.y, tx, ty); if (!r0 || !r0.length) { g.cDec = false; (g.cartFails = g.cartFails || []).push(tk); if (g.cartFails.length > 8) g.cartFails.shift(); } } }   // only walk back to the cart if it can actually drive there   // v115: decide once per target and cart spot (stops golfers vibrating at the 3-tile line)
+      if (g.cDec && !(g.cartFails && g.cartFails.includes(tk))) {   // v109: skip the cart if no path route reaches this target (fixes riders stuck pacing by their cart)
         g.cart = false;
-        if (Math.hypot(ca.x - g.x, ca.y - g.y) > .35) { mv(ca.x, ca.y, 2.6*pace); return; }   // walk back to the cart
+        if (Math.hypot(ca.x - g.x, ca.y - g.y) > .35) { walkTo(ca.x, ca.y, 2.6*pace); return; }   // walk back to the cart
         const p = S.golfers.find(o => o.grp && o.grp === g.grp && o.slot === g.slot + 1 && !o.done);
         if (p && p.wantCart && !p.boarded && Math.hypot(p.x - ca.x, p.y - ca.y) > .6 && (g.waitT = (g.waitT || 0) + dt) < 7) return;   // wait for the passenger
         g.waitT = 0;
         const r = cartRoute(ca.x, ca.y, tx, ty);
-        if (!r || !r.length) g.cartFail = tk;
+        if (!r || !r.length) { g.cartFail = tk; (g.cartFails = g.cartFails || []).push(tk); if (g.cartFails.length > 8) g.cartFails.shift(); g.cDec = false; }
         if (r && r.length) { g.route = r.slice(); g.stageF = null; if (g.leaving) { const sl = stageSlotFor(g); if (sl) { g.route.push([sl.x, sl.y]); g.stageF = sl.f; } } g.driving = true; g.cartAt = null; g.cart = true; if (p && p.wantCart && Math.hypot(p.x - ca.x, p.y - ca.y) <= .7) { p.boarded = true; g.passenger = p; } return; }
       }
     }
@@ -3210,7 +3217,7 @@ function stepGolfer(g, dt){
       if (g.leaving) { g.done = true; finishRound(g); }
       else if (dtr && (g.practice || g.warm)) { g.state = 'practice'; g.t = g.practice ? 7 + Math.random()*6 : 5 + Math.random()*3; g.pf = dtr.f; g.detour = null; const sp = practiceSpot(g, dtr.f); if (sp) { g.x = sp.x; g.y = sp.y; g.pface = sp.face; } else g.pface = null; }
       else if (dtr) { g.detour = null; g.state = 'using'; g.uf = dtr.f; g.t = dtr.f.type === 'bench' ? 4.5 : dtr.f.type === 'restroom' ? 3.5 : 3; if (dtr.f.type === 'bench') { const c = facCenter(dtr.f); g.x = c.x; g.y = c.y + .05; } }
-      else { g.state = 'address'; g.t = 1.2; g.atTee = g.toTee; g.toTee = false; }
+      else { g.state = 'address'; g.t = 1.2; g.atTee = g.toTee; g.toTee = false; if (g.atTee) g.teeArr = S.clock; }
     } else { g.x += dx/d*step; g.y += dy/d*step; }
   } else if (g.state === 'practice') {
     g.t -= dt; if (g.t <= 0) { if (g.practice) practiceUse(g, g.pf); const list = g.practice || g.warm || [], nx = list.shift(); g.pf = null;
@@ -3218,13 +3225,65 @@ function stepGolfer(g, dt){
   } else if (g.state === 'using') {
     g.t -= dt; if (g.t <= 0) { const f = g.uf; g.uf = null; g.state = 'walk'; if (f) useFacility(g, f); }
   } else if (g.state === 'address') {
-    let ah = null;
+    let ah = null; g.up = false; g.qWalk = false;
+    const slide = q => { const d = Math.hypot(q[0] - g.x, q[1] - g.y); if (d > .03) { const st = Math.min(d, 1.6*dt); g.x += (q[0] - g.x)/d*st; g.y += (q[1] - g.y)/d*st; g.qWalk = true; } };
+    let turnWait = false, rank = 0;
+    if (g.atTee) { rank = teeRank(g); slide(queueSpot(g, rank)); }   // v115: groups at a tee line up behind it; each golfer has their own spot
+    else if (g.grp && !ballTurn(g)) { turnWait = true; slide(waitSpot(g)); }   // v115: in a group, the player farthest from the hole plays first
+    else slide(standSpot(g, 0));
     if (g.grp && g.atTee && S.golfers.some(o => o !== g && o.grp === g.grp && !o.done && !o.leaving && (o.hole < g.hole || (o.hole === g.hole && o.toTee)))) { g.t = .5; g.waiting = true; }
     else if (g.atTee && !g.ep && !g.practice && (ah = aheadOf(g))) { g.t = .5; g.waiting = true; waitTick(g, ah, dt); }
-    else { g.waiting = false; if (g.atTee && g.slot) { g.t -= dt*.6; if (g.t <= 0) { g.x = g.bx - .3; g.y = g.by + .14; g.atTee = false; swing(g); } } else { g.t -= dt; if (g.t <= 0) { g.atTee = false; swing(g); } } }
+    else if (turnWait || g.qWalk || (g.atTee && (rank > 0 || onDeck(g)))) { g.t = Math.max(g.t, turnWait || rank > 0 ? .9 : .5); g.waiting = false; }   // wait your turn (the next player in a group steps up quickly)
+    else { g.waiting = false; g.up = true; g.t -= dt; if (g.t <= 0) { if (g.atTee) { const s0 = standSpot(g, 0); g.x = s0[0]; g.y = s0[1]; } g.atTee = false; swing(g); } }
   } else if (g.state === 'flight' && g.fl) {
     g.fl.t += dt; if (g.fl.t >= g.fl.T) land(g);
   }
+}
+// v115: where a golfer stands. Left of the ball, or another side when that spot is water, rock or a building.
+const standOK = (x, y) => { const fx = Math.floor(x), fy = Math.floor(y); if (fx < 0 || fy < 0 || fx >= COLS || fy >= ROWS) return false; const i = fy*COLS + fx, t = G[i]; return (t !== T.WATER || BR[i] === 1) && t !== T.ROCK && t !== T.HOUSE && !(FO[i] >= 0); };
+function standSpot(g, sl){
+  const k = g.bx.toFixed(2) + ',' + g.by.toFixed(2) + ',' + sl; if (g.ssK === k) return g.ss;
+  const a = .3 + sl*.24, b = .14 + sl*.12, opts = [[-a, b], [a, b], [-a, -b], [a, -b], [-b, a], [b, -a]];
+  const s = opts.map(([ox, oy]) => [g.bx + ox, g.by + oy]).find(([x, y]) => standOK(x, y)) || [g.bx, g.by];
+  g.ssK = k; g.ss = s; return s;
+}
+// v115: away from the tee, the group plays in turn: farthest from the hole first, and nobody hits while a ball is in the air
+function ballTurn(g){
+  const h = S.holes[g.hole]; if (!h) return true; const px = h.pin.x + .5, py = h.pin.y + .5; let best = null, bd = -1;
+  const near = (x, y) => Math.hypot(x - g.bx, y - g.by) < 4;   // only players near each other take turns, so the round keeps moving
+  for (const o of S.golfers) { if (o.grp !== g.grp || o.done || o.leaving || o.hole !== g.hole) continue; if (o.state === 'flight') { if (o.fl && near(o.fl.tx, o.fl.ty)) return false; continue; }
+    if (o.state !== 'address' || o.atTee || (o !== g && !near(o.bx, o.by))) continue; const d = Math.hypot(o.bx - px, o.by - py) + (o.slot || 0)*1e-3; if (d > bd) { bd = d; best = o; } }
+  return !best || best === g;
+}
+// where a player waits for their turn: a step back from their ball, away from the hole, a little to the side
+function waitSpot(g){
+  const h = S.holes[g.hole], s0 = standSpot(g, 0); if (!h) return s0;
+  const k = g.bx.toFixed(2) + ',' + g.by.toFixed(2); if (g.wsK === k) return g.ws;
+  const px = h.pin.x + .5, py = h.pin.y + .5, d = Math.hypot(g.bx - px, g.by - py) || 1, ux = (g.bx - px)/d, uy = (g.by - py)/d, sd = ((g.slot || 0) - 1.5)*.55;
+  let out = s0; for (const b of [.9, 1.3, .6]) { const x = g.bx + ux*b - uy*sd, y = g.by + uy*b + ux*sd; if (standOK(x, y)) { out = [x, y]; break; } }
+  g.wsK = k; g.ws = out; return out;
+}
+// someone lower in the batting order of this group is still waiting to hit from this tee
+const onDeck = g => !!(g.grp && g.slot && S.golfers.some(o => o !== g && o.grp === g.grp && !o.done && o.atTee && o.hole === g.hole && (o.slot || 0) < g.slot));
+// how many other groups got to this tee first (0 = we're next). arriving: count the groups already standing there.
+function teeRank(g, arriving){
+  const me = g.grp || -g.id, arr = new Map();
+  for (const o of S.golfers) if (!o.done && !o.leaving && o.hole === g.hole && o.atTee && o.state === 'address') { const k = o.grp || -o.id; arr.set(k, Math.min(arr.get(k) ?? Infinity, o.teeArr ?? 0)); }
+  if (arriving && !arr.has(me)) return arr.size;   // a group whose first players are already at the tee keeps its place in line
+  const mine = arr.get(me); if (mine == null) return 0;
+  let r = 0; for (const [k, t] of arr) if (k !== me && (t < mine || (t === mine && k < me))) r++; return r;
+}
+// the spot for a golfer at a tee: their slot by the tee markers, or in line behind the tee while other groups go first
+function queueSpot(g, rank){
+  const h = S.holes[g.hole], sl = g.slot || 0; if (!h || rank <= 0) return standSpot(g, sl);
+  const k = g.hole + ':' + rank + ':' + sl; if (g.qsK === k) return g.qs;
+  const tx = h.tee.x + .5, ty = h.tee.y + .5, L = Math.hypot(h.pin.x - h.tee.x, h.pin.y - h.tee.y) || 1, ux = (h.tee.x - h.pin.x)/L, uy = (h.tee.y - h.pin.y)/L;
+  let out = null; const free = (x, y) => standOK(x, y) && !S.golfers.some(o => o !== g && !o.done && o.qsK && o.qs && o.hole === g.hole && Math.hypot(o.qs[0] - x, o.qs[1] - y) < .35);
+  const back = 1.3 + rank*1.1, side = (sl - 1.5)*.42, bx = tx + ux*back - uy*side, by = ty + uy*back + ux*side;
+  for (const sd of [0, 1.5, -1.5, 2.8, -2.8]) { const x = bx - uy*sd, y = by + ux*sd; if (free(x, y)) { out = [x, y]; break; } }
+  for (let r = .5; !out && r <= 3; r += .5) for (let k = 0; k < 8; k++) { const a = k*.785 + r, x = bx + Math.cos(a)*r, y = by + Math.sin(a)*r; if (free(x, y)) { out = [x, y]; break; } }
+  if (!out) out = standSpot(g, sl);
+  g.qsK = k; g.qs = out; return out;
 }
 // v101: a group can't tee off while the group ahead is still in range down the fairway (on a par 3: still on the hole).
 function aheadOf(g){
@@ -6213,15 +6272,27 @@ function crowdFocus(){
 }
 function placeCrowd(){
   const n = Math.min(CROWD_MAX, Math.max(24, Math.round(crowdFans()/5))), r = rng(S.day*7 + S.holes.length), spots = [], focus = crowdFocus().map(i => S.holes[i]).filter(Boolean);
-  const bad = new Set([T.WATER, T.GREEN, T.FAIR, T.TEE, T.SAND, T.POT, T.GBUNK, T.HOUSE, T.TREES, T.ROCK, T.PATH]);
+  const bad = new Set([T.WATER, T.GREEN, T.FAIR, T.FCUT, T.TEE, T.SAND, T.POT, T.GBUNK, T.HOUSE, T.TREES, T.ROCK, T.PATH]);
+  const play = new Set([T.FAIR, T.FCUT, T.GREEN, T.TEE]), keepOff = new Set([T.FAIR, T.FCUT, T.GREEN, T.TEE, T.SAND, T.POT, T.GBUNK, T.WATER, T.HOUSE, T.ROCK]);
+  const taken = [];
+  // v115: a fan stands in the rough with clear space around them (never on or at the very edge of a fairway, green, tee or bunker),
+  // close enough to line the hole, and not on top of another fan
+  const okSpot = (x, y, near) => {
+    const t = at(x, y); if (t < 0 || bad.has(t) || !ownedAt(Math.floor(x), Math.floor(y)) || FO[Math.floor(y)*COLS + Math.floor(x)] >= 0) return false;
+    for (const [ox, oy] of [[.6, 0], [-.6, 0], [0, .6], [0, -.6], [.43, .43], [-.43, .43], [.43, -.43], [-.43, -.43]]) if (keepOff.has(at(x + ox, y + oy))) return false;
+    if (near) { let ok = false; for (let a = 0; a < 6.28 && !ok; a += .785) for (const rr of [1.2, 1.9, 2.6]) if (play.has(at(x + Math.cos(a)*rr, y + Math.sin(a)*rr))) { ok = true; break; } if (!ok) return false; }
+    for (const o of taken) if ((o[0] - x)**2 + (o[1] - y)**2 < .12) return false;
+    return true;
+  };
   const place = (h, count) => {
     const px = h.pin.x + .5, py = h.pin.y + .5, tx = h.tee.x + .5, ty = h.tee.y + .5, ang = Math.atan2(py - ty, px - tx); let tries = 0, k = 0;
-    while (k < count && tries++ < count*14) {
-      let x, y;
-      if (r() < .62) { const a = ang + Math.PI*(.3 + r()*1.4)*(r() < .5 ? 1 : -1), d = 2.5 + r()*1.3; x = px + Math.cos(a)*d; y = py + Math.sin(a)*d; }
-      else { const f = .05 + r()*.85, side = r() < .5 ? 1 : -1, off = 2.3 + r()*1.1; x = lerp(tx, px, f) + Math.cos(ang + Math.PI/2)*off*side; y = lerp(ty, py, f) + Math.sin(ang + Math.PI/2)*off*side; }
-      const t = at(x, y); if (t < 0 || bad.has(t) || !ownedAt(Math.floor(x), Math.floor(y)) || FO[Math.floor(y)*COLS + Math.floor(x)] >= 0) continue;
-      spots.push(fanLook(r, { x, y, face: Math.atan2(px - x, py - y), grp: S.holes.indexOf(h) })); k++;
+    while (k < count && tries++ < count*40) {
+      let x, y, fx = px, fy = py;
+      if (r() < .55) { const a = ang + Math.PI*(.25 + r()*1.5)*(r() < .5 ? 1 : -1), d = 2.2 + r()*3.6; x = px + Math.cos(a)*d; y = py + Math.sin(a)*d; }
+      else { const f = .08 + r()*.84, side = r() < .5 ? 1 : -1, off = 2 + r()*4.5, cx = lerp(tx, px, f), cy = lerp(ty, py, f); x = cx + Math.cos(ang + Math.PI/2)*off*side; y = cy + Math.sin(ang + Math.PI/2)*off*side;
+        fx = lerp(tx, px, Math.min(1, f + .12)); fy = lerp(ty, py, Math.min(1, f + .12)); }   // fans along the fairway face down the hole, toward the landing area
+      if (!okSpot(x, y, tries < count*30)) continue;
+      taken.push([x, y]); spots.push(fanLook(r, { x, y, face: Math.atan2(fx - x, fy - y), grp: S.holes.indexOf(h) })); k++;
     }
   };
   for (const f of S.facilities) if (f.type === 'grandstand') for (const st of standSeats(f)) if (r() < .85) spots.push(fanLook(r, { ...st }));
@@ -6317,14 +6388,17 @@ function drawCrowd(cheer){
   for (const k of FAN_PARTS) { const m = F[k]; m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 }
 // Walking map for fans: distance (in steps) from every tile to the group's spots, over tiles a spectator may cross.
-const FAN_BLOCK = new Set([T.WATER, T.GREEN, T.TEE, T.SAND, T.POT, T.GBUNK, T.HOUSE, T.ROCK]);
+const FAN_BLOCK = new Set([T.WATER, T.GREEN, T.TEE, T.SAND, T.POT, T.GBUNK, T.HOUSE, T.ROCK]), FAN_SLOW = new Set([T.FAIR, T.FCUT]);
 const fanOK = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS && !FAN_BLOCK.has(G[y*COLS + x]) && !(FO[y*COLS + x] >= 0) || (x >= 0 && y >= 0 && x < COLS && y < ROWS && BR[y*COLS + x] === 1);
-function fanField(spots){
-  const D = new Int16Array(COLS*ROWS).fill(-1), q = [];
-  for (const sp of spots) { const i = Math.floor(sp.y)*COLS + Math.floor(sp.x); if (D[i] < 0) { D[i] = 0; q.push(i); } }
-  for (let qi = 0; qi < q.length; qi++) { const i = q[qi], x = i % COLS, y = (i - x)/COLS;
+function fanField(spots){   // v115: cost map (fairways cost 6× to cross), so fans walk around the fairway when they can
+  const D = new Float64Array(COLS*ROWS).fill(-1), heap = [];
+  const push = i => { heap.push(i); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (D[heap[p]] <= D[heap[k]]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2*k + 1, rr = l + 1; let m = k; if (l < heap.length && D[heap[l]] < D[heap[m]]) m = l; if (rr < heap.length && D[heap[rr]] < D[heap[m]]) m = rr; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+  const done = new Uint8Array(COLS*ROWS);
+  for (const sp of spots) { const i = Math.floor(sp.y)*COLS + Math.floor(sp.x); if (D[i] < 0) { D[i] = 0; push(i); } }
+  while (heap.length) { const i = pop(); if (done[i]) continue; done[i] = 1; const d = D[i], x = i % COLS, y = (i - x)/COLS;
     for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]) { const nx = x + dx, ny = y + dy; if (!fanOK(nx, ny)) continue;
-      if (dx && dy && (!fanOK(x + dx, y) || !fanOK(x, y + dy))) continue; const n = ny*COLS + nx; if (D[n] >= 0) continue; D[n] = D[i] + 1; q.push(n); } }
+      if (dx && dy && (!fanOK(x + dx, y) || !fanOK(x, y + dy))) continue; const n = ny*COLS + nx; if (done[n]) continue; const nd = d + (dx && dy ? 1.414 : 1)*(FAN_SLOW.has(G[n]) ? 6 : 1); if (D[n] >= 0 && D[n] <= nd) continue; D[n] = nd; push(n); } }
   return D;
 }
 // next point for a walking fan: downhill on the map, or straight to the spot once close (or if the map can't help)
@@ -6558,8 +6632,9 @@ function nearestDrivable(x, y, walker){
   return null;
 }
 function clearLine(x0, y0, x1, y1, walker){
-  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(d/.3));
-  for (let k=1; k<n; k++) { const x = lerp(x0, x1, k/n), y = lerp(y0, y1, k/n); if (!drivable(Math.floor(x), Math.floor(y), walker)) return false; }
+  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(d/.22)), w = .2, px = d ? -(y1 - y0)/d*w : 0, py = d ? (x1 - x0)/d*w : 0;   // v115: checks a body-wide strip, not just the center line
+  for (let k=1; k<n; k++) { const x = lerp(x0, x1, k/n), y = lerp(y0, y1, k/n);
+    if (!drivable(Math.floor(x), Math.floor(y), walker) || !drivable(Math.floor(x + px), Math.floor(y + py), walker) || !drivable(Math.floor(x - px), Math.floor(y - py), walker)) return false; }
   return true;
 }
 // Cheapest route on the tile grid (cart paths cost less), then straightened where the way is clear.
@@ -6571,16 +6646,24 @@ function walkVia(g, tx, ty, stick){
   while (g.wr.length && Math.hypot(g.wr[0][0] - g.x, g.wr[0][1] - g.y) < .04) g.wr.shift();
   return g.wr.length ? g.wr[0] : null;
 }
+// v115: a straight walk out of a building or facility: fine through footprints, never through water, rocks or trees
+function exitOK(x0, y0, x1, y1){ const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(d/.2));
+  for (let k = 1; k <= n; k++) { const x = Math.floor(lerp(x0, x1, k/n)), y = Math.floor(lerp(y0, y1, k/n)); if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return false; const i = y*COLS + x, t = G[i]; if ((t === T.WATER && BR[i] !== 1) || t === T.ROCK || t === T.TREES) return false; }
+  return true; }
 function drivePath(x0, y0, x1, y1, walker, stick){
   const a = nearestDrivable(x0, y0, walker), b = nearestDrivable(x1, y1, walker); if (!a || !b) return null;
   const end = drivable(Math.floor(x1), Math.floor(y1), walker) ? [x1, y1] : [b[0] + .5, b[1] + .5];
   if (clearLine(x0, y0, end[0], end[1], walker)) return [end];
-  const N = COLS*ROWS, dist = new Float32Array(N).fill(1e9), prev = new Int32Array(N).fill(-1), s = a[1]*COLS + a[0], goal = b[1]*COLS + b[0];
+  const N = COLS*ROWS, dist = new Float64Array(N).fill(1e9), prev = new Int32Array(N).fill(-1), s = a[1]*COLS + a[0], goal = b[1]*COLS + b[0];
   const heap = [s]; dist[s] = 0;
   const push = i => { heap.push(i); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (dist[heap[p]] <= dist[heap[k]]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2*k + 1, r = l + 1; let m = k; if (l < heap.length && dist[heap[l]] < dist[heap[m]]) m = l; if (r < heap.length && dist[heap[r]] < dist[heap[m]]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+  // v115: starting inside a building or a facility (the range bays, a patio): any open tile nearby can start the route,
+  // so golfers don't get boxed in and walk straight through water instead
+  if (!drivable(Math.floor(x0), Math.floor(y0), walker)) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+    const x = Math.floor(x0) + dx, y = Math.floor(y0) + dy; if (!drivable(x, y, walker) || !exitOK(x0, y0, x + .5, y + .5)) continue; const i = y*COLS + x, d = Math.hypot(dx, dy)*1.2; if (d < dist[i]) { dist[i] = d; push(i); } }
   let found = false, guard = 0;
-  while (heap.length && guard++ < 20000) {
+  while (heap.length && guard++ < N*8) {
     const i = pop(); if (i === goal) { found = true; break; }
     const x = i % COLS, y = (i - x)/COLS;
     for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]) {
