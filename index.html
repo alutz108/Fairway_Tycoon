@@ -1226,7 +1226,8 @@ const ALL_TOOLS = ['hole','dogleg','fairway','green','sand','pot','gbunk','waste
 const NATIVE_STYLE = {
   desert:    { rim:'#c79f6e', fill:'#dcbb8c', tuft:'#8a7a4a', name:'desert', dots:true },
   sandhills: { rim:'#d3bf8c', fill:'#e8d8aa', tuft:'#9a8f52', name:'waste area' },
-  fescue:    { rim:'#b9ad63', fill:'#cfc27a', tuft:'#a39548', name:'fescue' }
+  fescue:    { rim:'#b9ad63', fill:'#cfc27a', tuft:'#a39548', name:'fescue' },
+  heath:     { rim:'#7e5c86', fill:'#a07fa8', tuft:'#6f4f7a', name:'heather' }
 };
 const nativeOf = () => NATIVE_STYLE[LEVELS[S.level].native || 'sandhills'];
 const LIEVAL = { [T.GREEN]:5, [T.FAIR]:4, [T.TEE]:3.5, [T.ROUGH]:1, [T.SAND]:-2, [T.TREES]:-4, [T.WATER]:-12, [T.HOUSE]:-12, [T.FLOWERS]:-3, [T.ROCK]:-15, [T.NATIVE]:-1, [T.PATH]:2.5, [T.POT]:-4, [T.GBUNK]:-2.5, [T.WASTE]:-.5, [T.FCUT]:2.5, [T.DEEP]:-1.5, [T.FESCUE]:-3, [T.SHRUB]:-3 };
@@ -1254,9 +1255,27 @@ const LEVELS = [
   { name:'Sea Breeze Par 3', style:'Par 3 course · seaside', par3:true, blurb:'A breezy little par 3 course by the bay, with sandy dunes and pot bunkers. Short, fun and affordable, but not a tour venue.',
     seed:117, cash:10000, fee:22, tree:'palm', trees:.1, ponds:1, sand:8, potBunkers:true, waste:2, native:'fescue', coast:{ side:'left', type:'beach' }, goals:{ holes:9, stars:3, earned:4500 } },
   { name:'Kilbrae Old Links', style:'Old links · Scotland & Ireland', links:true, blurb:'Wild, windswept links land by the sea in the spirit of the old Scottish and Irish courses. Expect rain, cloud and wind, deep pot bunkers, golden fescue and sheep grazing between the holes.',
-    seed:131, cash:22000, fee:45, tree:'round', trees:.04, ponds:1, sand:14, potBunkers:true, waste:2, native:'fescue', rocks:3, coast:{ side:'left', type:'beach' }, goals:{ holes:9, stars:4, earned:9000 } }
+    seed:131, cash:22000, fee:45, tree:'round', trees:.04, ponds:1, sand:14, potBunkers:true, waste:2, native:'fescue', rocks:3, coast:{ side:'left', type:'beach' }, goals:{ holes:9, stars:4, earned:9000 } },
+  // v120: eight new settings
+  { name:'Alpine Ridge', style:'Mountain golf', theme:'alpine', alt:1.08, cool:true, blurb:'Big drops off mountainside tees, rushing creeks and tall evergreens under snow-capped peaks, inspired by the mountain courses of Colorado and the Canadian Rockies. The thin air carries the ball about 8% farther.',
+    seed:141, cash:26000, fee:55, tree:'fir', trees:.45, ponds:1, creek:true, sand:3, rocks:5, goals:{ holes:9, stars:4, earned:10000 } },
+  { name:'Lava Coast', style:'Volcanic island resort', theme:'lava', lava:9, warm:true, blurb:'Black lava fields, palms and the Pacific on two sides, with a volcano smoking in the distance, inspired by the island resort courses of Hawaii. Lava plays as out of bounds, so expect forced carries.',
+    seed:153, cash:28000, fee:65, tree:'palm', trees:.12, ponds:1, sand:4, flowers:3, coast:{ side:'left', type:'beach' }, coast2:true, goals:{ holes:9, stars:4, earned:12000 } },
+  { name:'Prairie Dunes', style:'Heartland sand hills', theme:'prairie', prairie:true, blurb:'Endless rolling grassland with hardly a tree, natural blowout bunkers and wind that never quits, inspired by the minimalist sand hills courses of Nebraska. The land and the wind are the defense.',
+    seed:167, cash:18000, fee:45, tree:'round', trees:.02, ponds:0, sand:9, blowouts:true, waste:7, native:'fescue', goals:{ holes:9, stars:3, earned:7000 } },
+  { name:'Maple Valley', style:'New England autumn', theme:'autumn', walls:5, cool:true, blurb:'Blazing orange and red maples, old fieldstone walls running across the land and a stream through the valley, inspired by classic New England courses in October. Stone walls play like rocks: out of bounds.',
+    seed:179, cash:22000, fee:50, tree:'maple', trees:.4, ponds:1, creek:true, sand:3, flowers:2, goals:{ holes:9, stars:4, earned:9000 } },
+  { name:'Bayou Bend', style:'Louisiana swamp', theme:'bayou', warm:true, blurb:'Moss-draped cypress, black-water bayous everywhere and gators sunning on the banks, inspired by the swamp courses of the Gulf Coast. Target golf over water from start to finish.',
+    seed:191, cash:20000, fee:45, tree:'swamp', trees:.3, ponds:9, creek:true, sand:3, goals:{ holes:9, stars:3, earned:7000 } },
+  { name:'Jungle Falls', style:'Tropical rainforest', theme:'jungle', warm:true, wet:true, blurb:'Thick rainforest with fairways cut through the trees, a river and bright tropical flowers, inspired by the jungle courses of Costa Rica. Miss the fairway and the jungle keeps your ball.',
+    seed:203, cash:24000, fee:50, tree:'jungle', trees:.62, ponds:2, creek:true, sand:3, flowers:6, goals:{ holes:9, stars:4, earned:9000 } },
+  { name:'Riverside City Park', style:'Urban park course', theme:'city', city:true, blurb:'A green escape on the riverbank with the city skyline right behind it, inspired by big-city public courses. A river runs through, and golfers from all over town want a tee time: expect 30% more players.',
+    seed:217, cash:20000, fee:45, tree:'round', trees:.18, ponds:1, creek:true, river:true, sand:4, flowers:6, goals:{ holes:9, stars:3, earned:9000 } },
+  { name:'Heathland Commons', style:'Heathland', theme:'heathland', cool:true, blurb:'Purple heather, silver birch and Scots pine on firm, sandy ground, inspired by the classic heathland courses outside London. Miss the fairway and you’re in the heather.',
+    seed:229, cash:22000, fee:50, tree:'birch', trees:.25, ponds:0, sand:6, waste:9, native:'heath', goals:{ holes:9, stars:4, earned:9000 } }
 ];
 const isPar3 = (i = S.level) => !!(LEVELS[i] && LEVELS[i].par3);
+const altK = () => (LEVELS[S.level] && LEVELS[S.level].alt) || 1;   // v120: thin mountain air carries the ball farther
 const PAR3_MAX = 250, PAR3_FAC = ['snack','drinks','bench','restroom','putting','proshop'];
 const pick = a => a[Math.floor(Math.random()*a.length)];
 const FIRST = ['Michael','David','John','Robert','William','Chris','Matt','Mike','Steve','Brian','Jason','Jeff','Scott','Eric','Mark','Paul','Dan','Greg','Tim','Andrew','Josh','Justin','Brandon','Kyle','Adam','Nick','Tyler','Zach','Sean','Patrick','Jake','Ben','Alex','Sam','Joe','Tony','Frank','Gary','Larry','Rick','Doug','Phil','Carl','Pete','Jim','Bill','Bob','Ed','Jack','Henry','Will','Luke','Nate','Evan','Cole','Grant','Blake','Max','Owen','Dylan','Aaron','Jordan','Carlos','Miguel','Jose','Juan','Diego','Omar','Ali','Hassan','Wei','Jun','Hiro','Raj','Arjun','Vikram','Kwame','Jamal','Malik','Terrell','Sarah','Jennifer','Jessica','Ashley','Emily','Amanda','Lauren','Megan','Rachel','Nicole','Katie','Amy','Lisa','Karen','Susan','Linda','Laura','Julie','Kelly','Heather','Michelle','Stephanie','Anna','Emma','Hannah','Abby','Natalie','Chloe','Ava','Mia','Lily','Zoe','Ella','Claire','Kate','Beth','Diane','Carol','Nancy','Rebecca','Christina','Monica','Vanessa','Carmen','Gabriela','Ana','Lucia','Yuna','Mina','Aiko','Neha','Anjali','Fatima','Leila','Amara','Tiana','Jasmine','Keisha','Simone','James','Maria','Derek','Aisha','Tom','Priya','Luis','Hannah','Marcus','Sofia','Kevin','Grace','Andre','Mei','Ryan','Olivia','Darnell','Elena','Sam','Nina','Jake','Fatima','Connor','Rosa','Ben','Keisha','Raj','Claire','Mateo','Tara','Owen','Lena','Trevor','Yuki','Colin','Imani'];
@@ -1332,7 +1351,7 @@ let TS = new Uint8Array(COLS*ROWS);
 let G = new Uint8Array(COLS*ROWS), E = new Int8Array(COLS*ROWS), BR = new Uint8Array(COLS*ROWS), FR = new Uint8Array(COLS*ROWS), FO = new Int16Array(COLS*ROWS).fill(-1);
 const ELH = .22, EMAX = 8; // one elevation level = 0.22 tiles = about 5.5 yards
 const elevAt = (x, y) => { const xx = Math.floor(x), yy = Math.floor(y); return xx < 0 || yy < 0 || xx >= COLS || yy >= ROWS || G[yy*COLS+xx] === T.WATER ? 0 : E[yy*COLS+xx]; };
-const HILLS = [3, 2, 2, 4, 2, 3, 0, 3, 4, 3, 2, 5];
+const HILLS = [3, 2, 2, 4, 2, 3, 0, 3, 4, 3, 2, 5, 9, 4, 5, 3, 0, 3, 1, 3];
 function genElev(L, g){
   const r = rng(L.seed + 99), e = new Int8Array(COLS*ROWS), n = Math.round((HILLS[LEVELS.indexOf(L)] ?? 2)*AF);
   for (let i=0; i<n; i++) {
@@ -1556,9 +1575,12 @@ function genMap(L){
       if (L.coast.type === 'beach' && r() < .3) set(edge+2, T.SAND, true);
     }
   }
+  if (L.coast2) {   // v120: sea along the top too (Lava Coast)
+    for (let i=0; i<COLS; i++) { const edge = RING_W + 1 + Math.round(1.2*Math.sin(i*.5) + r()*.8); for (let k=0; k<edge; k++) put(i, k, T.WATER, false); put(i, edge, T.SAND, true); }
+  }
   if (L.creek) {
-    let x = 4 + Math.floor(r()*10);
-    for (let y=0; y<ROWS-7; y++) { put(x,y,T.WATER,false); if (r() < .25) put(x+1,y,T.WATER,false); x = clamp(x + Math.round((r()-.5)*2.2), 2, COLS-3); }
+    let x = L.river ? Math.round(COLS*.42 + r()*6) : 4 + Math.floor(r()*10);
+    for (let y=0; y<ROWS-7; y++) { put(x,y,T.WATER,false); if (L.river || r() < .25) put(x+1,y,T.WATER,false); if (L.river && r() < .5) put(x+2,y,T.WATER,false); x = clamp(x + Math.round((r()-.5)*(L.river ? 1.4 : 2.2)), 2, COLS-4); }
   }
   for (let i=0; i<Math.round(L.trees*30*AF); i++) blob(r()*COLS, r()*ROWS*.92, 1 + r()*2.4, T.TREES, L.desert ? .22 : .82);
   for (let i=0; i<Math.round((L.flowers||0)*AF); i++) blob(r()*COLS, r()*ROWS*.9, .7 + r()*.9, T.FLOWERS, .9);
@@ -1570,6 +1592,12 @@ function genMap(L){
   for (let i=0; i<Math.round((L.waste||0)*AF); i++) blob(r()*COLS, r()*ROWS*.9, 1.2 + r()*1.8, T.NATIVE, .9);
   for (let i=0; i<Math.round(L.sand*AF); i++) blob(r()*COLS, r()*ROWS*.9, L.potBunkers ? .55 + r()*.4 : .8 + r()*1.1, T.SAND);
   for (let i=0; i<Math.round((L.rocks||0)*AF); i++) blob(r()*COLS, r()*ROWS*.9, .6 + r()*.9, T.ROCK, .8);
+  for (let i=0; i<Math.round((L.lava||0)*AF); i++) { const cx = r()*COLS, cy = r()*ROWS*.9; blob(cx, cy, 1.4 + r()*2.2, T.ROCK, .85); blob(cx + (r()-.5)*4, cy + (r()-.5)*4, .8 + r()*1.4, T.ROCK, .8); }   // lava fields
+  for (let i=0; i<Math.round((L.walls||0)*AF); i++) {   // fieldstone walls: straight runs with gaps to walk through
+    const horiz = r() < .5, len = 8 + Math.floor(r()*14); let x = Math.floor(r()*COLS), y = Math.floor(r()*ROWS*.9);
+    for (let k=0; k<len; k++) { if (k % 7 !== 3) put(x, y, T.ROCK); if (horiz) x++; else y++; if (r() < .15) { if (horiz) y += r() < .5 ? 1 : -1; else x += r() < .5 ? 1 : -1; } }
+  }
+  if (L.blowouts) for (let i=0; i<Math.round(6*AF); i++) { const cx = r()*COLS, cy = r()*ROWS*.9; blob(cx, cy, 1 + r()*1.2, T.SAND, .9); blob(cx + 1.2, cy - .8, .9, T.NATIVE, .7); }   // sandy blowouts on the hills
   for (let y=CHY-4; y<CHY+3; y++) for (let x=CHX-4; x<CHX+6; x++) if (Math.hypot(x+.5-(CHX+1), y+.5-(CHY+.5)) < 3.4) g[y*COLS+x] = T.ROUGH;
   for (let y=CHY; y<CHY+2; y++) for (let x=CHX; x<CHX+2; x++) g[y*COLS+x] = T.HOUSE;
   return g;
@@ -2018,7 +2046,7 @@ function rebuildTerrain(full){
   const LV = LEVELS[S.level], NS = nativeOf();
   const grass = LV.lush ? '#42a034' : LV.links ? '#74963f' : '#4fa63a';
   const TC = { [T.ROUGH]:grass, [T.FAIR]:'#8fd84f', [T.GREEN]:'#b2ef6a', [T.TEE]:'#8fd84f', [T.SAND]:'#f3e9cf', [T.WATER]:'#2c5878',
-    [T.TREES]: LV.desert ? NS.fill : '#5a4330', [T.HOUSE]:'#cbc3b0', [T.FLOWERS]:'#6b4a33', [T.ROCK]:'#8d877d', [T.NATIVE]:NS.fill, [T.PATH]:'#c9bfa8',
+    [T.TREES]: LV.desert ? NS.fill : '#5a4330', [T.HOUSE]:'#cbc3b0', [T.FLOWERS]:'#6b4a33', [T.ROCK]: LV.lava ? '#2f2a2b' : '#8d877d', [T.NATIVE]:NS.fill, [T.PATH]:'#c9bfa8',
     [T.POT]:'#eadcb2', [T.GBUNK]:'#f6eed8', [T.WASTE]:'#d6c398', [T.FCUT]:LV.lush ? '#5f9e38' : '#6aa83d', [T.DEEP]:LV.lush ? '#336723' : '#3a6f26', [T.FESCUE]:'#c4b664', [T.SHRUB]:'#5b4532' };
   const TCC = {}; for (const k in TC) TCC[k] = new TH.Color(TC[k]);
   const DRY_C = new TH.Color('#a99a5c'), FRINGE_C = new TH.Color('#96d257'), PAD = { range:new TH.Color('#80c24c'), putting:new TH.Color('#a3e05a') }, PAD_C = new TH.Color('#d6ccb8');
@@ -2092,7 +2120,15 @@ const FOREST = [
   { round:.4, pine:.4, autumn:.2 },
   { round:.5, autumn:.25, blossom:.15, willow:.1 },
   { palm:.6, round:.4 },
-  { round:.6, pine:.4 }
+  { round:.6, pine:.4 },
+  { fir:.75, pine:.15, birch:.1 },              // Alpine Ridge
+  { palm:.8, jungle:.2 },                       // Lava Coast
+  { round:.7, autumn:.3 },                      // Prairie Dunes (very few trees)
+  { maple:.55, autumn:.3, pine:.15 },           // Maple Valley
+  { swamp:.7, willow:.2, round:.1 },            // Bayou Bend
+  { jungle:.75, palm:.25 },                     // Jungle Falls
+  { round:.5, blossom:.2, willow:.15, autumn:.15 },   // Riverside City Park
+  { birch:.45, pine:.45, round:.1 }             // Heathland Commons
 ];
 function pickStyle(mix, h){ let acc = 0; const keys = Object.keys(mix), tot = keys.reduce((a,k) => a + mix[k], 0); for (const k of keys) { acc += mix[k]/tot; if (h <= acc) return k; } return keys[keys.length-1]; }
 const STYLE = {
@@ -2107,6 +2143,12 @@ const STYLE = {
   cactus: [ { g:'cyl', c:'#4f8a4a', p:[0,.3,0], s:[.07,.6,.07] }, { g:'sphere', c:'#4f8a4a', p:[0,.6,0], s:[.07,.07,.07] },
     { g:'cyl', c:'#4f8a4a', p:[-.13,.38,0], s:[.05,.22,.05] }, { g:'cyl', c:'#4f8a4a', p:[-.07,.28,0], s:[.045,.14,.045], r:[0,0,Math.PI/2] },
     { g:'cyl', c:'#4f8a4a', p:[.12,.45,0], s:[.05,.18,.05] }, { g:'cyl', c:'#4f8a4a', p:[.06,.37,0], s:[.045,.12,.045], r:[0,0,Math.PI/2] } ],
+  fir: [ { g:'trunk', c:'#5a3e28', p:[0,.1,0], s:[.045,.2,.045] }, { g:'cone', cols:['#1b4a30','#1f5536','#173f2a'], p:[0,.5,0], s:[.26,.72,.26], flat:true }, { g:'cone', c:'#eef3f5', p:[0,.9,0], s:[.08,.16,.08], flat:true } ],
+  maple: [ { g:'trunk', c:'#5e4030', p:[0,.2,0], s:[.055,.4,.055] }, { g:'blob', cols:['#e0472f','#ef6a2a','#d63a2f','#f28c28','#c92f3a'], p:[0,.64,0], s:[.33,.36,.33] } ],
+  birch: [ { g:'trunk', c:'#ece8e0', p:[0,.32,0], s:[.035,.64,.035] }, { g:'blob', cols:['#9ccf5a','#b5d96a','#8cc04c'], p:[0,.74,0], s:[.2,.26,.2] } ],
+  swamp: [ { g:'cone', c:'#6a5240', p:[0,.08,0], s:[.12,.16,.12] }, { g:'trunk', c:'#6a5240', p:[0,.4,0], s:[.045,.8,.045] }, { g:'ico1', cols:['#5d7a3a','#4f6d32','#6b8a44'], p:[0,.86,0], s:[.36,.12,.36], flat:true }, { g:'cone', c:'#a9ad9a', p:[.12,.66,.05], s:[.05,.26,.05], r:[Math.PI,0,0] }, { g:'cone', c:'#9ea28f', p:[-.1,.68,-.06], s:[.045,.22,.045], r:[Math.PI,0,0] } ],
+  jungle: [ { g:'trunk', c:'#5a4632', p:[0,.3,0], s:[.06,.6,.06] }, { g:'blob', cols:['#1f7a3a','#26883f','#196b32','#2f9a48'], p:[0,.78,0], s:[.42,.3,.42] } ],
+  lavarock: [ { g:'dode', cols:['#2f2b2c','#3a3435','#262223'], p:[0,.07,0], s:[.24,.14,.22], flat:true } ],
   bush: [ { g:'blob', c:'#4fae3a', p:[0,.09,0], s:[.18,.12,.18] } ],
   rock: [ { g:'dode', cols:['#8d877d','#7d776d','#9a958c'], p:[0,.08,0], s:[.22,.16,.2], flat:true } ]
 };
@@ -2192,7 +2234,7 @@ function buildProps(){
   for (const st in byStyle) for (const part of STYLE[st]) instanced(byStyle[st], part, undefined, true);
   for (const part of STYLE.bush) instanced(bushes, part);
   instanced(blooms, { g:'ico0', p:[0,0,0], s:[1,1,1] });   // tiny blooms: 20 triangles each is plenty
-  for (const part of STYLE.rock) instanced(rocks, part);
+  for (const part of STYLE[LEVELS[S.level].lava ? 'lavarock' : 'rock']) instanced(rocks, part);
   // shrubs: rounded bushes on mulch
   const shrubsA = [], shrubsB = [];
   eachTile(T.SHRUB, (x,y) => { for (let k=0; k<3; k++) (hash(x*3+k, y*7) < .5 ? shrubsA : shrubsB).push({ x: x + .2 + hash(x+k*9, y*2)*.6, y: y + .2 + hash(x*2, y+k*5)*.6, s: .75 + hash(x+k, y*3)*.5, r: hash(x, y+k)*6.28, h:0 }); });
@@ -2262,12 +2304,12 @@ function buildProps(){
 let ringGroup = new TH.Group(), ringFor = -1; scene.add(ringGroup);
 function buildRing(){
   scene.remove(ringGroup); freeGroup(ringGroup); ringGroup.traverse(o => { if (o.material && o.material.userData.ring) o.material.dispose(); }); ringGroup = new TH.Group(); scene.add(ringGroup); ringFor = S.level;
-  const LV = LEVELS[S.level], coast = LV.coast, wl = coast && coast.side === 'left', wt = coast && coast.side === 'top';
+  const LV = LEVELS[S.level], coast = LV.coast, wl = coast && coast.side === 'left', wt = (coast && coast.side === 'top') || !!LV.coast2;
   const m = new TH.MeshLambertMaterial({ color: LV.desert ? nativeOf().fill : LV.lush ? '#3a7d2c' : '#467f30' }), o = .3; m.userData.ring = true;
   const strip = (x0, z0, x1, z1, low) => { const me = new TH.Mesh(new TH.PlaneGeometry(x1-x0, z1-z0), m); me.rotation.x = -Math.PI/2; me.position.set((x0+x1)/2, low ? -.7 : -.03, (z0+z1)/2); me.receiveShadow = true; ringGroup.add(me); };
   const L = -COLS/2, R = COLS/2, Tp = -ROWS/2, B = ROWS/2;
   strip(L-RING, Tp-RING, L+o, B+RING, wl); strip(R-o, Tp-RING, R+RING, B+RING, false); strip(L, Tp-RING, R, Tp+o, wt); strip(L, B-o, R, B+RING, false);
-  const mix = FOREST[S.level] || { [LV.tree || 'round']:1 }, lists = {}, dens = LV.desert ? .18 : .62;
+  const mix = FOREST[S.level] || { [LV.tree || 'round']:1 }, lists = {}, dens = LV.desert ? .18 : LV.prairie ? .05 : .62;
   for (let y = -RING+1; y < ROWS+RING-1; y++) for (let x = -RING+1; x < COLS+RING-1; x++) {
     if (x > -3 && x < COLS+2 && y > -3 && y < ROWS+2) continue;
     if ((wl && x < 0) || (wt && y < 0 && x >= 0 && x < COLS)) continue;
@@ -2276,6 +2318,28 @@ function buildRing(){
       (lists[st] = lists[st] || []).push({ x: x + .2 + hash(x+k*7+3, y)*.6, y: y + .2 + hash(x, y+k*11+5)*.6, gy: -.02, s: .95 + hash(x+k, y+k+9)*.5, r: hash(x*2+k, y)*6.28, h: hash(x+k*3, y*7+2) }); }
   }
   for (const st in lists) for (const part of STYLE[st]) instanced(lists[st], part, ringGroup, true);
+  ringBackdrop(LV, L, R, Tp, B);
+}
+// v120: far scenery for the new settings: mountains, a volcano, a city skyline
+function ringBackdrop(LV, L, R, Tp, B){
+  const lam = c => { const m = new TH.MeshLambertMaterial({ color:c }); m.userData.ring = true; return m; };
+  const add = (geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new TH.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); ringGroup.add(o); return o; };
+  if (LV.theme === 'alpine') {
+    const rock = lam('#7a828c'), rock2 = lam('#68707a'), snow = lam('#f4f8fb');
+    for (let i=0; i<9; i++) { const x = L - 20 + i*(R - L + 40)/8 + (hash(i, 3) - .5)*10, z = Tp - RING - 14 - hash(i, 7)*16, h = 22 + hash(i, 11)*20, rad = 14 + hash(i, 5)*9;
+      add(new TH.ConeGeometry(rad, h, 7), i % 2 ? rock : rock2, x, h/2 - 1, z); add(new TH.ConeGeometry(rad*.34, h*.34, 7), snow, x, h - h*.17 - .9, z); }
+    for (let i=0; i<5; i++) { const z = Tp - 10 + i*(B - Tp + 20)/4, h = 16 + hash(i, 21)*12, rad = 11 + hash(i, 9)*6;
+      add(new TH.ConeGeometry(rad, h, 7), rock2, R + RING + 12 + hash(i, 4)*8, h/2 - 1, z); add(new TH.ConeGeometry(rad*.32, h*.32, 7), snow, R + RING + 12 + hash(i, 4)*8, h - h*.16 - .9, z); }
+  } else if (LV.theme === 'lava') {
+    const x = R + RING + 22, z = Tp - RING - 18;
+    add(new TH.CylinderGeometry(7, 30, 30, 10, 1, true), lam('#3a3133'), x, 14, z); add(new TH.CylinderGeometry(6.5, 6.5, .6, 10), lam('#ff6a2a'), x, 29, z);
+    for (let k=0; k<4; k++) add(new TH.SphereGeometry(3 + k*1.2, 8, 6), lam(k < 2 ? '#d8d2cc' : '#bdb6b0'), x + k*2.5, 33 + k*3.2, z - k*1.5, 1, .7, 1);   // a plume of steam
+  } else if (LV.theme === 'city') {
+    const cols = ['#8a96a8', '#9fb0c4', '#7c8798', '#b4c0cf', '#6f7c8e', '#a8a29a'];
+    for (let i=0; i<26; i++) { const w = 3 + hash(i, 2)*4, h = 8 + hash(i, 5)*26, d = 3 + hash(i, 8)*3, x = L - 10 + i*(R - L + 20)/25, z = Tp - RING - 6 - hash(i, 13)*8;
+      const b = add(new TH.BoxGeometry(w, h, d), lam(cols[i % cols.length]), x, h/2 - .5, z);
+      if (h > 22) add(new TH.CylinderGeometry(.08, .08, 4, 4), lam('#c8cdd4'), x, h + 1.5, z); }
+  }
 }
 
 // --- holes (flags, cups, tee markers) ---
@@ -2702,7 +2766,7 @@ function syncGolfers(){
 }
 
 // --- wildlife: ducks on ponds, alligators in warm-climate water, deer near the trees ---
-const WARM_LV = [2, 3, 5, 6, 10], DEER_LV = [0, 1, 3, 4, 5, 8, 9], SHEEP_LV = [11];
+const WARM_LV = [2, 3, 5, 6, 10, 16, 17], DEER_LV = [0, 1, 3, 4, 5, 8, 9, 12, 15, 19], SHEEP_LV = [11];
 const onLand = a => ['deer','sheep','goose','rabbit','fox','heron','gosling'].includes(a.kind);
 let animals = [];
 function makeAnimal(kind){
@@ -3076,7 +3140,7 @@ function nextInterval(){
   const st = S.course.stars, n = S.holes.length;
   const fair = 12 + st*10 + n*2;
   const pf = clamp(1.45 - .55*feeNow()/(fair*FEE_FAIR[feeKey()]*diffOf().fair), .1, 1.4);
-  const perDay = diffOf().crowd*n*2.5*(.35 + st/5)*pf*(1 + Math.min(S.prestige, 20)*.04)*WX[wx().k].golf*(isPar3() ? 1.3 : 1)*awardMul()*(houseLv() >= 4 ? 1.15 : 1)*(isWeekend() ? 1.5 : 1)*(isTwilight() ? 1.1 : 1)*rushMul()*(1 + Math.min(.15, (S.regulars || []).filter(r => r.sat >= 55).length*.004));
+  const perDay = (LEVELS[S.level].city ? 1.3 : 1)*diffOf().crowd*n*2.5*(.35 + st/5)*pf*(1 + Math.min(S.prestige, 20)*.04)*WX[wx().k].golf*(isPar3() ? 1.3 : 1)*awardMul()*(houseLv() >= 4 ? 1.15 : 1)*(isWeekend() ? 1.5 : 1)*(isTwilight() ? 1.1 : 1)*rushMul()*(1 + Math.min(.15, (S.regulars || []).filter(r => r.sat >= 55).length*.004));
   return DAY / Math.max(.25, perDay) * (.6 + Math.random()*.8);
 }
 function makeGolfer(o){
@@ -3360,7 +3424,7 @@ function putt(g, px, py, d){
 }
 function fullShot(g, px, py, d, lie){
   const la = lieAdj(lie, g), TT = TYPES[g.type] || {}, cmv = A(g,'cm');
-  const maxD = 10*(.72 + .4*A(g,'dr'))*la.mult*(TT.dist || 1);
+  const maxD = 10*(.72 + .4*A(g,'dr'))*la.mult*(TT.dist || 1)*altK();
   let tx = px, ty = py, aimPin = true;
   if (d > maxD*1.02) {
     aimPin = false; let best = -1e9; const hh = S.holes[g.hole], bases = [Math.atan2(py-g.by, px-g.bx)];
@@ -3496,10 +3560,10 @@ const WX = {
 };
 function rollWeather(){
   const L = LEVELS[S.level] || {}, links = !!L.coast || /Links|Dunes/.test(L.name || '');
-  const w = L.links ? { sunny:.22, cloudy:.4, windy:.26, rain:.12 } : L.desert ? { sunny:.68, cloudy:.16, windy:.15, rain:.01 } : links ? { sunny:.38, cloudy:.26, windy:.3, rain:.06 } : { sunny:.5, cloudy:.28, windy:.16, rain:.06 };
+  const w = L.prairie ? { sunny:.42, cloudy:.18, windy:.36, rain:.04 } : L.wet ? { sunny:.34, cloudy:.3, windy:.1, rain:.26 } : L.links ? { sunny:.22, cloudy:.4, windy:.26, rain:.12 } : L.desert ? { sunny:.68, cloudy:.16, windy:.15, rain:.01 } : links ? { sunny:.38, cloudy:.26, windy:.3, rain:.06 } : { sunny:.5, cloudy:.28, windy:.16, rain:.06 };
   let r = Math.random(), k = 'sunny'; for (const [kk, p] of Object.entries(w)) { if (r < p) { k = kk; break; } r -= p; }
   const mph = Math.round(k === 'windy' ? 14 + Math.random()*12 : k === 'rain' ? 5 + Math.random()*10 : k === 'cloudy' ? 3 + Math.random()*8 : Math.random()*8);
-  const temp = Math.round(L.links ? 46 + Math.random()*18 : L.desert ? 78 + Math.random()*22 : k === 'rain' ? 56 + Math.random()*14 : 62 + Math.random()*24);
+  const temp = Math.round(L.cool ? 48 + Math.random()*20 : L.warm ? 78 + Math.random()*14 : L.links ? 46 + Math.random()*18 : L.desert ? 78 + Math.random()*22 : k === 'rain' ? 56 + Math.random()*14 : 62 + Math.random()*24);
   return { k, mph, dir: Math.random()*Math.PI*2, temp };
 }
 const wx = () => S.weather || (S.weather = rollWeather());
@@ -3969,8 +4033,8 @@ function recordBook(){
 }
 
 // ---------- golf empire ----------
-const LAND   = [0, 15000, 40000, 30000, 45000, 15000, 25000, 30000, 35000, 3000, 5000, 28000];
-const UNLOCK = [0, 15000, 50000, 35000, 70000, 20000, 30000, 40000, 60000, 0, 0, 0];
+const LAND   = [0, 15000, 40000, 30000, 45000, 15000, 25000, 30000, 35000, 3000, 5000, 28000, 40000, 45000, 25000, 30000, 20000, 35000, 40000, 30000];
+const UNLOCK = [0, 15000, 50000, 35000, 70000, 20000, 30000, 40000, 60000, 0, 0, 0, 60000, 80000, 30000, 40000, 30000, 50000, 45000, 40000];
 const priceOf = i => (LAND[i] ?? 30000) + LEVELS[i].cash;
 const LOAN_RATE = .15, LOAN_DAYS = 60;
 function parseNameLine(line){
@@ -4766,7 +4830,7 @@ function clubMaxP(i = P.club){
   if (c.putter) return Math.max(puttLineFt()*1.6, 12)/PFT;   // the white line sits at 62% of the bar
   const lie = playLie(), la = lieAdj(lie, S.pro).mult, rough = [T.ROUGH, T.DEEP, T.FESCUE, T.NATIVE, T.SHRUB, T.FLOWERS].includes(lie);
   const lm = rough ? 1 - (1 - la)*(c.rough >= 1 ? .7 : 1) : la;   // hybrids and wedges handle the rough better
-  return (6.1 + 6*A(S.pro,'dr'))*c.f*lm*(rough ? c.rough : 1)*(isBunker(lie) && !c.sand && c.f > .55 ? .85 : 1);   // ~270 yd driver for a 75 pro
+  return (6.1 + 6*A(S.pro,'dr'))*altK()*c.f*lm*(rough ? c.rough : 1)*(isBunker(lie) && !c.sand && c.f > .55 ? .85 : 1);   // ~270 yd driver for a 75 pro
 }
 function autoAim(){
   const h = S.holes[P.hole], p = pinOf(); let tx = p.x, ty = p.y;
@@ -7977,7 +8041,7 @@ function proXp(k, n, src){
 function ybLog(name, yds){ const p = S.pro; if (!p || S.visit || S.visitGhost) return; const y = p.yb = p.yb || {}, r = y[name] = y[name] || { n:0, sum:0 }; r.n = Math.min(r.n + 1, 30); r.sum = r.n === 30 ? r.sum*29/30 + yds : r.sum + yds; }
 function clubSkillKey(c){ return c.tee ? 'ac' : c.kind === 'wedge' ? 'ch' : c.kind === 'iron' ? 'ir' : 'ac'; }
 function clubBook(c){   // full swing from the fairway with the pro's current skills
-  const carry = (6.1 + 6*A(S.pro, 'dr'))*c.f*YD, roll = rollOf(T.FAIR, .15)*(c.roll || 1)*YD, sk = A(S.pro, clubSkillKey(c));
+  const carry = (6.1 + 6*A(S.pro, 'dr'))*altK()*c.f*YD, roll = rollOf(T.FAIR, .15)*(c.roll || 1)*YD, sk = A(S.pro, clubSkillKey(c));
   const spread = (.008 + .02*Math.max(0, 1 - sk))*(c.e || 1)*carry*1.6 + carry*.012;   // roughly how far a normal miss ends up off line
   return { carry: Math.round(carry), total: Math.round(carry + roll), spread: Math.max(2, Math.round(spread)) };
 }
@@ -9115,8 +9179,8 @@ function preview(L, grid){
   const c = document.createElement('canvas'); c.width = COLS*4; c.height = ROWS*4; c.className = 'pv'; c.setAttribute('aria-hidden', 'true');
   const x = c.getContext('2d'), ns = NATIVE_STYLE[L.native || 'sandhills'];
   const col = { [T.ROUGH]: L.lush ? '#5aa743' : '#69ad4c', [T.FAIR]:'#93d36e', [T.GREEN]:'#b3e995', [T.TEE]:'#a4e07c', [T.SAND]:'#f0dea6', [T.WATER]:'#3e8fd8',
-    [T.TREES]: { pine:'#22603a', palm:'#3f8f4a', cactus:'#4f8a4a', cypress:'#2a5a40', longleaf:'#2f6b34' }[L.tree] || '#2b6e30',
-    [T.HOUSE]:'#c0524a', [T.FLOWERS]:'#e85d9a', [T.ROCK]:'#8d877d', [T.NATIVE]: ns.fill, [T.PATH]:'#ddd5c2', [T.POT]:'#d9c58e', [T.GBUNK]:'#f3e7c4', [T.WASTE]:'#cdb98a', [T.FCUT]:'#7cb955', [T.DEEP]:'#3f7a2d', [T.FESCUE]:'#c4b664', [T.SHRUB]:'#3f7f3a' };
+    [T.TREES]: { pine:'#22603a', palm:'#3f8f4a', cactus:'#4f8a4a', cypress:'#2a5a40', longleaf:'#2f6b34', fir:'#1c4a30', maple:'#d9542e', swamp:'#56723a', jungle:'#1f7a3a', birch:'#8cc04c' }[L.tree] || '#2b6e30',
+    [T.HOUSE]:'#c0524a', [T.FLOWERS]:'#e85d9a', [T.ROCK]: L.lava ? '#2f2a2b' : '#8d877d', [T.NATIVE]: ns.fill, [T.PATH]:'#ddd5c2', [T.POT]:'#d9c58e', [T.GBUNK]:'#f3e7c4', [T.WASTE]:'#cdb98a', [T.FCUT]:'#7cb955', [T.DEEP]:'#3f7a2d', [T.FESCUE]:'#c4b664', [T.SHRUB]:'#3f7f3a' };
   for (let y=0; y<ROWS; y++) for (let xx=0; xx<COLS; xx++) { x.fillStyle = col[grid[y*COLS+xx]] || '#69ad4c'; x.fillRect(xx*4, y*4, 4, 4); }
   return c;
 }
@@ -9183,7 +9247,15 @@ const THEMES = {
   lagoon:   { name:'Lagoon',    hud:'#0d4f4c', rim:'rgba(127,227,210,.35)', acc:'#7fe3d2', roof:'#1f7a72', roof2:'#2fa39a', flag:'#ff7a59' },
   desert:   { name:'Desert',    hud:'#6a3a1e', rim:'rgba(244,194,122,.38)', acc:'#f4c27a', roof:'#b5562a', roof2:'#c98a4a', flag:'#2fb5a8' },
   lake:     { name:'Lakeshore', hud:'#1b3f6b', rim:'rgba(169,208,255,.35)', acc:'#a9d0ff', roof:'#2b4f7e', roof2:'#3d6b2a', flag:'#ffd23f' },
-  heather:  { name:'Heather',   hud:'#3b2f4a', rim:'rgba(215,184,240,.35)', acc:'#d7b8f0', roof:'#4a3a5e', roof2:'#5e4a78', flag:'#2f6fd6' }
+  heather:  { name:'Heather',   hud:'#3b2f4a', rim:'rgba(215,184,240,.35)', acc:'#d7b8f0', roof:'#4a3a5e', roof2:'#5e4a78', flag:'#2f6fd6' },
+  alpine:   { name:'Alpine',    hud:'#1d3346', rim:'rgba(200,226,245,.35)', acc:'#c8e2f5', roof:'#5a3a26', roof2:'#2f4a5e', flag:'#e2483d' },
+  lava:     { name:'Volcanic',  hud:'#2a1d1d', rim:'rgba(255,160,110,.35)', acc:'#ffa06e', roof:'#3a2a26', roof2:'#7a3a26', flag:'#ff7a3d' },
+  prairie:  { name:'Prairie',   hud:'#4a4022', rim:'rgba(236,214,140,.35)', acc:'#ecd68c', roof:'#7a3a2a', roof2:'#8a6a3a', flag:'#e2483d' },
+  autumn:   { name:'Autumn',    hud:'#4a2418', rim:'rgba(245,170,110,.35)', acc:'#f5aa6e', roof:'#8e3a30', roof2:'#3d5a2a', flag:'#f2bd44' },
+  bayou:    { name:'Bayou',     hud:'#22301e', rim:'rgba(180,200,140,.35)', acc:'#b4c88c', roof:'#4a3a2a', roof2:'#5e6b3a', flag:'#f2bd44' },
+  jungle:   { name:'Jungle',    hud:'#0f3a24', rim:'rgba(130,230,150,.35)', acc:'#82e696', roof:'#6b3a1e', roof2:'#1f7a3a', flag:'#ff7a59' },
+  city:     { name:'City park', hud:'#22303e', rim:'rgba(190,205,225,.35)', acc:'#becde1', roof:'#3a4a5e', roof2:'#2e6b3e', flag:'#2f6fd6' },
+  heathland:{ name:'Heathland', hud:'#3a2a40', rim:'rgba(205,170,220,.35)', acc:'#cdaadc', roof:'#5e3a4a', roof2:'#2f5a3a', flag:'#f2bd44' }
 };
 // Building colors that follow the course theme. Meadow keeps the original look.
 const TC_KEY = { '#8e3a30':'roof', '#b5483d':'roof', '#2e6b3e':'roof2', '#1f5c35':'roof2', '#e2483d':'flag' };
@@ -9975,7 +10047,7 @@ const LTIERS = [
   { id:'champ', name:'Championship League', holes:18, skill:[.68, .85], need:'4.5★, 18 holes, prestige 6, a past title' } ];
 const AI_A = ['Briar','Cedar','Fox','Stone','Willow','Heron','Osprey','Copper','Maple','Kestrel','Juniper','Sable','Lantern','Thistle','Bramble','Quarry','Harbor','Falcon','Elm','Ember','Larch','Wren','Bluestem','Ironwood','Saltmarsh','Timber','Granite','Sparrow','Hawthorn'];
 const AI_B = ['Hollow','Ridge','Creek','Point','Glen','Run','Bluff','Downs','Hills','Shores','Bend','Meadows','Crossing','Knoll','Fields','Landing','Brook','Heath','Dunes','Gap'];
-const AI_SETTINGS = () => LEVELS.map((L, i) => i).filter(i => !LEVELS[i].par3);
+const AI_SETTINGS = () => LEVELS.map((L, i) => i).filter(i => !LEVELS[i].par3 && i < 12);   // v120: frozen to the first 12 so existing computer clubs keep their courses
 function aiClub(seed, tier){
   const r = rng(seed*7919 + tier*104729 + 17), pk = a => a[Math.floor(r()*a.length)], setting = pk(AI_SETTINGS()), L = LEVELS[setting];
   const a = pk(AI_A); let b = pk(AI_B); const kind = L.coast ? pk(['Links', 'Golf Links', 'Golf Club']) : pk(['Golf Club', 'Country Club', 'Golf Club', 'National']);
