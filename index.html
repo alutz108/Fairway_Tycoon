@@ -4458,10 +4458,10 @@ const LIENAME = { [T.ROUGH]:'rough', [T.FAIR]:'fairway', [T.GREEN]:'green', [T.T
 function startRound(opts = {}){
   if (opts instanceof Event) {
     if (S.mode === 'play' && P.ev) return toast('This is your event round, so it can’t be restarted.');
-    opts = S.mode === 'play' && P.match ? { match:{ ...P.match, opp:[], res:[], up:0, over:false, recorded:false } } : {};
+    opts = S.mode === 'play' && P.match ? { match:{ ...P.match, opp:[], res:[], up:0, over:false, recorded:false }, partner:P.partner, teamSolo:P.teamSolo } : S.mode === 'play' && P.partner ? { partner:P.partner, teamSolo:P.teamSolo } : {};
   }
   if (S.event && !opts.ev) return toast('Wait for the event to finish before playing a round');
-  P.ev = opts.ev || null; P.match = opts.match || null; P.teamSolo = !!opts.teamSolo;
+  P.ev = opts.ev || null; P.match = opts.match || null; P.teamSolo = !!opts.teamSolo; P.partner = opts.partner || null; P.team = [];
   if (!S.holes.length) return toast('Build a hole first');
   screenWipe(P.ev ? 'Your event round' : P.match ? 'Match play' : 'Hole 1', 'golf');
   S.mode = 'play'; S.speed = 0; updateSpeed(); S.pendingTee = null; S.tray = null; P.overview = false; $('playUI').classList.remove('hidden'); $('stage').classList.add('playing');
@@ -4476,7 +4476,7 @@ function teeUp(i){
   if (!document.body.classList.contains('playmode')) toast(`Hole ${i+1}: par ${h.info.par}, ${h.info.plays} yards${h.info.dog ? ', dogleg ' + h.info.dog : ''}`); updateHint();
   if (i === 0 && document.body.classList.contains('playmode')) {   // caddie tips were removed (v95); one short line instead
     const ch = S.visit && S.visit.chal, o = store.opts = store.opts || {}, how = !o.howSeen ? ' Hold Swing, let go at the white line, then tap on the gold line.' : '';
-    const ctx = ch && ch.kind === 'team' ? `Team match vs ${(ch.fromTeam && ch.fromTeam.name) || ch.fromName}.` : ch && ch.mode === 'answer' ? `${ch.fromName} shot ${ch.card.reduce((a, b) => a + b, 0)}. Beat it!` : ch ? 'Challenge round: set the score to beat.' : S.visit ? `Welcome to ${S.visit.club}.` : '';
+    const ctx = ch && ch.kind === 'cup' ? `Cup Day, session ${(ch.cupK || 0) + 1} of 3 (${CUP_PLAN[ch.cupK || 0].name})${P.partner ? ` with ${P.partner.name}` : ''}.` : ch && ch.kind === 'bb' ? `Best ball with ${P.partner ? P.partner.name : 'your partner'}.` : ch && ch.kind === 'team' ? `Team match vs ${(ch.fromTeam && ch.fromTeam.name) || ch.fromName}.` : ch && ch.mode === 'answer' ? `${ch.fromName} shot ${ch.card.reduce((a, b) => a + b, 0)}. Beat it!` : ch ? 'Challenge round: set the score to beat.' : S.visit ? `Welcome to ${S.visit.club}.` : '';
     if (ctx || how) { toast((ctx + how).trim(), how ? 4200 : 2600); o.howSeen = true; saveStore(); }
   }
 }
@@ -4558,7 +4558,7 @@ function hideCaddie(){ clearTimeout(caddieT); $('caddieTip').classList.add('hidd
 function endRound(){
   if (P.ev && !P.ev.done) { P.ev.card = P.scores.concat(S.holes.slice(P.scores.length).map(h => h.info.par + 2)); P.ev.done = true; toast('Your pro picked up on the remaining holes (par + 2 each). The field tees off now.', 3400); }
   if (P.ev && S.event) { S.speed = 1; updateSpeed(); }
-  P.ev = null; P.match = null; hideCaddie();
+  P.ev = null; P.match = null; P.partner = null; hideCaddie();
   if (S.mode === 'play' && !S.visit) screenWipe('Back to building', 'build');
   $('playUI').classList.add('hidden'); $('stage').classList.remove('playing'); S.mode = 'build'; P.fl = null; P.drag = null; buildTools(); updateHint();
   if (S.visit) exitVisit(); }
@@ -4864,11 +4864,15 @@ function holeOutP(){
   if (P.ev && S.event && diff >= 0) crowdClap = 1.6;
   if (P.ev && S.event && diff < 0) { crowdCheer = 2.5; mNote = h.stadium ? ' 🏟️ The stadium ERUPTS!' : ' 👏 The gallery roars!'; }
   else if (P.ev && S.event && h.stadium && diff > 0) mNote = ' 🏟️ The stadium lets you hear about it…';
+  // best ball (v110): your partner plays their own ball; the team scores the better of the two on each hole
+  const pc = P.partner ? (P.partner.card[P.hole] ?? h.info.par + 1) : null, ts = pc != null ? Math.min(P.strokes, pc) : P.strokes; P.team.push(ts);
+  const pNote = pc != null ? ` ${P.partner.name.split(' ')[0]} made ${pc}${pc < P.strokes ? `, so the team scores ${ts}` : ''}.` : '';
+  if (pNote && !(P.match && !P.match.over)) mNote = pNote;
   if (P.match && !P.match.over) {
-    const mm = P.match, m = S.members.find(x => x.id === mm.mid) || { skill:.5 }, os = mm.ghost ? (mm.ghost[P.hole] ?? h.info.par + 2) : oppScore(m, h), r = P.strokes < os ? 1 : P.strokes > os ? -1 : 0, left = S.holes.length - P.scores.length;
+    const mm = P.match, m = S.members.find(x => x.id === mm.mid) || { skill:.5 }, os = mm.ghost ? (mm.ghost[P.hole] ?? h.info.par + 2) : oppScore(m, h), r = ts < os ? 1 : ts > os ? -1 : 0, left = S.holes.length - P.scores.length;
     mm.opp.push(os); mm.res.push(r); mm.up += r; if ((!mm.stroke && Math.abs(mm.up) > left) || !left) mm.over = true;
     if (mm.stroke) mNote = ` ${mm.name.split(' ')[0]} made ${os}. ${strokeTxt(mm)}.`; else
-    mNote = ` ${mm.name.split(' ')[0]} made ${os}: ${r > 0 ? 'you win the hole!' : r < 0 ? 'they win the hole.' : 'halved.'} ${mm.over && left ? (mm.up > 0 ? `You win the match ${mm.up}&${left}!` : `${mm.name.split(' ')[0]} wins the match ${-mm.up}&${left}.`) : matchTxt(mm.up) + '.'}`;
+    mNote = `${pNote} ${pc != null ? 'They' : mm.name.split(' ')[0]} made ${os}: ${r > 0 ? 'you win the hole!' : r < 0 ? 'they win the hole.' : 'halved.'} ${mm.over && left ? (mm.up > 0 ? `You win the match ${mm.up}&${left}!` : `${mm.name.split(' ')[0]} wins the match ${-mm.up}&${left}.`) : matchTxt(mm.up) + '.'}`;
   }
   toast(`${P.puttNote || ''}${name} ${P.strokes} on hole ${P.hole+1}.${c ? ` +${c} 🪙` : ''}${mNote}`, mNote ? 3800 : 2600); P.puttNote = '';
   setTimeout(() => { if (S.mode !== 'play') return; if (P.hole + 1 < S.holes.length && !(P.match && P.match.over)) teeUp(P.hole + 1); else showCard(); }, mNote ? 2600 : 1500);
@@ -4883,7 +4887,7 @@ function showCard(){
   if (P.ev && P.ev.done) $('roundText').textContent += ' Your round is in. Go back to the course and the rest of the field will tee off.';
   if (P.match && P.match.ghost) {
     const mm = P.match, first = mm.name.split(' ')[0];
-    if (finished) { const res = chalResult(mm); $('roundText').textContent = res.text; if (S.visit && S.visit.chal && S.visit.chal.mode === 'answer' && !S.visit.chal.done) finishChallenge(res); else if (S.visit && S.visit.chal && S.visit.chal.mode === 'ai' && !S.visit.chal.done) finishAI(res); }
+    if (finished) { const res = chalResult(mm); $('roundText').textContent = res.text; if (S.visit && S.visit.chal && S.visit.chal.kind === 'cup' && !S.visit.chal.done) cupRoundDone(res); else if (S.visit && S.visit.chal && S.visit.chal.mode === 'answer' && !S.visit.chal.done) finishChallenge(res); else if (S.visit && S.visit.chal && S.visit.chal.mode === 'ai' && !S.visit.chal.done) finishAI(res); }
     else $('roundText').textContent = mm.stroke ? `${strokeTxt(mm)} through ${done}.` : `You’re ${matchTxt(mm.up).toLowerCase()} against ${first} through ${done}.`;
   } else if (P.match) {
     const mm = P.match, first = mm.name.split(' ')[0];
@@ -4899,14 +4903,15 @@ function showCard(){
   const cell = (sc, par) => { if (sc == null) return '–'; const df = sc - par, cls = sc === 1 ? 'sc-ace' : df <= -2 ? 'sc-eagle' : df === -1 ? 'sc-birdie' : df === 1 ? 'sc-bogey' : df >= 2 ? 'sc-dbl' : ''; return `<span class="sc ${cls}">${sc}</span>`; };
   const cr = S.records && S.records.rounds[S.holes.length], best = S.pro.bestRounds && S.pro.bestRounds[S.holes.length];
   $('roundTable').innerHTML = `<div class="cmp">${cr ? `<span>🏆 Course record <b>${toParStr(cr.toPar)}</b> (${esc(cr.name)})</span>` : '<span>🏆 No course record yet</span>'}${best != null ? `<span>⭐ ${esc(S.pro.name)}’s best <b>${toParStr(best)}</b></span>` : ''}</div>` +
-    `<table class="scoretbl"><thead><tr><th>Hole</th><th>Par</th><th>Yds</th><th>Score</th>${P.match ? `<th>${esc(P.match.name.split(' ')[0])}</th>` : ''}<th>Total</th></tr></thead><tbody>` +
-    S.holes.map((h,i) => { const sc = P.scores[i]; if (sc != null) run += sc - h.info.par; return `<tr${i === P.hole && sc == null ? ' class="cur"' : ''}><td>${i+1}</td><td>${h.info.par}</td><td>${h.info.yards}</td><td>${cell(sc, h.info.par)}</td>${P.match ? `<td>${P.match.opp[i] ?? ''}${P.match.res[i] == null ? '' : P.match.res[i] > 0 ? ' ✅' : P.match.res[i] < 0 ? ' ❌' : ' ➖'}</td>` : ''}<td>${sc != null ? `<span class="${run < 0 ? 'under' : run > 0 ? 'over' : ''}">${toParStr(run)}</span>` : ''}</td></tr>`; }).join('') +
-    `</tbody><tfoot><tr><td colspan="3"><b>Total</b></td><td><b>${done ? tot : '–'}</b></td>${P.match ? `<td><b>${matchTxt(P.match.up)}</b></td>` : ''}<td><b>${done ? toParStr(d) : ''}</b></td></tr></tfoot></table><p class="small muted"><span class="sc sc-birdie">3</span> birdie or better · <span class="sc sc-bogey">5</span> bogey · <span class="sc sc-dbl">6</span> double or worse</p>`;
+    `<table class="scoretbl"><thead><tr><th>Hole</th><th>Par</th><th>Yds</th><th>Score</th>${P.partner ? `<th>${esc(P.partner.name.split(' ')[0])}</th><th>Team</th>` : ''}${P.match ? `<th>${esc(P.partner ? 'Them' : P.match.name.split(' ')[0])}</th>` : ''}<th>Total</th></tr></thead><tbody>` +
+    S.holes.map((h,i) => { const sc = P.scores[i]; if (sc != null) run += sc - h.info.par; return `<tr${i === P.hole && sc == null ? ' class="cur"' : ''}><td>${i+1}</td><td>${h.info.par}</td><td>${h.info.yards}</td><td>${cell(sc, h.info.par)}</td>${P.partner ? `<td>${sc != null ? cell(P.partner.card[i], h.info.par) : ''}</td><td>${P.team[i] != null ? `<b>${P.team[i]}</b>` : ''}</td>` : ''}${P.match ? `<td>${P.match.opp[i] ?? ''}${P.match.res[i] == null ? '' : P.match.res[i] > 0 ? ' ✅' : P.match.res[i] < 0 ? ' ❌' : ' ➖'}</td>` : ''}<td>${sc != null ? `<span class="${run < 0 ? 'under' : run > 0 ? 'over' : ''}">${toParStr(run)}</span>` : ''}</td></tr>`; }).join('') +
+    `</tbody><tfoot><tr><td colspan="3"><b>Total</b></td><td><b>${done ? tot : '–'}</b></td>${P.partner ? `<td></td><td><b>${done ? sum(P.team) : '–'}</b></td>` : ''}${P.match ? `<td><b>${matchTxt(P.match.up)}</b></td>` : ''}<td><b>${done ? toParStr(d) : ''}</b></td></tr></tfoot></table><p class="small muted"><span class="sc sc-birdie">3</span> birdie or better · <span class="sc sc-bogey">5</span> bogey · <span class="sc sc-dbl">6</span> double or worse</p>`;
   if (finished && !P.paid) { S.pro.bestRounds = S.pro.bestRounds || {}; const k = S.holes.length; if (S.pro.bestRounds[k] == null || d < S.pro.bestRounds[k]) { if (S.pro.bestRounds[k] != null) $('roundText').textContent += ` A new personal best for ${S.pro.name}!`; S.pro.bestRounds[k] = d; } }
   if (finished && !P.paid) { const rr = recordRound(P.scores, S.pro.name, 'Your club pro', S.pro.country); if (rr) $('roundText').textContent += rr.beat ? ' That’s a new course record!' : ' That’s the first course record here!'; }
   if (finished && !P.paid) logRound(tot, d);
   if (finished && !P.paid && S.visit && !S.visit.ai) postVisitScore(tot, d);
-  if (finished && !P.paid && S.visit && S.visit.chal && S.visit.chal.mode === 'create' && !S.visit.chal.done) { sendChallenge(tot, d); $('roundText').textContent += ' Sending your challenge…'; }
+  if (finished && !P.paid && S.visit && S.visit.chal && S.visit.chal.kind === 'cup' && S.visit.chal.mode === 'create' && !S.visit.chal.done) { cupRoundDone(null); }
+  else if (finished && !P.paid && S.visit && S.visit.chal && S.visit.chal.mode === 'create' && !S.visit.chal.done) { sendChallenge(tot, d); $('roundText').textContent += ' Sending your challenge…'; }
   if (finished && !P.paid) { P.paid = true; const bonus = 5 + (d < 0 ? 5 : 0); P.coins += bonus; S.coins += bonus; saveGame(); }
   if (P.coins) $('roundText').textContent += ` ${S.pro.name} earned ${P.coins} coin${P.coins === 1 ? '' : 's'} this round${finished ? ', including a round bonus' : ''}.`;
   if (finished && S.visit && !S.visit.ai && cloud.user && S.visit.owner !== cloud.user.uid) $('roundTable').insertAdjacentHTML('beforeend', rateHtml());
@@ -9213,7 +9218,7 @@ async function visitCourse(id, chal, pre){
     const answer = chal && chal.mode === 'answer', d = pre ? null : await (answer ? CH() : CDB()).doc(id).get(); if (d && !d.exists) throw new Error(answer ? 'That challenge was cancelled.' : 'That course isn’t shared anymore.');
     const c = pre || d.data(); if (!LEVELS[c.level]) throw new Error('Update your game to play this course.');
     if (answer) { const asL = c.toClub && store.saves[c.toClub.lvl] ? c.toClub.lvl : null;
-      chal = { ...chal, from:c.from, fromName:c.fromName, format:c.format, card:c.fromCard, kind:c.kind || null, fromTeam:c.fromTeam || null, fromLineup:c.fromLineup || null, fromClub:c.fromClub || null, toClub:c.toClub || null, asLvl:asL }; id = c.courseId; c.owner = c.courseOwner; }
+      chal = { ...chal, from:c.from, fromName:c.fromName, format:c.format, card:c.fromCard, kind:c.kind || null, fromCup:c.fromCup || null, fromTeam:c.fromTeam || null, fromLineup:c.fromLineup || null, fromClub:c.fromClub || null, toClub:c.toClub || null, asLvl:asL }; id = c.courseId; c.owner = c.courseOwner; }
     const sv = JSON.parse(await docJson(c)), wasActive = S.active && !S.visit, home = homeLevel(), proLvl = chal && chal.asLvl != null && store.saves[chal.asLvl] ? chal.asLvl : home;
     if (wasActive) saveGame();
     const myPro = proLvl != null && store.saves[proLvl] ? store.saves[proLvl].pro : null; sv.pro = myPro ? JSON.parse(JSON.stringify(myPro)) : null;   // the pro of the club you play as
@@ -9222,7 +9227,12 @@ async function visitCourse(id, chal, pre){
     S.visit = { id, owner:c.owner, ownerName:c.ownerName || 'A friend', club:c.club, home: wasActive ? home : null, chal: chal || null, asLvl: proLvl, snap: chal && !answer ? (c.z ? { z:c.z } : { data:c.data }) : null };
     $('online').classList.add('hidden'); $('levels').classList.add('hidden'); ON.msg = '';
     if (!pre && c.owner !== cloud.user.uid) CDB().doc(id).update({ plays: firebase.firestore.FieldValue.increment(1) }).catch(() => {});
-    if (answer) startRound({ match:{ name:chal.fromName, ghost:chal.card, stroke:chal.format === 'stroke', team: chal.kind === 'team', mid:null, opp:[], res:[], up:0, over:false, recorded:false } }); else startRound(chal && chal.kind === 'team' ? { match:null, teamSolo:true } : undefined);
+    const lv = S.visit.asLvl;
+    if (chal && chal.kind === 'cup') { const k = chal.cupK || 0, pl = CUP_PLAN[k], lu = cupLineup(lv), partner = pl.fb ? cupPartner(lu, k) : null;
+      if (answer) { const m0 = chal.fromCup[k].m[0]; startRound({ match:{ name:m0.names.join(' & '), ghost:m0.card, stroke:false, team:true, mid:null, opp:[], res:[], up:0, over:false, recorded:false }, partner, teamSolo:true }); }
+      else startRound({ match:null, teamSolo:true, partner }); }
+    else if (chal && chal.kind === 'bb') { const partner = bbPartner(lv); if (answer) startRound({ match:{ name:chal.fromName + ' & partner', ghost:chal.card, stroke:false, team:true, mid:null, opp:[], res:[], up:0, over:false, recorded:false }, partner, teamSolo:true }); else startRound({ match:null, teamSolo:true, partner }); }
+    else if (answer) startRound({ match:{ name:chal.fromName, ghost:chal.card, stroke:chal.format === 'stroke', team: chal.kind === 'team', mid:null, opp:[], res:[], up:0, over:false, recorded:false } }); else startRound(chal && chal.kind === 'team' ? { match:null, teamSolo:true } : undefined);
   } catch(e) { ON.msg = ''; ON.err = onErr(e); renderOnline(); }
   visitBusy = false;
 }
@@ -9260,6 +9270,72 @@ async function checkInbox(){
 }
 function startInboxPoll(){ clearInterval(inboxT); inboxT = setInterval(() => { if (document.visibilityState === 'visible') checkInbox(); }, 90000); checkInbox(); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && cloud.user) checkInbox(); });
+// ---------- best ball & Cup Day (v110) ----------
+// Best ball (four-ball): your pro and one club team member each play their own ball; the team takes the better score on each hole.
+// Your partner is played by the computer with their real skill. Cup Day: two four-ball sessions, then four singles. 8 points.
+// You play your pro's match in each session (3 rounds); the other matches are simulated. Lineup: your pro + your 3 club team players.
+const bbCard = (a, b) => a.map((x, i) => Math.min(x, b[i] ?? x));
+const CUP_PLAN = [ { name:'Four-ball', fb:true, pairs:[[0, 1], [2, 3]] }, { name:'Four-ball', fb:true, pairs:[[0, 2], [1, 3]] }, { name:'Singles', fb:false, pairs:[[0], [1], [2], [3]] } ];
+function cupLineup(lvl){ const t = teamOf(lvl ?? homeLevel()); return [{ name:S.pro.name, skill:avgSkill(S.pro), pro:true }, ...[0, 1, 2].map(i => t.players[i] ? { name:t.players[i].name, skill:t.players[i].skill ?? .5 } : { name:`Club member ${i + 1}`, skill:.45 })]; }
+const cupPartner = (lu, k) => { const p = lu[CUP_PLAN[k].pairs[0][1]]; return { name:p.name, card:simCard(p) }; };
+function bbPartner(lvl){ const t = teamOf(lvl ?? homeLevel()), p = t.players[0] || { name:'Club member', skill:.45 }; return { name:p.name, card:simCard({ skill:p.skill ?? .5 }) }; }
+// one side's matches in session k; when proCard is given, the pro (and their four-ball partner) use the real cards
+function cupSide(lu, k, proCard, partnerCard){
+  const pl = CUP_PLAN[k];
+  return pl.pairs.map((pr, j) => { const cards = pr.map((i, q) => i === 0 && proCard ? proCard : j === 0 && q === 1 && partnerCard ? partnerCard : simCard(lu[i]));
+    return { names: pr.map(i => lu[i].name), card: pl.fb ? bbCard(cards[0], cards[1]) : cards[0] }; });
+}
+// score a session: A = them, B = us; match 0 is the one you played (its live result is used)
+function cupScore(A, B, k, live){
+  return A.map((a, j) => { const r = j === 0 && live ? live : mpResult(a.card, B[j].card); return { s:k, a:a.names.join(' & '), b:B[j].names.join(' & '), res: r.up > 0 ? 'B' : r.up < 0 ? 'A' : 'H', txt:r.txt }; });
+}
+const cupPts = pairs => { const a = pairs.reduce((x, p) => x + (p.res === 'A' ? 1 : p.res === 'H' ? .5 : 0), 0); return [a, pairs.length - a]; };
+function cupRoundDone(res){
+  const v = S.visit, ch = v.chal, k = ch.cupK || 0, o = onStore(), lu = cupLineup(v.asLvl), mine = cupSide(lu, k, P.scores.slice(), P.partner && P.partner.card); ch.done = true;
+  if (ch.mode === 'ai') {   // against a computer club
+    const C = o.cup; if (!C) return; const club = v.ai, theirs = v.cupTheirs, live = { up:P.match.up, txt:res.margin }, pairs = cupScore(theirs, mine, k, live);
+    C.pairs = [...(C.pairs || []), ...pairs]; C.k = k + 1; const [pA, pB] = cupPts(C.pairs);
+    if (C.k >= 3) { const win = pB > pA ? 1 : pB < pA ? -1 : 0, margin = `${ptsTxt(Math.max(pA, pB))}–${ptsTxt(Math.min(pA, pB))}`, t = teamOf(v.asLvl);
+      o.aiRec = o.aiRec || { w:0, l:0, t:0 }; if (win > 0) o.aiRec.w++; else if (win < 0) o.aiRec.l++; else o.aiRec.t++;
+      o.aiLog = [{ club:club.name, tier:club.tier, win, margin, pairs:C.pairs, team:t.name, cup:true, at:Date.now() }, ...(o.aiLog || [])].slice(0, 15); o.cup = null; saveStore();
+      $('roundText').textContent = win > 0 ? `🏆 ${t.name} wins the Cup Day ${margin}!` : win < 0 ? `${club.name} wins the Cup Day ${margin}.` : `The Cup Day is halved, ${margin}.`; toast($('roundText').textContent, 5200); }
+    else { saveStore(); const [a, b] = cupPts(pairs); $('roundText').textContent = `Session ${k + 1}: you took ${ptsTxt(b)} of ${pairs.length} points. Cup Day score: ${ptsTxt(pB)}–${ptsTxt(pA)}. Play session ${k + 2} from Friends & courses → Leagues.`; }
+    return;
+  }
+  const R = o.cupRun; if (!R) return;
+  if (ch.mode === 'create') {
+    R.rounds[k] = { m: mine }; R.k = k + 1; saveStore();
+    if (R.k < 3) { $('roundText').textContent = `Session ${k + 1} of 3 is done. Play session ${k + 2} from Friends & courses → Matches.`; return; }
+    ch.cupSessions = R.rounds; o.cupRun = null; saveStore(); sendChallenge(sum(P.scores), sum(P.scores) - S.holes.reduce((a, h) => a + h.info.par, 0)); $('roundText').textContent = 'All three sessions are in. Sending your Cup Day challenge…'; return;
+  }
+  // answering a friend's Cup Day
+  const theirs = ch.fromCup[k].m, pairs = cupScore(theirs, mine, k, { up:P.match.up, txt:res.margin });
+  R.pairs = [...(R.pairs || []), ...pairs]; R.k = k + 1; saveStore(); const [pA, pB] = cupPts(R.pairs);
+  if (R.k < 3) { $('roundText').textContent = `Session ${k + 1}: you took ${ptsTxt(cupPts(pairs)[1])} of ${pairs.length}. Cup Day score: ${ptsTxt(pB)}–${ptsTxt(pA)}. Play session ${k + 2} from Friends & courses → Matches.`; return; }
+  finishCup(R, pA, pB); o.cupRun = null; saveStore();
+}
+async function finishCup(R, pA, pB){
+  const ch = S.visit.chal, me = cloud.user.uid, club = S.visit.club, t = teamOf(S.visit.asLvl), margin = `${ptsTxt(Math.max(pA, pB))}–${ptsTxt(Math.min(pA, pB))}`, winner = pB > pA ? me : pA > pB ? ch.from : 'tie', fromTeam = ch.fromTeam ? ch.fromTeam.name : `${ch.fromName}’s team`;
+  $('roundText').textContent = winner === me ? `🏆 ${t.name} wins the Cup Day ${margin}!` : winner === 'tie' ? `The Cup Day is halved, ${margin}.` : `${fromTeam} wins the Cup Day ${margin}.`;
+  try {
+    await CH().doc(ch.id).update({ toCard:P.scores.slice(), toTot:sum(P.scores), status:'done', winner, margin, doneAt:Date.now(), toTeam: teamPub(t), pairs:R.pairs, points:[pA, pB] });
+    notify(ch.from, { type:'result', chal:ch.id, text: winner === me ? `${t.name} beat your ${fromTeam} in the Cup Day, ${margin}, at ${club}.` : winner === 'tie' ? `Your Cup Day with ${t.name} was halved, ${margin}.` : `Your ${fromTeam} won the Cup Day vs ${t.name}, ${margin}!` });
+  } catch(e) { toast(onErr(e), 4000); }
+}
+// start (or continue) the next Cup Day round against a friend
+function cupGo(){
+  const o = onStore(), R = o.cupRun; if (!R) return;
+  if (R.role === 'answer') return visitCourse(R.chalId, { mode:'answer', id:R.chalId, cupK:R.k });
+  const F = R.params, fr = ON.friends.find(x => x.uid === F.to);
+  const chal = { mode:'create', to:F.to, format:'match', kind:'cup', cupK:R.k, asLvl:F.asLvl, toClub:F.toClub || null };
+  if (F.venue === 'home') { if (S.active && !S.visit && S.level === F.asLvl) saveGame(); const sv = store.saves[F.asLvl]; if (!sv) return toast('That club’s course is gone.');
+    visitCourse(cloud.user.uid + '_' + F.asLvl, chal, { level:F.asLvl, club:clubNameOf(F.asLvl), owner:cloud.user.uid, ownerName:ON.me.name, data: JSON.stringify(stripSnap(sv)) }); }
+  else visitCourse(F.venue === 'away' ? fr.uid + '_' + F.vsLvl : F.course, chal);
+}
+function cupRunHtml(){
+  const R = onStore().cupRun; if (!R) return '';
+  return `<div class="pushcard"><b>🏆 Cup Day ${R.role === 'answer' ? 'vs ' + esc(R.name || 'a friend') : 'challenge for ' + esc(R.name || 'a friend')}</b><p class="small muted" style="margin:4px 0 6px">Session ${R.k + 1} of 3: ${CUP_PLAN[R.k].name}.${R.pairs && R.pairs.length ? ` Score so far ${ptsTxt(cupPts(R.pairs)[1])}–${ptsTxt(cupPts(R.pairs)[0])}.` : ''}${R.role === 'create' ? ' Your friend gets the challenge after all three of your rounds.' : ''}</p><div class="btns"><button class="btn sm" data-on="cupgo">Play session ${R.k + 1}</button><button class="btn alt sm" data-on="cupx">Give up</button></div></div>`;
+}
 // Challenges: you play first (your card becomes the ghost), your friend plays the same frozen copy of the course later.
 const sum = a => a.reduce((x, y) => x + y, 0);
 async function sendChallenge(tot, d){
@@ -9268,14 +9344,16 @@ async function sendChallenge(tot, d){
     let snap = v.snap || {}; if (snap.data && canZip) snap = { z: await zipText(snap.data) };
     const fromClub = { lvl: asL, name: clubNameOf(asL), ...teamPub(myT) }, toClub = ch.toClub || null;
     const ref = await CH().add({ fromClub, toClub, from:cloud.user.uid, to:ch.to, players:[cloud.user.uid, ch.to], fromName:ON.me.name, toName:f.name || 'Friend', courseId:v.id, courseOwner:v.owner, club:v.club, ownerName:v.ownerName, level:S.level,
-      holes:S.holes.length, pars:S.holes.map(h => h.info.par), format:ch.format, fromCard:P.scores.slice(), fromTot:tot, fromPar:d, status:'open', at:Date.now(), ...snap,
+      holes:S.holes.length, pars:S.holes.map(h => h.info.par), format:ch.format, fromCard:(ch.kind === 'bb' && P.team.length ? P.team : P.scores).slice(), fromTot: ch.kind === 'bb' ? sum(P.team) : tot, fromPar: ch.kind === 'bb' ? d - (tot - sum(P.team)) : d, status:'open', at:Date.now(), ...snap,
+      ...(ch.kind === 'bb' ? { kind:'bb', fromPartner:P.partner, fromPro:P.scores.slice(), fromTeam: teamPub(myT) } : {}),
+      ...(ch.kind === 'cup' ? { kind:'cup', fromCup:ch.cupSessions, fromCard:ch.cupSessions[0].m[0].card, fromTeam: teamPub(myT) } : {}),
       ...(ch.kind === 'team' ? { kind:'team', fromTeam: teamPub(myT), fromLineup: [{ name: ON.me.name, card: P.scores.slice(), cap: true }, ...myT.players.map(p => ({ name: p.name, card: simCard(p) }))] } : {}) });
-    notify(ch.to, { type:'challenge', chal:ref.id, text: ch.kind === 'team' ? `${ON.me.name}’s ${myT.name} challenged your ${toClub ? toClub.name : 'club team'} to a team match at ${v.club}.` : `${ON.me.name} (${fromClub.name}) challenged ${toClub ? 'your ' + toClub.name : 'you'} to ${ch.format === 'stroke' ? 'stroke play' : 'match play'} at ${v.club}. They shot ${toParStr(d)}.` });
+    notify(ch.to, { type:'challenge', chal:ref.id, text: ch.kind === 'cup' ? `${ON.me.name}’s ${myT.name} challenged your ${toClub ? toClub.name : 'club'} to a Cup Day at ${v.club}: two four-ball sessions and singles.` : ch.kind === 'bb' ? `${ON.me.name} and ${P.partner ? P.partner.name : 'a partner'} challenged ${toClub ? 'your ' + toClub.name : 'you'} to best ball at ${v.club}.` : ch.kind === 'team' ? `${ON.me.name}’s ${myT.name} challenged your ${toClub ? toClub.name : 'club team'} to a team match at ${v.club}.` : `${ON.me.name} (${fromClub.name}) challenged ${toClub ? 'your ' + toClub.name : 'you'} to ${ch.format === 'stroke' ? 'stroke play' : 'match play'} at ${v.club}. They shot ${toParStr(d)}.` });
     toast(`Challenge sent to ${f.name || 'your friend'}! You’ll get a message when they’ve played.`, 3600);
   } catch(e) { ch.done = false; toast(onErr(e), 4000); }
 }
 function chalResult(mm){
-  const f = mm.name.split(' ')[0], left = S.holes.length - P.scores.length;
+  const f = mm.name.includes(' & ') ? mm.name : mm.name.split(' ')[0], left = S.holes.length - P.scores.length;
   if (mm.stroke) { const me = sum(P.scores), them = sum(mm.ghost), m = Math.abs(me - them), mt = `${m} stroke${m === 1 ? '' : 's'}`;
     return me < them ? { win:1, margin:mt, text:`You beat ${f} by ${mt} (${me} to ${them})!` } : me > them ? { win:-1, margin:mt, text:`${f} wins by ${mt} (${them} to ${me}). Ask for a rematch!` } : { win:0, margin:'tied', text:`You tied ${f} at ${me}. What a match!` }; }
   const up = mm.up, mt = up && left ? `${Math.abs(up)}&${left}` : up ? `${Math.abs(up)} up` : 'all square';
@@ -9285,6 +9363,8 @@ async function finishChallenge(res){
   const ch = S.visit.chal; ch.done = true; const me = cloud.user.uid, nm = ON.me ? ON.me.name : 'Your friend', club = S.visit.club;
   if (ch.kind === 'team') return finishTeam(res);
   try {
+    if (ch.kind === 'bb') { await CH().doc(ch.id).update({ toCard:P.team.slice(), toTot:sum(P.team), toPartner:P.partner, toTeam: teamPub(teamOf(S.visit.asLvl)), status:'done', winner: res.win > 0 ? me : res.win < 0 ? ch.from : 'tie', margin:res.margin, doneAt:Date.now() });
+      notify(ch.from, { type:'result', chal:ch.id, text: res.win > 0 ? `${nm} and ${P.partner.name} beat you in best ball, ${res.margin}, at ${club}.` : res.win < 0 ? `You won the best ball match vs ${nm}, ${res.margin}, at ${club}!` : `Your best ball match with ${nm} was halved at ${club}.` }); return; }
     await CH().doc(ch.id).update({ toCard:P.scores.slice(), toTot:sum(P.scores), status:'done', winner: res.win > 0 ? me : res.win < 0 ? ch.from : 'tie', margin:res.margin, doneAt:Date.now() });
     notify(ch.from, { type:'result', chal:ch.id, text: res.win > 0 ? `${nm} beat you ${res.margin} at ${club}.` : res.win < 0 ? `You beat ${nm} ${res.margin} at ${club}!` : `You and ${nm} tied at ${club}.` });
   } catch(e) { ch.done = false; toast(onErr(e), 4000); }
@@ -9307,14 +9387,16 @@ async function declineChal(c){ await CH().doc(c.id).update({ status:'declined', 
 async function cancelChal(c){ await CH().doc(c.id).delete(); }
 const chalLine = c => { const me = cloud.user.uid, mine = c.from === me, opp = mine ? c.toName : c.fromName, fmtN = c.format === 'stroke' ? 'Stroke play' : 'Match play';
   if (c.status === 'declined') return `${mine ? esc(opp) + ' passed on your challenge' : 'You passed'}`;
-  if (c.kind === 'team') { const tn = x => esc((x && x.name) || 'Team'), ours = mine ? c.fromTeam : c.toTeam, theirs = mine ? c.toTeam : c.fromTeam;
-    if (c.status !== 'done') return mine ? `Team match: waiting for ${esc(opp)}’s club` : `Team match vs ${tn(c.fromTeam)}`;
+  if (c.kind === 'team' || c.kind === 'cup') { const tn = x => esc((x && x.name) || 'Team'), ours = mine ? c.fromTeam : c.toTeam, theirs = mine ? c.toTeam : c.fromTeam, kn = c.kind === 'cup' ? 'Cup Day' : 'Team match';
+    if (c.status !== 'done') return mine ? `${kn}: waiting for ${esc(opp)}’s club` : `${kn} vs ${tn(c.fromTeam)}`;
     return c.winner === 'tie' ? `${tn(ours)} halved with ${tn(theirs)}, ${esc(c.margin)}` : c.winner === me ? `${tn(ours)} beat ${tn(theirs)}, ${esc(c.margin)}` : `${tn(theirs)} beat ${tn(ours)}, ${esc(c.margin)}`; }
+  if (c.kind === 'bb') { if (c.status !== 'done') return mine ? `Best ball: waiting for ${esc(opp)}` : `Best ball: ${esc(opp)} & ${esc((c.fromPartner && c.fromPartner.name) || 'partner')} shot ${toParStr(c.fromPar)}`;
+    return c.winner === 'tie' ? `Best ball halved with ${esc(opp)}` : c.winner === me ? `Best ball: you beat ${esc(opp)}, ${esc(c.margin)}` : `Best ball: ${esc(opp)} beat you, ${esc(c.margin)}`; }
   if (c.status !== 'done') return mine ? `Waiting for ${esc(opp)} · you shot ${toParStr(c.fromPar)}` : `${esc(opp)} shot ${toParStr(c.fromPar)} · ${fmtN}`;
   return c.winner === 'tie' ? `You tied ${esc(opp)} (${c.margin})` : c.winner === me ? `You beat ${esc(opp)}, ${esc(c.margin)}` : `${esc(opp)} beat you, ${esc(c.margin)}`; };
 const ago = t => { const m = Math.round((Date.now() - t)/60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m/60) + ' h ago' : Math.round(m/1440) + ' d ago'; };
 function chalResultHtml(c){
-  if (c.kind === 'team') return teamResultHtml(c);
+  if (c.kind === 'team' || c.kind === 'cup') return teamResultHtml(c);
   const me = cloud.user.uid, mine = c.from === me, a = mine ? c.fromCard : c.toCard || [], b = mine ? c.toCard || [] : c.fromCard, opp = mine ? c.toName : c.fromName, pars = c.pars || a.map(() => 4);
   let ra = 0, rb = 0; const rows = pars.map((p, i) => { const x = a[i], y = b[i]; if (x != null) ra += x; if (y != null) rb += y; const w = x == null || y == null ? '' : x < y ? ' ✅' : x > y ? ' ❌' : ' ➖'; return `<tr><td>${i + 1}</td><td>${p}</td><td>${x ?? '–'}${w}</td><td>${y ?? '–'}</td></tr>`; }).join('');
   return `<button class="btn alt sm" data-on="resBack">${gi('back')} Back</button><h3 class="sec">${esc(c.club)}</h3><p class="onmsg">${chalLine(c)}${c.status === 'done' ? '' : ''}</p>
@@ -9331,8 +9413,10 @@ function chalFormHtml(){
   h += `<p class="small muted">You play first. Your round becomes the score your friend has to beat on the same course.</p><label class="small muted">Friend</label><div class="chips">${ON.friends.map(f => `<button class="chip ${F.to === f.uid ? 'on' : ''}" data-on="fto" data-u="${f.uid}">${esc(f.name)}</button>`).join('')}</div>`;
   h += `<label class="small muted">Play as your club</label><div class="chips">${mine.map(c => `<button class="chip ${F.asLvl === c.lvl ? 'on' : ''}" data-on="fas" data-l="${c.lvl}">${esc(c.name)}</button>`).join('') || '<span class="small muted">Build a course first.</span>'}</div>`;
   if (fr) h += `<label class="small muted">Challenge ${esc(fr.name)}’s club</label><div class="chips">${theirs.length ? theirs.map(c => `<button class="chip ${F.vsLvl === c.lvl ? 'on' : ''}" data-on="fvs" data-l="${c.lvl}">${esc(c.name)} <small class="muted">${c.rec ? c.rec.w + '-' + c.rec.l : ''}</small></button>`).join('') : `<span class="small muted">${esc(fr.name)} needs the latest version of the game to pick a club. Their main club will play.</span>`}</div>`;
-  h += `<label class="small muted">Type</label><div class="chips">${[['solo', 'You vs them'], ['team', 'Club team match']].map(([k, l]) => `<button class="chip ${(F.kind || 'solo') === k ? 'on' : ''}" data-on="fkind" data-k="${k}">${l}</button>`).join('')}</div>`;
-  if (F.kind === 'team') h += `<p class="small muted">${esc(teamOf(F.asLvl).name)} vs their club team: four singles matches (match play). You play the captain’s match first.</p>`;
+  h += `<label class="small muted">Type</label><div class="chips">${[['solo', 'You vs them'], ['bb', 'Best ball 2 v 2'], ['team', 'Club team (4 singles)'], ['cup', 'Cup Day']].map(([k, l]) => `<button class="chip ${(F.kind || 'solo') === k ? 'on' : ''}" data-on="fkind" data-k="${k}">${l}</button>`).join('')}</div>`;
+  if (F.kind === 'bb') { const p = teamOf(F.asLvl).players[0]; h += `<p class="small muted">Best ball, match play: your pro and ${p ? esc(p.name) : 'your first club team player'} each play their own ball and the team takes the better score on each hole. ${esc(fr ? fr.name : 'Your friend')} plays with a partner from their club team. Change your partner in Club → Members → Club team (the first player is your partner).</p>`; }
+  else if (F.kind === 'cup') { const t = teamOf(F.asLvl).players; h += `<p class="small muted"><b>Cup Day</b>, 8 points: two four-ball sessions (2 matches each) and four singles. You play your pro's match in each session, so it's 3 rounds; the other matches are simulated. Your pro partners ${esc((t[0] || {}).name || 'player 1')} in session 1 and ${esc((t[1] || {}).name || 'player 2')} in session 2. Your friend gets the challenge after all three of your rounds.</p>`; }
+  else if (F.kind === 'team') h += `<p class="small muted">${esc(teamOf(F.asLvl).name)} vs their club team: four singles matches (match play). You play the captain’s match first.</p>`;
   else h += `<label class="small muted">Format</label><div class="chips">${[['match', 'Match play'], ['stroke', 'Stroke play']].map(([k, l]) => `<button class="chip ${F.format === k ? 'on' : ''}" data-on="ffmt" data-f="${k}">${l}</button>`).join('')}</div>`;
   h += `<label class="small muted">Where</label><div class="chips"><button class="chip ${F.venue === 'home' ? 'on' : ''}" data-on="fven" data-v="home">Your course</button><button class="chip ${F.venue === 'away' ? 'on' : ''}" data-on="fven" data-v="away" ${awayOk ? '' : 'disabled'}>Their course${awayOk ? '' : ' (not shared)'}</button><button class="chip ${F.venue === 'neutral' ? 'on' : ''}" data-on="fven" data-v="neutral">Another course</button></div>`;
   if (F.venue === 'neutral') h += (courses.length ? courses.map(c => `<button class="onrow onpick ${F.course === c.id ? 'on' : ''}" data-on="fcourse" data-c="${c.id}"><span class="ot"><b>${esc(c.club)}</b><small>${esc(c.ownerName || '')} · ${c.holes} hole${c.holes === 1 ? '' : 's'}${c.par ? ' · par ' + c.par : ''}</small></span></button>`).join('')
@@ -9348,7 +9432,7 @@ function inboxHtml(){
 }
 function matchesHtml(){
   const me = cloud.user.uid, turn = ON.chals.filter(c => c.status === 'open' && c.to === me), wait = ON.chals.filter(c => c.status === 'open' && c.from === me), done = ON.chals.filter(c => c.status !== 'open');
-  let h = `<div class="btns" style="margin:0 0 6px"><button class="btn" data-on="newc">New challenge</button></div>`;
+  let h = cupRunHtml() + `<div class="btns" style="margin:0 0 6px"><button class="btn" data-on="newc">New challenge</button></div>`;
   h += `<h3 class="sec">Your turn</h3>` + (turn.length ? turn.map(c => `<div class="onrow"><div class="ot"><b>${c.fromClub ? esc(c.fromClub.name) + ' vs your ' + esc(c.toClub ? c.toClub.name : 'club') : c.kind === 'team' ? 'Team match: ' + esc((c.fromTeam && c.fromTeam.name) || c.fromName) : esc(c.fromName)}</b><small>${esc(c.fromName)} · at ${esc(c.club)}</small><small>${chalLine(c)} · ${ago(c.at)}</small></div><div class="ob"><button class="btn sm" data-on="answer" data-k="${c.id}">Play</button><button class="btn alt sm" data-on="decl" data-k="${c.id}">Pass</button></div></div>`).join('') : '<p class="small muted">No challenges waiting for you.</p>');
   if (wait.length) h += `<h3 class="sec">Waiting on friends</h3>` + wait.map(c => `<div class="onrow"><div class="ot"><b>${esc(c.toName)} at ${esc(c.club)}</b><small>${chalLine(c)} · ${ago(c.at)}</small></div><div class="ob"><button class="btn alt sm" data-on="cancelc" data-k="${c.id}">Cancel</button></div></div>`).join('');
   const wl = done.filter(c => c.status === 'done'), w = wl.filter(c => c.winner === me).length, l = wl.filter(c => c.winner !== me && c.winner !== 'tie').length, t = wl.length - w - l;
@@ -9463,9 +9547,9 @@ function teamHtml(){
 function teamResultHtml(c){
   const me = cloud.user.uid, mine = c.from === me, A = c.fromTeam || {}, B = c.toTeam || {}, us = mine ? A : B, them = mine ? B : A, pts = c.points || [0, 0], pu = mine ? pts[0] : pts[1], pt = mine ? pts[1] : pts[0];
   const head = (t, p) => `<div class="tside">${uniformSvg(t, 74)}<b>${esc(t.name || 'Team')}</b><span class="tpts">${c.status === 'done' ? ptsTxt(p) : '–'}</span></div>`;
-  let h = `<button class="btn alt sm" data-on="resBack">${gi('back')} Back</button><h3 class="sec">Team match at ${esc(c.club)}</h3><div class="tvs">${head(us, pu)}<span class="vsx">vs</span>${head(them, pt)}</div><p class="onmsg">${chalLine(c)}</p>`;
-  if (c.status === 'done' && c.pairs) h += `<table class="onboard">${c.pairs.map(pr => { const w = pr.res === 'H' ? 'H' : (pr.res === 'A') === mine ? 'W' : 'L'; const usN = mine ? pr.a : pr.b, thN = mine ? pr.b : pr.a;
-    return `<tr><td>${w === 'W' ? '✅' : w === 'L' ? '❌' : '➖'}</td><td><b>${esc(usN)}</b> vs ${esc(thN)}<br><small class="muted">${w === 'H' ? 'Halved' : (w === 'W' ? 'Won ' : 'Lost ') + esc(pr.txt)}</small></td></tr>`; }).join('')}</table>`;
+  let h = `<button class="btn alt sm" data-on="resBack">${gi('back')} Back</button><h3 class="sec">${c.kind === 'cup' ? 'Cup Day' : 'Team match'} at ${esc(c.club)}</h3><div class="tvs">${head(us, pu)}<span class="vsx">vs</span>${head(them, pt)}</div><p class="onmsg">${chalLine(c)}</p>`;
+  if (c.status === 'done' && c.pairs) h += `<table class="onboard">${c.pairs.map((pr, pi) => { const sh = pr.s != null && (pi === 0 || c.pairs[pi - 1].s !== pr.s) ? `<tr><td colspan="2"><b class="small">Session ${pr.s + 1}: ${CUP_PLAN[pr.s].name}</b></td></tr>` : ''; const w = pr.res === 'H' ? 'H' : (pr.res === 'A') === mine ? 'W' : 'L'; const usN = mine ? pr.a : pr.b, thN = mine ? pr.b : pr.a;
+    return sh + `<tr><td>${w === 'W' ? '✅' : w === 'L' ? '❌' : '➖'}</td><td><b>${esc(usN)}</b> vs ${esc(thN)}<br><small class="muted">${w === 'H' ? 'Halved' : (w === 'W' ? 'Won ' : 'Lost ') + esc(pr.txt)}</small></td></tr>`; }).join('')}</table>`;
   else if (c.status === 'open') h += `<p class="small muted">${mine ? 'Waiting for their captain to play.' : 'Play the captain’s match to finish this team match.'}</p>`;
   return h + `<div class="btns">${c.status !== 'open' && ON.friends.some(f => f.uid === (mine ? c.to : c.from)) ? `<button class="btn" data-on="rematch" data-k="${c.id}">Rematch</button>` : ''}</div>`;
 }
@@ -9499,7 +9583,7 @@ async function countMatches(){   // Elo update for finished matches you haven't 
   for (const c of todo) {
     const opp = c.from === me ? c.to : c.from, f = ON.friends.find(x => x.uid === opp); let oe = f && f.stats && f.stats.elo;
     if (oe == null) { try { const d = await pdoc(opp).get(); oe = d.exists && d.data().stats ? d.data().stats.elo : 1000; } catch(e) { oe = 1000; } }
-    const sc = c.winner === me ? 1 : c.winner === 'tie' ? .5 : 0, exp = 1/(1 + Math.pow(10, ((oe || 1000) - o.elo)/400)), k = c.kind === 'team' ? 40 : 32;
+    const sc = c.winner === me ? 1 : c.winner === 'tie' ? .5 : 0, exp = 1/(1 + Math.pow(10, ((oe || 1000) - o.elo)/400)), k = c.kind === 'team' || c.kind === 'cup' ? 40 : 32;
     o.elo = Math.round(o.elo + k*(sc - exp)); o.counted[c.id] = 1;
     const myC = c.from === me ? c.fromClub : c.toClub; if (myC && myC.lvl != null) { o.clubRec = o.clubRec || {}; const r = o.clubRec[myC.lvl] = o.clubRec[myC.lvl] || { w:0, l:0, t:0 }; if (sc === 1) r.w++; else if (sc === 0) r.l++; else r.t++; }
     if (seasonKey(c.doneAt || c.at) === o.season.key) { if (sc === 1) o.season.w++; else if (sc === 0) o.season.l++; else o.season.t++; }
@@ -9634,13 +9718,20 @@ function playAI(club, team){
     S.visit = { id:'ai:' + club.id, ai:club, owner:null, ownerName:club.name, club:club.name, home: wasActive ? home : null, asLvl: home,
       chal: team ? { mode:'ai', kind:'team', fromName:club.players[0].name, fromTeam:{ name:club.name } } : null };
     $('online').classList.add('hidden'); $('levels').classList.add('hidden');
-    if (team) startRound({ match:{ name:club.players[0].name, ghost:simCard(club.players[0]), stroke:false, team:true, mid:null, opp:[], res:[], up:0, over:false, recorded:false } });
+    if (team === 'bb') { S.visit.chal = { mode:'ai', kind:'bb', fromName:club.name, fromTeam:{ name:club.name } }; const o0 = club.players[0], o1 = club.players[1];
+      startRound({ match:{ name:`${o0.name.split(' ')[0]} & ${o1.name.split(' ')[0]}`, ghost:bbCard(simCard(o0), simCard(o1)), stroke:false, team:true, mid:null, opp:[], res:[], up:0, over:false, recorded:false }, partner:bbPartner(home), teamSolo:true }); }
+    else if (team === 'cup') { const C = onStore().cup, k = C ? C.k : 0; S.visit.chal = { mode:'ai', kind:'cup', cupK:k, fromName:club.name, fromTeam:{ name:club.name } };
+      const theirs = cupSide(club.players.map(p => ({ name:p.name, skill:p.skill })), k), lu = cupLineup(home); S.visit.cupTheirs = theirs;
+      startRound({ match:{ name:theirs[0].names.map(n => n.split(' ')[0]).join(' & '), ghost:theirs[0].card, stroke:false, team:true, mid:null, opp:[], res:[], up:0, over:false, recorded:false }, partner: CUP_PLAN[k].fb ? cupPartner(lu, k) : null, teamSolo:true }); }
+    else if (team) startRound({ match:{ name:club.players[0].name, ghost:simCard(club.players[0]), stroke:false, team:true, mid:null, opp:[], res:[], up:0, over:false, recorded:false } });
     else startRound();
   } catch(e) { console.error(e); toast('That course couldn’t be built. Try another club.'); }
   visitBusy = false;
 }
 function finishAI(res){
   const ch = S.visit.chal, club = S.visit.ai; ch.done = true; const t = teamOf(), o = onStore();
+  if (ch.kind === 'bb') { const win = res.win; o.aiRec = o.aiRec || { w:0, l:0, t:0 }; if (win > 0) o.aiRec.w++; else if (win < 0) o.aiRec.l++; else o.aiRec.t++;
+    o.aiLog = [{ club:club.name, tier:club.tier, win, margin:res.margin, pairs:[], team:t.name, bb:true, at:Date.now() }, ...(o.aiLog || [])].slice(0, 15); saveStore(); return; }
   const A = [{ name: club.players[0].name, card: P.match.ghost }, ...club.players.slice(1).map(p => ({ name:p.name, card:simCard(p) }))];
   const B = [{ name: ON.me ? ON.me.name : 'You', card: P.scores.slice() }, ...t.players.map(p => ({ name:p.name, card:simCard(p) }))];
   const pairs = A.map((a, i) => { const b = B[i], r2 = i === 0 ? { up: P.match.up, txt: res.margin } : mpResult(a.card, b.card); return { a:a.name, b:b.name, res: r2.up > 0 ? 'B' : r2.up < 0 ? 'A' : 'H', txt:r2.txt }; });
@@ -9653,12 +9744,13 @@ function leaguesHtml(){
   const o = onStore(), st = homeStats(), h = homeLevel(), nh = h != null && store.saves[h] ? (store.saves[h].holes || []).length : 0, rec = o.aiRec || { w:0, l:0, t:0 };
   const qual = [nh >= 9, st.stars >= 3 && st.members >= 15, st.stars >= 3.5 && nh >= 18 && st.prestige >= 3, st.stars >= 4.5 && nh >= 18 && st.prestige >= 6 && (o.trophies || []).length > 0];
   let h2 = `<div class="pushcard"><b>${gi('club')} League play is coming</b><p class="small muted" style="margin:4px 0 0">Weekly league seasons with real-week matches start in the next update. For now, scout the computer clubs: play their home courses or take them on in a team match. Your record vs computer clubs: <b>${rec.w}-${rec.l}${rec.t ? '-' + rec.t : ''}</b>.</p></div>`;
-  if ((o.aiLog || []).length) { const l = o.aiLog[0]; h2 += `<p class="onmsg">Last match: ${esc(l.team)} ${l.win > 0 ? 'beat' : l.win < 0 ? 'lost to' : 'halved with'} ${esc(l.club)}, ${esc(l.margin)}.</p>`; }
+  if (o.cup) { const [pA, pB] = cupPts(o.cup.pairs || []); h2 += `<div class="pushcard"><b>🏆 Cup Day vs ${esc(o.cup.name)}</b><p class="small muted" style="margin:4px 0 6px">Session ${o.cup.k + 1} of 3: ${CUP_PLAN[o.cup.k].name}. Score ${ptsTxt(pB)}–${ptsTxt(pA)}.</p><div class="btns"><button class="btn sm" data-on="aicupgo">Play session ${o.cup.k + 1}</button><button class="btn alt sm" data-on="aicupx">Concede</button></div></div>`; }
+  if ((o.aiLog || []).length) { const l = o.aiLog[0]; h2 += `<p class="onmsg">Last ${l.cup ? 'Cup Day' : l.bb ? 'best ball match' : 'match'}: ${esc(l.team)} ${l.win > 0 ? 'beat' : l.win < 0 ? 'lost to' : 'halved with'} ${esc(l.club)}, ${esc(l.margin)}.</p>`; }
   LTIERS.forEach((T, ti) => {
     h2 += `<h3 class="sec">${T.name} <span class="vis ${qual[ti] ? 'okc' : ''}">${qual[ti] ? 'You qualify' : 'Locked'}</span></h3><p class="small muted" style="margin:0 0 4px">${T.need} · ${T.holes}-hole courses</p>`;
     for (let i = 1; i <= 4; i++) { const c = aiClub(i, ti), avg = c.players.reduce((a, p2) => a + hcp(p2.skill), 0)/4;
       h2 += `<div class="onrow aiclub">${uniformSvg(c, 52)}<div class="ot"><b>${esc(c.name)}</b><small>${esc(LEVELS[c.setting].name)} setting · ${c.holes} holes · team hcp ${avg.toFixed(1)}</small><small>${c.players.map(p2 => esc(p2.name)).join(', ')}</small></div>
-        <div class="ob aib"><button class="btn sm" data-on="aiteam" data-t="${ti}" data-s="${i}">Team match</button><button class="btn alt sm" data-on="aiplay" data-t="${ti}" data-s="${i}">Practice</button></div></div>`; }
+        <div class="ob aib"><button class="btn sm" data-on="aiteam" data-t="${ti}" data-s="${i}">Team match</button><button class="btn sm" data-on="aibb" data-t="${ti}" data-s="${i}">Best ball</button><button class="btn sm" data-on="aicup" data-t="${ti}" data-s="${i}">Cup Day</button><button class="btn alt sm" data-on="aiplay" data-t="${ti}" data-s="${i}">Practice</button></div></div>`; }
   });
   return h2;
 }
@@ -9769,8 +9861,9 @@ $('onlineBody').addEventListener('click', e => {
   else if (a === 'ffmt') { ON.form.format = b.dataset.f; renderOnline(); }
   else if (a === 'fcourse') { ON.form.course = b.dataset.c; renderOnline(); }
   else if (a === 'fgo') { const F = ON.form, fr = ON.friends.find(x => x.uid === F.to), vc = fr && (fr.clubs || []).find(c => c.lvl === F.vsLvl);
-    const chal = { mode:'create', to:F.to, format: F.kind === 'team' ? 'match' : F.format, kind: F.kind === 'team' ? 'team' : null, asLvl:F.asLvl, toClub: vc ? { lvl:vc.lvl, name:vc.name, ...(vc.team || {}) } : null };
+    const chal = { mode:'create', to:F.to, format: F.kind === 'team' || F.kind === 'bb' ? 'match' : F.format, kind: F.kind === 'team' || F.kind === 'bb' ? F.kind : null, asLvl:F.asLvl, toClub: vc ? { lvl:vc.lvl, name:vc.name, ...(vc.team || {}) } : null };
     ON.form = null;
+    if (F.kind === 'cup') { const o = onStore(); o.cupRun = { role:'create', k:0, rounds:[], name: fr ? fr.name : 'friend', params:{ to:F.to, asLvl:F.asLvl, venue:F.venue, course:F.course, vsLvl:F.vsLvl, toClub:chal.toClub } }; saveStore(); cupGo(); return; }
     if (F.venue === 'home') { if (S.active && !S.visit && S.level === F.asLvl) saveGame(); const sv = store.saves[F.asLvl];
       visitCourse(cloud.user.uid + '_' + F.asLvl, chal, { level:F.asLvl, club:clubNameOf(F.asLvl), owner:cloud.user.uid, ownerName:ON.me.name, data: JSON.stringify(stripSnap(sv)) }); }
     else visitCourse(F.venue === 'away' ? fr.uid + '_' + F.vsLvl : F.course, chal); }
@@ -9794,7 +9887,14 @@ $('onlineBody').addEventListener('click', e => {
   else if (a === 'tcancel') { ON.swap = null; renderOnline(); }
   else if (a === 'tpick') { const t = teamOf(ON.teamLvl), m = teamMembers(ON.teamLvl).find(x => String(x.id) === b.dataset.m); if (m) { t.players[ON.swap] = { name: m.name, skill: m.skill, mid: m.id }; ON.swap = null; teamChanged(); renderOnline(); } }
   else if (a === 'tnew') { const t = teamOf(ON.teamLvl), n = prompt('New player’s name:', randName()); if (n && n.trim()) { t.players[ON.swap] = { name: n.trim().slice(0, 28), skill: .5 }; ON.swap = null; teamChanged(); renderOnline(); } }
-  else if (a === 'answer') { const c = ON.chals.find(x => x.id === b.dataset.k); if (c) visitCourse(c.id, { mode:'answer', id:c.id }); }
+  else if (a === 'answer') { const c = ON.chals.find(x => x.id === b.dataset.k); if (!c) return;
+    if (c.kind === 'cup') { const o = onStore(); if (!o.cupRun || o.cupRun.chalId !== c.id) { if (o.cupRun && !confirm('You have another Cup Day in progress. Give it up and start this one?')) return; o.cupRun = { role:'answer', chalId:c.id, k:0, pairs:[], name:c.fromName }; saveStore(); } cupGo(); return; }
+    visitCourse(c.id, { mode:'answer', id:c.id }); }
+  else if (a === 'cupgo') cupGo();
+  else if (a === 'cupx') { if (confirm('Give up this Cup Day? Rounds played so far are lost.')) { onStore().cupRun = null; saveStore(); renderOnline(); } }
+  else if (a === 'aibb' || a === 'aicup') { const club = aiClub(+b.dataset.s, +b.dataset.t); if (a === 'aicup') { const o = onStore(); if (o.cup && o.cup.id !== club.id && !confirm(`Give up your Cup Day vs ${o.cup.name}?`)) return; if (!o.cup || o.cup.id !== club.id) { o.cup = { id:club.id, s:+b.dataset.s, t:+b.dataset.t, name:club.name, k:0, pairs:[] }; saveStore(); } } playAI(club, a === 'aibb' ? 'bb' : 'cup'); }
+  else if (a === 'aicupgo') { const C = onStore().cup; if (C) playAI(aiClub(C.s, C.t), 'cup'); }
+  else if (a === 'aicupx') { if (confirm('Concede this Cup Day?')) { onStore().cup = null; saveStore(); renderOnline(); } }
   else if (a === 'decl') { const c = ON.chals.find(x => x.id === b.dataset.k); if (c && confirm(`Pass on ${c.fromName}’s challenge?`)) run(declineChal(c), 'Challenge passed.'); }
   else if (a === 'cancelc') { const c = ON.chals.find(x => x.id === b.dataset.k); if (c && confirm(`Cancel your challenge to ${c.toName}?`)) run(cancelChal(c), 'Challenge cancelled.'); }
   else if (a === 'res') { ON.result = b.dataset.k; ON.tab = 'matches'; renderOnline(); }

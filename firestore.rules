@@ -1,5 +1,5 @@
 rules_version = '2';
-// Fairways Tycoon Firestore rules (v93: cloud saves, friends, shared courses + ratings, inbox, challenges, team matches, rankings, phone notifications).
+// Fairways Tycoon Firestore rules (v110: cloud saves, friends, shared courses + ratings, inbox, challenges, team matches, best ball and Cup Day, rankings, phone notifications).
 // Paste into Firebase console > Firestore Database > Rules, then Publish.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -83,7 +83,7 @@ service cloud.firestore {
         && request.resource.data.players == [me(), request.resource.data.to]
         && request.resource.data.to in get(/databases/$(database)/documents/players/$(me())).data.friends;
       allow update: if signedIn() && resource.data.to == me() && resource.data.status == 'open'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['toCard', 'toTot', 'status', 'winner', 'margin', 'doneAt', 'toTeam', 'toLineup', 'pairs', 'points']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['toCard', 'toTot', 'status', 'winner', 'margin', 'doneAt', 'toTeam', 'toLineup', 'pairs', 'points', 'toPartner']);
       allow delete: if signedIn() && resource.data.from == me();
     }
   }
