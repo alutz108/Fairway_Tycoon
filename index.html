@@ -3106,6 +3106,7 @@ function finishRound(g){
   if (g.mid && !g.ep && !g.away) { const m = S.members.find(x => x.id === g.mid), card = g.card || []; if (m && card.length && card.length === S.holes.length) { const tp = card.reduce((a, b) => a + b, 0) - S.holes.reduce((a, h) => a + h.info.par, 0); m.st = m.st || {}; m.st.n = (m.st.n || 0) + 1; m.st.tp = (m.st.tp || 0) + tp; if (m.st.best == null || tp < m.st.best) m.st.best = tp; } }
   if (g.type && !g.ep) { const a = S.typeSat[g.type] = S.typeSat[g.type] || []; a.push(Math.round(sat)); if (a.length > 12) a.shift(); }
   const m = g.mid && S.members.find(m => m.id === g.mid);
+  if (m && !g.ep && (g.card || []).length === S.holes.length && S.holes.length) { const ks = Object.keys(m.at), k = pick(ks); m.at[k] = Math.min(.95, m.at[k] + .004); m.skill = avgSkill(m); }
   if (m && !g.ep) { m.sat = clamp(m.sat*.6 + sat*.4, 0, 100); m.rounds = (m.rounds || 0) + 1; const neg = (g.log || []).filter(t => FBK[t] && FBK[t].sent < 0); m.gripe = neg.length ? neg[neg.length - 1] : null; m.lastSat = Math.round(sat); }
   if (m && S.holes.length && (g.card || []).length === S.holes.length) { const c = cardStats(g); if (m.best == null || c.toPar < m.best) m.best = c.toPar; }
   if (g.ep) { g.ep.done = true; g.ep.sat = sat; }
@@ -4648,7 +4649,7 @@ function clubMaxP(i = P.club){
   if (c.putter) return Math.max(puttLineFt()*1.6, 12)/PFT;   // the white line sits at 62% of the bar
   const lie = playLie(), la = lieAdj(lie, S.pro).mult, rough = [T.ROUGH, T.DEEP, T.FESCUE, T.NATIVE, T.SHRUB, T.FLOWERS].includes(lie);
   const lm = rough ? 1 - (1 - la)*(c.rough >= 1 ? .7 : 1) : la;   // hybrids and wedges handle the rough better
-  return (9.4 + 1.9*A(S.pro,'dr'))*c.f*lm*(rough ? c.rough : 1)*(isBunker(lie) && !c.sand && c.f > .55 ? .85 : 1);   // ~270 yd driver for a 75 pro
+  return (6.1 + 6*A(S.pro,'dr'))*c.f*lm*(rough ? c.rough : 1)*(isBunker(lie) && !c.sand && c.f > .55 ? .85 : 1);   // ~270 yd driver for a 75 pro
 }
 function autoAim(){
   const h = S.holes[P.hole], p = pinOf(); let tx = p.x, ty = p.y;
@@ -4850,6 +4851,7 @@ function holeOutP(){
   const h = S.holes[P.hole], diff = P.strokes - h.info.par; P.scores.push(P.strokes); P.busy = true;
   if (diff <= -1 || P.strokes === 1) P.cel = 1.6;
   recordHole(P.hole, P.strokes, S.pro.name, 'Your club pro');
+  { const pr = S.pro, d = todayKey(); if (!S.visit && !S.visitGhost) { if (!pr.act || pr.act.d !== d) pr.act = { d, holes:0 }; pr.act.holes++; } }
   proXp('cm', diff <= -1 ? 5 : diff === 0 ? 3 : diff === 1 ? 2 : 1);
   const name = P.strokes === 1 ? 'Hole in one!' : diff <= -3 ? 'Albatross!' : diff === -2 ? 'Eagle!' : diff === -1 ? 'Birdie!' : diff === 0 ? 'Par.' : diff === 1 ? 'Bogey.' : diff === 2 ? 'Double bogey.' : `${diff} over.`;
   const c = P.strokes === 1 ? 15 : diff <= -2 ? 6 : diff === -1 ? 3 : diff === 0 ? 1 : 0;
@@ -4939,6 +4941,7 @@ function fixMember(m){
   m.shirt = m.shirt || m.color || pick(SHIRTS); m.pants = m.pants || pick(PANTS); m.skin = m.skin || pick(SKIN);
   m.hatStyle = m.hatStyle || randHatStyle(); m.hatColor = m.hatColor || pick(HAT_COLORS); m.bottoms = m.bottoms || randBottoms();
   m.rec = m.rec || { w:0, l:0, h:0 }; m.h2h = m.h2h || {}; m.titles = m.titles || 0; m.rounds = m.rounds || 0; m.lessons = m.lessons || 0;
+  if (!m.v2) { for (const k of Object.keys(m.at)) m.at[k] = clamp(m.at[k]*.85, .1, .95); m.v2 = true; }
   m.skill = avgSkill(m); return m;
 }
 const memberGolfer = m => ({ name:m.name, mid:m.id, country:m.country, type:m.type, skill:m.skill, at:m.at, patience:m.patience, spend:m.spend, color:m.shirt, pants:m.pants, skin:m.skin, hat:m.hatColor, hatStyle:m.hatStyle, bottoms:m.bottoms });
@@ -5544,7 +5547,8 @@ const RG_LV = [
 let RG = null, RG3 = null, rgSel = 'dr';
 const rgOpen = () => !!RG3 && RG3.open;
 const rgPerDay = () => 2 + (typeLv('range') >= 3 ? 1 : 0);
-const rgLeft = () => { const p = S.pro; return p.rgDay !== S.day ? rgPerDay() : Math.max(0, rgPerDay() - (p.rgN || 0)); };
+const RG_EXTRA = 10;
+const rgLeft = () => { const p = S.pro; return p.rgDay !== todayKey() ? rgPerDay() : Math.max(0, rgPerDay() + (p.rgBuy || 0) - (p.rgN || 0)); };
 const rgLvOf = k => ((S.pro.rgLv || {})[k] || 0);   // levels passed (0-3)
 function rgSprite(txt, col, bg){
   const c = document.createElement('canvas'); c.width = 256; c.height = 96; const x = c.getContext('2d');
@@ -5647,12 +5651,12 @@ function rangePick(){
   const pl = RG_LV[RG3.lvPick ?? cur];
   h += `<p class="small" style="margin:6px 0 2px"><b>Goal:</b> ${pl.need} of 30 points in 10 balls${pl.wind ? `, wind up to ${pl.wind} mph` : ', no wind'}${pl.k < 1 ? ', small targets' : pl.k > 1 ? ', big targets' : ''}. Pass for ${pl.icon} +🪙${pl.coins} and +${pl.xp} XP.${best != null ? ` Best: ${best}.` : ''}</p>`;
   h += `<p class="small muted rghelp" style="margin:0 0 4px">Hold to build power and let go at the white line, then tap when the needle is in the green. 3 points in the middle of a target, 2 on it, 1 close.</p>`;
-  h += `<div class="btns"><button class="btn" data-rgstart="1" ${left ? '' : 'disabled'}>${left ? 'Start · 10 balls' : 'Done for today'}</button><button class="btn alt" data-rgclose="1">Leave the range</button></div>`;
+  h += `<div class="btns">${left ? `<button class="btn" data-rgstart="1">Start · 10 balls</button>` : `<button class="btn" data-rgbuy="1" ${S.coins >= RG_EXTRA ? '' : 'disabled'}>Extra session · 🪙${RG_EXTRA}</button>`}<button class="btn alt" data-rgclose="1">Leave the range</button></div>`;
   $('rgSheet').innerHTML = h;
 }
 function rangeStart(f, lvI){
-  f = f || RG_FOCUS.find(x => x.k === rgSel); const lv = lvI ?? RG3.lvPick ?? Math.min(2, rgLvOf(f.k)), p = S.pro; if (p.rgDay !== S.day) { p.rgDay = S.day; p.rgN = 0; } p.rgN++; saveGame();
-  const sk = p.at[f.k], mx = Math.round(f.max*(.86 + .18*Math.min(1.1, f.k === 'dr' ? p.at.dr : sk))), L = RG_LV[lv];
+  f = f || RG_FOCUS.find(x => x.k === rgSel); const lv = lvI ?? RG3.lvPick ?? Math.min(2, rgLvOf(f.k)), p = S.pro; if (p.rgDay !== todayKey()) { p.rgDay = todayKey(); p.rgN = 0; p.rgBuy = 0; } p.rgN++; saveGame();
+  const sk = p.at[f.k], mx = Math.round(f.max*(.72 + .36*Math.min(1.1, f.k === 'dr' ? p.at.dr : sk))), L = RG_LV[lv];
   const wmph = L.wind ? Math.round(L.wind*(.5 + Math.random()*.5)) : 0, wa = Math.random()*Math.PI*2;
   RG = { f, lv, L, sk, mx, ball:0, n:10, phase:'idle', v:0, dir:1, pts:0, xp:0, tgt: pick(f.tg), fly:null, wind:{ mph:f.putt ? 0 : wmph, x:Math.cos(wa), z:Math.sin(wa) }, last:performance.now(), swing:0 };
   rg3Stage(f, lv); RG3.lvPick = null;
@@ -5666,6 +5670,7 @@ $('rgSheet').addEventListener('click', e => {
   const b = e.target.closest('[data-rgf]'); if (b && !b.disabled) { rgSel = b.dataset.rgf; RG3.lvPick = null; const f = RG_FOCUS.find(x => x.k === rgSel); rg3Stage(f, Math.min(2, rgLvOf(f.k))); rangePick(); return; }
   const l = e.target.closest('[data-rglv]'); if (l && !l.disabled) { RG3.lvPick = +l.dataset.rglv; rg3Stage(RG_FOCUS.find(x => x.k === rgSel), RG3.lvPick); rangePick(); return; }
   if (e.target.closest('[data-rgstart]')) { if (rgLeft()) rangeStart(); return; }
+  if (e.target.closest('[data-rgbuy]')) { const p = S.pro; if (S.coins < RG_EXTRA) return; if (p.rgDay !== todayKey()) { p.rgDay = todayKey(); p.rgN = 0; p.rgBuy = 0; } S.coins -= RG_EXTRA; p.rgBuy = (p.rgBuy || 0) + 1; saveGame(); updateHUD(); rangePick(); return; }
   if (e.target.closest('[data-rgclose]')) { closeRange(); return; }
   if (e.target.closest('[data-rgback]')) { RG = null; rangePick(); return; }
 });
@@ -5687,7 +5692,7 @@ function rgShoot(acc){
 function rgLand(){
   const R = RG, F = R.fly, f = R.f, G = RG3;
   const mk = new TH.Mesh(new TH.SphereGeometry(f.putt ? .07 : .35, 8, 6), new TH.MeshLambertMaterial({ color: ['#e2483d', '#ffffff', '#c9f7a0', '#ffd23f'][F.pts] })); { const w = rgW(F.rd, F.rl, F.th); mk.position.set(w.x, f.putt ? .1 : .3, w.z); } if (!F.holed) G.marks.add(mk);
-  R.pts += F.pts; const x = 1 + F.pts; R.xp += x; proXp(f.k, x); if (f.k === 'dr') proXp('ac', Math.ceil(x/2));
+  R.pts += F.pts; const x = 1 + F.pts; R.xp += x; proXp(f.k, x, 'range'); if (f.k === 'dr') proXp('ac', Math.ceil(x/2), 'range');
   const word = f.putt ? (F.holed ? 'In the cup! +3' : F.pts === 2 ? 'Tap-in range +2' : F.pts ? 'Close +1' : 'Way off') : ['Missed it', 'Close +1', 'On the target +2', 'Bullseye! +3'][F.pts];
   R.fly = null; R.ball++; R.phase = 'wait'; R.waitT = 1.3; rgHud(`${word} · ${Math.round(F.miss*(f.putt ? 1 : 1))} ${f.unit} away`);
 }
@@ -5700,7 +5705,7 @@ function rgFinish(){
   const R = RG, f = R.f, p = S.pro, pass = R.pts >= R.L.need; R.phase = 'done';
   p.rgBest = p.rgBest || {}; const b = p.rgBest[f.k] = p.rgBest[f.k] || {}; b[R.lv] = Math.max(b[R.lv] || 0, R.pts);
   let note = '';
-  if (pass) { p.rgLv = p.rgLv || {}; const first = (p.rgLv[f.k] || 0) <= R.lv; if (first) { p.rgLv[f.k] = R.lv + 1; S.coins += R.L.coins; proXp(f.k, R.L.xp); note = `${R.L.icon} ${R.L.name} passed! +🪙${R.L.coins} and +${R.L.xp} XP.${R.lv < 2 ? ` ${RG_LV[R.lv + 1].name} is unlocked.` : ` ${f.name} mastered!`}`; } else { proXp(f.k, Math.round(R.L.xp/3)); note = `Passed again. +${Math.round(R.L.xp/3)} bonus XP.`; } }
+  if (pass) { p.rgLv = p.rgLv || {}; const first = (p.rgLv[f.k] || 0) <= R.lv; if (first) { p.rgLv[f.k] = R.lv + 1; S.coins += R.L.coins; proXp(f.k, R.L.xp, 'range'); note = `${R.L.icon} ${R.L.name} passed! +🪙${R.L.coins} and +${R.L.xp} XP.${R.lv < 2 ? ` ${RG_LV[R.lv + 1].name} is unlocked.` : ` ${f.name} mastered!`}`; } else { proXp(f.k, Math.round(R.L.xp/3), 'range'); note = `Passed again. +${Math.round(R.L.xp/3)} bonus XP.`; } }
   else note = `You needed ${R.L.need}. Keep practicing.`;
   saveGame(); updateHUD();
   $('rgBar').classList.add('hidden'); $('rgHud').classList.add('hidden'); $('rgSheet').classList.remove('hidden');
@@ -7740,10 +7745,28 @@ function newOffer(){
   for (const id of TIER_IDS) { r -= w[id]; if (r <= 0) return makeOffer(id); }
   return makeOffer('amateur');
 }
-// v101: your pro improves slowly by playing and practicing. Every shot earns XP in the skill it used; a full bar = +1.
-const xpNeed = v => Math.round(80 + 320*Math.max(0, v - .5));
-function proXp(k, n){
+// v108: skills only grow by playing and practicing (no buying with coins). A new pro starts around 45.
+// Early points come fast, high ones are a long climb: a full bar = +1. After 36 holes in a real day, round XP is halved.
+// Skills get rusty: after 7 real days without playing or practicing, one random skill drops a point for every idle day.
+const xpNeed = v => Math.round(40 + 600*Math.max(0, v - .4)**2);
+const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const PRO_START = .45, PRO_FLOOR = .40;
+const PRO_STYLES = { bomber:['Long hitter', { dr:.08, ac:-.05, pt:-.03 }], plodder:['Fairway finder', { ac:.07, ir:.03, dr:-.06 }], putter:['Silky putter', { pt:.08, ch:.03, dr:-.05 }], scrambler:['Scrambler', { ch:.05, sd:.05, rc:.05, dr:-.06, ac:-.03 }], steady:['All-rounder', {}] };
+function proActive(p){ p.lastActive = Date.now(); p.rustN = 0; }
+function proRust(){
+  const p = S.pro; if (!p || !p.at || S.visit || S.visitGhost) return;
+  if (!p.lastActive) { p.lastActive = Date.now(); return; }
+  const idle = Math.floor((Date.now() - p.lastActive)/86400000), owed = Math.max(0, idle - 7) - (p.rustN || 0); if (owed <= 0) return;
+  const lost = {};
+  for (let i = 0; i < Math.min(owed, 40); i++) { const ks = ATTRS.map(([k]) => k).filter(k => p.at[k] > PRO_FLOOR + .001); if (!ks.length) break; const k = pick(ks); p.at[k] = Math.max(PRO_FLOOR, p.at[k] - .01); lost[k] = (lost[k] || 0) + 1; }
+  p.rustN = (p.rustN || 0) + owed; p.skill = avgSkill(p); saveGame();
+  const n = Object.values(lost).reduce((a, b) => a + b, 0);
+  if (n) setTimeout(() => toast(`🕸️ ${p.name} is rusty after ${idle} days away: −${n} skill point${n === 1 ? '' : 's'}. Play a round or hit the range to stay sharp.`, 4200), 1200);
+}
+function proXp(k, n, src){
   const p = S.pro; if (!p || !p.at || p.at[k] == null || S.visit || S.visitGhost || !n) return;
+  proActive(p);
+  if (src !== 'range') { const a = p.act && p.act.d === todayKey() ? p.act : null; if (a && a.holes > 36) n = n*.5; }
   p.xp = p.xp || {}; p.xp[k] = (p.xp[k] || 0) + n;
   const need = xpNeed(p.at[k]);
   if (p.xp[k] >= need) { if (p.at[k] < 1 - .001) { p.xp[k] -= need; p.at[k] = Math.min(1, p.at[k] + .01); p.skill = avgSkill(p); const l = ATTRS.find(([kk]) => kk === k)[1]; toast(`📈 ${p.name}'s ${l.toLowerCase()} went up to ${Math.round(p.at[k]*100)}!`, 2600); } else p.xp[k] = need; }
@@ -7752,7 +7775,7 @@ function proXp(k, n){
 function ybLog(name, yds){ const p = S.pro; if (!p || S.visit || S.visitGhost) return; const y = p.yb = p.yb || {}, r = y[name] = y[name] || { n:0, sum:0 }; r.n = Math.min(r.n + 1, 30); r.sum = r.n === 30 ? r.sum*29/30 + yds : r.sum + yds; }
 function clubSkillKey(c){ return c.tee ? 'ac' : c.kind === 'wedge' ? 'ch' : c.kind === 'iron' ? 'ir' : 'ac'; }
 function clubBook(c){   // full swing from the fairway with the pro's current skills
-  const carry = (9.4 + 1.9*A(S.pro, 'dr'))*c.f*YD, roll = rollOf(T.FAIR, .15)*(c.roll || 1)*YD, sk = A(S.pro, clubSkillKey(c));
+  const carry = (6.1 + 6*A(S.pro, 'dr'))*c.f*YD, roll = rollOf(T.FAIR, .15)*(c.roll || 1)*YD, sk = A(S.pro, clubSkillKey(c));
   const spread = (.008 + .02*Math.max(0, 1 - sk))*(c.e || 1)*carry*1.6 + carry*.012;   // roughly how far a normal miss ends up off line
   return { carry: Math.round(carry), total: Math.round(carry + roll), spread: Math.max(2, Math.round(spread)) };
 }
@@ -7779,8 +7802,20 @@ function bagClick(e){
 }
 function fixPro(p){
   p = Object.assign({ name:'Your Club Pro', country:'', shirt:'#1f5c35', pants:'#d9cfb4', skin:SKIN[0], hatStyle:'cap', hatColor:'#1f5c35', bottoms:'pants', starts:0, wins:0, top10:0, earnings:0, log:[] }, p || {});
-  if (!p.at) p.at = p.pow != null ? attrsFrom({ pow:p.pow, acc:p.acc, put:p.put, skill:.75 }) : { dr:.75, ac:.75, ir:.75, ch:.75, sd:.75, rc:.75, pt:.75, cm:.75 };
+  if (!p.at && p.pow == null) {   // a brand-new pro: a club golfer around 45 with a playing style
+    const st = pick(Object.keys(PRO_STYLES)), mod = PRO_STYLES[st][1]; p.style = st; p.v2 = true; p.lastActive = Date.now();
+    p.at = Object.fromEntries(['dr','ac','ir','ch','sd','rc','pt','cm'].map(k => [k, clamp(PRO_START + (mod[k] || 0) + (Math.random() - .5)*.04, PRO_FLOOR, .6)]));
+  }
+  if (!p.at) p.at = attrsFrom({ pow:p.pow, acc:p.acc, put:p.put, skill:.75 });
   if (p.at.ir == null) p.at.ir = p.at.ac; if (p.at.cm == null) p.at.cm = .75;
+  if (!p.v2) {   // v108 rescale: 75 → 48, 90 → 57, 100 → 63, 110 → 69. XP progress toward the next point is kept.
+    const before = Math.round(avgSkill({ at:p.at })*100);
+    for (const k of Object.keys(p.at)) { const old = p.at[k], need0 = xpNeed(old), frac = p.xp && p.xp[k] ? Math.min(.95, p.xp[k]/Math.max(1, need0)) : 0;
+      p.at[k] = clamp(.48 + .6*(old - .75), PRO_FLOOR, 1); if (p.xp) p.xp[k] = Math.round(frac*xpNeed(p.at[k])); }
+    p.v2 = true; p.style = p.style || 'steady'; p.lastActive = p.lastActive || Date.now();
+    const after = Math.round(avgSkill({ at:p.at })*100);
+    if (typeof S !== 'undefined') S._rescaleNote = `New skill scale: ${p.name} went from ${before} to ${after} overall (with a veteran bonus for past work). From now on skills only grow by playing and practicing.`;
+  }
   p.skill = avgSkill(p); return p;
 }
 const proGolfer = () => ({ name:S.pro.name, country:S.pro.country, skill:avgSkill(S.pro), at:S.pro.at, color:S.pro.shirt, pants:S.pro.pants, skin:S.pro.skin, hat:S.pro.hatColor, hatStyle:S.pro.hatStyle, bottoms:S.pro.bottoms, isPro:true });
@@ -8248,11 +8283,11 @@ function renderProfile(){
     h += `<p class="small muted" style="margin:8px 0 0">Traits: <b>${traitTxt(m)}</b></p>`;
     h += `<h3 class="sec">Personality</h3><div class="chips">` + TYPE_IDS.map(id => `<button class="chip${m.type === id ? ' on' : ''}" data-ptype="${id}">${TYPES[id].icon} ${TYPES[id].name}</button>`).join('') + `</div><p class="small muted">${T.blurb}</p>`; }
   h += `<div class="spread"><h3 class="sec" style="margin:18px 0 0">Attributes</h3><span class="coinchip">🪙 ${S.coins}</span></div>`;
-  h += `<p class="small muted">${pro ? 'Your pro gets better slowly: every shot in Play round earns XP for the skill it used, and the range gives focused practice. Coins can add a point too (twice a day).' : 'Spend coins your pro earns to make this member better. Lessons from your pro also help.'}</p>`;
+  h += `<p class="small muted">${pro ? `${PRO_STYLES[m.style] ? `<b>${PRO_STYLES[m.style][0]}.</b> ` : ''}Skills only grow by playing and practicing: every shot in Play round earns XP for the skill it used, and the range gives focused practice. After 36 holes in a day, round XP is halved. A week without golf and skills start to rust.` : 'Members get better by playing full rounds here and taking lessons from your pro.'}</p>`;
   if (pro) h += `<div class="btns" style="margin:6px 0 4px"><button class="btn sm" data-range="1">🎯 Go to the range</button></div>`;
   h += ATTRS.map(([k,l,d]) => { const v = m.at[k], c = coinCost(v), max = v >= cap - .001;
     const xp = pro ? ((m.xp || {})[k] || 0) : 0, need = xpNeed(v), xpb = pro ? `<div class="xpbar" title="XP"><i style="width:${Math.min(100, xp/need*100).toFixed(1)}%"></i></div><span class="small muted xptxt">${v >= 1 - .001 ? 'Practice maxed' : `XP ${Math.round(xp)}/${need}`}</span>` : '';
-    return `<div class="ab"><span><b>${l}</b> <span class="small muted">${d}</span></span><span class="abv">${Math.round(v*100)}</span>${xpb}<div class="trainrow"><div class="bar"><i style="width:${Math.min(100, v/cap*100)}%"></i></div><button class="btn alt sm" data-up="${k}" ${max || S.coins < c ? 'disabled' : ''}>${max ? 'Maxed' : `+1 for 🪙 ${c}`}</button></div></div>`; }).join('');
+    return `<div class="ab"><span><b>${l}</b> <span class="small muted">${d}</span></span><span class="abv">${Math.round(v*100)}</span>${xpb}<div class="trainrow"><div class="bar"><i style="width:${Math.min(100, v*100).toFixed(1)}%"></i></div></div></div>`; }).join('');
   if (pro) h += yardageHtml();
   h += `<h3 class="sec">Shirt</h3><div class="chips">` + SHIRT_PICK.map(c => `<button class="sw${m.shirt === c ? ' on' : ''}" data-shirt="${c}" style="background:${c}" aria-label="Shirt color"></button>`).join('') + '</div>';
   h += `<h3 class="sec">Shorts or pants</h3><div class="chips">` + [['shorts','🩳 Shorts'],['pants','👖 Pants']].map(([k,l]) => `<button class="chip${(m.bottoms || 'pants') === k ? ' on' : ''}" data-bottoms="${k}">${l}</button>`).join('') + '</div>';
@@ -8872,6 +8907,7 @@ function startLevel(i, cont){
   $('levels').classList.add('hidden');
   applyTheme(i);
   if (!sv) { S.diffCash = false; $('helpDiff').innerHTML = diffChips('data-hdiff'); centerHouse(); S.placeHouse = true; $('helpTitle').textContent = L.name; $('help').classList.remove('hidden'); }
+  setTimeout(() => { if (S.visit || S.visitGhost || S.level !== i) return; if (S._rescaleNote) { toast('📉 ' + S._rescaleNote, 6000); S._rescaleNote = null; saveGame(); } proRust(); }, 900);
 }
 
 // ---------- play controls ----------
