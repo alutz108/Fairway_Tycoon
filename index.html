@@ -2156,6 +2156,7 @@ function buildDivots(){
   pts.forEach(([x, y, a, sc], i) => { d.position.set(W2(x), heightAt(x, y) + .012, Z2(y)); d.rotation.set(0, a*6.28, 0); d.scale.set(sc*1.5, 1, sc*.8); d.updateMatrix(); im.setMatrixAt(i, d.matrix); });
   im.instanceMatrix.needsUpdate = true; divotGroup.add(im);
 }
+const tuftCount = () => { const t = (S.cond && S.cond.turf) ?? 80; return t >= 85 ? 0 : t >= 70 ? 1 : t >= 55 ? 3 : 5; };
 function buildProps(){
   try { buildDivots(); } catch (e) {}
   for (const c of FAC_CACHE.values()) propGroup.remove(c.g);   // cached facility models survive the rebuild
@@ -2185,10 +2186,11 @@ function buildProps(){
   eachTile(T.SHRUB, (x,y) => { for (let k=0; k<3; k++) (hash(x*3+k, y*7) < .5 ? shrubsA : shrubsB).push({ x: x + .2 + hash(x+k*9, y*2)*.6, y: y + .2 + hash(x*2, y+k*5)*.6, s: .75 + hash(x+k, y*3)*.5, r: hash(x, y+k)*6.28, h:0 }); });
   instanced(shrubsA, { g:'blob', c:'#4fae3a', p:[0,.1,0], s:[.2,.16,.2] });
   instanced(shrubsB, { g:'blob', c:'#6cc444', p:[0,.09,0], s:[.17,.14,.17] });
-  // tall grass tufts along the edges of fairways, greens and tees
-  { const tufts = [], cut = t => t === T.FAIR || t === T.GREEN || t === T.TEE;
-    eachTile(T.ROUGH, (x,y) => { if (!(cut(tile(x+1,y)) || cut(tile(x-1,y)) || cut(tile(x,y+1)) || cut(tile(x,y-1)))) return; for (let k=0; k<5; k++) tufts.push({ x: x + hash(x*5+k, y*3)*.98, y: y + hash(x*3, y*7+k)*.98, s: .7 + hash(x+k*3, y)*.6, r: hash(x*7, y+k)*6.28, h: hash(x+k, y*11) }); });
-    if (tufts.length) instanced(tufts, { g:'blade', cols:['#3f9a33','#4fae36','#5cbf3a'], p:[0,.07,0], s:[.035,.16,.035] }); }
+  // v116: shaggy grass tufts along the edges of fairways, greens and tees only show when the turf is slipping.
+  // A well-kept course (turf 85+) has clean edges; the worse the turf, the more (and browner) the tufts.
+  { const tufts = [], cut = t => t === T.FAIR || t === T.GREEN || t === T.TEE, nT = tuftCount();
+    if (nT) eachTile(T.ROUGH, (x,y) => { if (!(cut(tile(x+1,y)) || cut(tile(x-1,y)) || cut(tile(x,y+1)) || cut(tile(x,y-1)))) return; for (let k=0; k<nT; k++) tufts.push({ x: x + hash(x*5+k, y*3)*.98, y: y + hash(x*3, y*7+k)*.98, s: .7 + hash(x+k*3, y)*.6, r: hash(x*7, y+k)*6.28, h: hash(x+k, y*11) }); });
+    if (tufts.length) instanced(tufts, { g:'blade', cols: nT >= 4 ? ['#6f8f2e','#8c9a3a','#a39548'] : ['#3f9a33','#4fae36','#5cbf3a'], p:[0,.07,0], s:[.035,.16,.035] }); }
   // creeks: narrow water gets pebble banks and reeds
   const pebbles = [], reeds = [];
   eachTile(T.WATER, (x,y) => {
@@ -3730,6 +3732,7 @@ function maintDay(){
   const pay = (cat, a) => { if (a) { S.money -= a; book(cat, -a); } };
   pay('salaries', m.sal); pay('water', m.wat); pay('fert', m.fert); pay('power', m.pow);
   const key = [c.turf, c.greens].map(v => Math.round(v/8)).join(); if (key !== S.condKey) { S.condKey = key; terrainDirty = true; }
+  if (tuftCount() !== S.tuftN) { S.tuftN = tuftCount(); try { buildProps(); } catch (e) {} }   // v116: edge tufts follow the turf
   const sh = crewShort(m);
   const warn = sh.any ? `⚠️ Your crew is short-handed, so the course is wearing down. Hire more in Club → Staff.` : c.greens < 55 ? 'Your greens are in rough shape.' : c.turf < 55 ? 'Your fairways need mowing.' : c.bunkers < 50 ? 'Bunkers need raking.' : c.equip < 30 ? 'Equipment needs repair.' : '';
   return { total: m.total, warn };
