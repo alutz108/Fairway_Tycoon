@@ -14,7 +14,7 @@ A SimGolf-style golf course builder and club management sim. Runs in the browser
 | `vendor/three-LICENSE.txt` | three.js MIT license |
 | `VISUAL_STANDARD.md` | The art and UI rulebook every new feature follows |
 
-Current release: **v116** (`fairway-v116`). Next release: `fairway-v117`.
+Current release: **v117** (`fairway-v117`). Next release: `fairway-v118`.
 
 ## Install as an app
 

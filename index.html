@@ -1709,6 +1709,7 @@ function doglegDir(h){
   const ang = Math.abs(Math.atan2(ax*by - ay*bx, ax*bx + ay*by));
   return ang < .26 ? null : (ax*by - ay*bx) > 0 ? 'right' : 'left';
 }
+const AMEN_T = ['bench', 'drinks', 'snack', 'halfway', 'restroom', 'fountain', 'gazebo'];   // v117: a spot to rest or refresh by the tee
 function holeInfo(h){
   const route = routeOf(h), L = routeLen(h), yards = Math.round(L*YD/5)*5;
   const drop = elevAt(h.tee.x, h.tee.y) - elevAt(h.pin.x, h.pin.y), plays = Math.round((yards - drop*ELH*YD)/5)*5;
@@ -1728,10 +1729,14 @@ function holeInfo(h){
   q += Math.min(hz.size/10, 1)*3; if (hz.size < 3) notes.push('Add some hazards');
   let gs = 0; for (let dy=-2; dy<=2; dy++) for (let dx=-2; dx<=2; dx++) if (tile(h.pin.x+dx, h.pin.y+dy) === T.GREEN) gs++;
   if (tile(h.pin.x,h.pin.y) === T.GREEN) { const big = gs >= 5 || greenTilesOf(h).length >= 10; q += big ? 1.5 : .8; if (!big) notes.push('Green is small, paint more green'); } else { q -= 3; notes.push('Pin is off the green'); }
-  let scen = 0;
-  for (let dy=-3; dy<=3; dy++) for (let dx=-3; dx<=3; dx++) { const t = tile(h.pin.x+dx, h.pin.y+dy); if (t===T.WATER || t===T.TREES || t===T.ROCK || t===T.FLOWERS || t===T.SHRUB) scen++; }
-  for (let dy=-2; dy<=2; dy++) for (let dx=-2; dx<=2; dx++) { const t = tile(h.tee.x+dx, h.tee.y+dy); if (t===T.WATER || t===T.TREES || t===T.ROCK || t===T.FLOWERS || t===T.SHRUB) scen++; }
-  const lm = landmarksNear(h); scen += lm*6;
+  // v117: scenery near tees and greens. Natural (water, trees, rock) only goes so far; planted beds (flowers, shrubs) count more.
+  let nat = 0, plant = 0; const sc = t => { if (t===T.FLOWERS || t===T.SHRUB) plant++; else if (t===T.WATER || t===T.TREES || t===T.ROCK) nat++; };
+  for (let dy=-3; dy<=3; dy++) for (let dx=-3; dx<=3; dx++) sc(tile(h.pin.x+dx, h.pin.y+dy));
+  for (let dy=-3; dy<=3; dy++) for (let dx=-3; dx<=3; dx++) sc(tile(h.tee.x+dx, h.tee.y+dy));
+  const lm = landmarksNear(h); let scen = Math.min(nat, 6) + plant*1.5 + lm*6;
+  const amen = S.facilities.some(f => AMEN_T.includes(f.type) && (() => { const c = facCenter(f); return Math.hypot(c.x - h.tee.x - .5, c.y - h.tee.y - .5) <= 6; })());
+  if (plant < 2) notes.push('No flowers by the tee or green');
+  if (!amen) notes.push('No bench or drinks near the tee');
   q += Math.min(scen/12, 1)*1.4;
   if (tile(h.tee.x,h.tee.y) === T.TEE) q += .5;
   if (drop >= 2) q += .8; else if (drop <= -3) q -= .3;
@@ -1744,7 +1749,7 @@ function holeInfo(h){
   const cart = !!(nearestPath(h.tee.x+.5, h.tee.y+.5) || nearestPath(h.pin.x+.5, h.pin.y+.5) || nearestPath(gc[0]+.5, gc[1]+.5));
   if (!cart && S.members.length) notes.push('No cart path access for members');
   if (h.contour && h.contour !== 'flat') q += .4; if (h.island) q += .8;
-  return { yards, par, q: clamp(q,0,10), cov, notes, cart, plays, drop, dog, gs, hz: hz.size, scen, water: wz.size > 0, sand: sz.size > 0 };
+  return { yards, par, q: clamp(q,0,10), cov, notes, cart, plays, drop, dog, gs, hz: hz.size, scen, nat, plant, amen, water: wz.size > 0, sand: sz.size > 0 };
 }
 function recompute(){
   S.dirty = true; buildContours();
@@ -1759,8 +1764,8 @@ function recompute(){
   if (!S.holes.length) { S.course = { stars:0, avgQ:0 }; return; }
   const r = courseRatings(), avgQ = r.design;
   let tot = 0; for (const k in RATING_W) tot += r[k]*RATING_W[k];
-  const stars = clamp(tot/2 + Math.min(.3, new Set(S.facilities.map(f => f.type)).size*.05) - clubGapPenalty(), 0, 5);
-  S.course = { stars, avgQ, r };
+  const raw = clamp(tot/2 + Math.min(.3, new Set(S.facilities.map(f => f.type)).size*.05) - clubGapPenalty(), 0, 5), stars = Math.min(raw, beautyCap(r.beauty));
+  S.course = { stars, avgQ, r, raw };
 }
 
 // ---------- 3D rendering (three.js) ----------
@@ -3862,7 +3867,7 @@ function useUpgradeCard(c){
 const RATING_CATS = [
   ['design','Hole design','Improve individual holes: fairway to land on, hazards near landing areas, a real green.'],
   ['challenge','Challenge',''],
-  ['beauty','Beauty','Plant flowers and trees, and put water near tees and greens. Elevated tees help too.'],
+  ['beauty','Beauty','Trees and water aren’t enough: plant flower beds and shrubs by every tee and green, put a bench or drinks by each tee, and add landmarks.'],
   ['variety','Variety','Mix par 3s, 4s and 5s, add doglegs, elevation changes and different lengths.'],
   ['fairness','Fairness','Fix hole warnings: add fairway, keep holes from crossing, keep pins on greens.'],
   ['greens','Green quality','Build bigger greens and keep them maintained.'],
@@ -3870,7 +3875,8 @@ const RATING_CATS = [
   ['pace','Pace of play','Add cart paths and a Cart Barn, hire a Marshal and keep walks between holes short.'],
   ['satisfaction','Golfer happiness','See what each type of golfer thinks in Club → Club, and add facilities.']
 ];
-const RATING_W = { design:.25, challenge:.1, beauty:.1, variety:.1, fairness:.1, greens:.1, condition:.1, pace:.05, satisfaction:.1 };
+const RATING_W = { design:.22, challenge:.1, beauty:.15, variety:.1, fairness:.1, greens:.1, condition:.1, pace:.05, satisfaction:.08 };
+const beautyCap = b => 2 + b*.4;   // v117: a bare course can't be a 5-star course (beauty 5 → 4★ max, 7.5 → 5★)
 function courseRatings(){
   const H = S.holes, n = H.length || 1, avg = f => H.reduce((a,h) => a + f(h), 0)/n;
   const r = {};
@@ -3881,7 +3887,13 @@ function courseRatings(){
   r.challengeLabel = overPar < .3 ? 'Easy' : overPar < 1.1 ? 'Fair' : overPar < 1.8 ? 'Tough' : 'Brutal';
   let flowers = 0; for (const t of G) if (t === T.FLOWERS || t === T.SHRUB) flowers++;
   const marks = S.facilities.filter(f => FACS[f.type].kind === 'scenery').length;
-  r.beauty = clamp(avg(h => Math.min(1, (h.info.scen || 0)/12)*7 + (h.info.drop >= 2 ? 1 : 0)) + Math.min(2, flowers/20) + Math.min(2.5, marks*.7), 0, 10);
+  // v117: beauty has to be built. Trees and water alone top out around 3.
+  r.bNat = avg(h => Math.min(1, (h.info.nat || 0)/8))*2.5;                 // trees, water, rock by tees and greens
+  r.bPlant = avg(h => Math.min(1, (h.info.plant || 0)/5))*3;               // flower beds and shrubs by every tee and green
+  r.bAmen = avg(h => h.info.amen ? 1 : 0)*1.5;                             // a bench, drinks or shade by each tee
+  r.bExtra = Math.min(2, marks*.5 + avg(h => (h.info.drop >= 2 ? .6 : 0) + (h.island ? .6 : 0)));   // landmarks, elevated tees, island greens
+  r.bClub = Math.min(1, flowers/40);                                       // flowers and shrubs around the grounds
+  r.beauty = clamp(r.bNat + r.bPlant + r.bAmen + r.bExtra + r.bClub, 0, 10);
   const pars = new Set(H.map(h => h.info.par)).size, dogs = H.filter(h => h.info.dog).length/n, elev = H.filter(h => Math.abs(h.info.drop || 0) >= 1).length/n;
   const mean = avg(h => h.info.plays), spread = Math.sqrt(avg(h => (h.info.plays - mean)**2));
   r.variety = isPar3() ? clamp(4 + Math.min(1, elev/.3)*2.5 + Math.min(3.5, spread/25), 0, 10) : clamp((pars-1)*2.5 + Math.min(1, dogs/.3)*2 + Math.min(1, elev/.3)*1.5 + Math.min(1.5, spread/120), 0, 10);
@@ -3901,9 +3913,10 @@ function openRating(){
   const weakest = RATING_CATS.filter(([k]) => S.holes.length).slice().sort((a,b) => r[a[0]] - r[b[0]]).slice(0, 2);
   const tip = k => k === 'challenge' ? (r.overPar < .8 ? 'Too easy: add bunkers and water near landing areas.' : 'Too hard: widen fairways and pull hazards back from landing areas.') : RATING_CATS.find(c => c[0] === k)[2];
   let h = `<p class="small muted">Your star rating blends these scores. Hole design counts the most. Better ratings bring more golfers, members and tournament invitations.</p>`;
+  if (S.course.raw != null && S.course.raw > st + .05) h += `<div style="background:rgba(232,185,58,.16);border:1px solid rgba(232,185,58,.5);border-radius:12px;padding:10px;margin:6px 0"><b>🌸 Beauty is holding you to ★ ${st.toFixed(1)}</b> (you'd be ★ ${S.course.raw.toFixed(1)}). A course needs beauty ${((Math.min(5, S.course.raw) - 2)/.4).toFixed(1)} for that. Plant flowers and shrubs by tees and greens and put benches by the tees. ${fixBtn('paint:flowers')} ${fixBtn('build:f_bench')}</div>`;
   if (!S.holes.length) h += `<p class="muted">Build a hole to get rated.</p>`;
   else h += RATING_CATS.map(([k, label]) => { const v = r[k];
-    const note = k === 'challenge' ? `${r.challengeLabel}, ${r.overPar >= 0 ? '+' : ''}${r.overPar.toFixed(1)} a hole` : k === 'pace' ? `about ${Math.floor(r.paceMin/60)}h ${r.paceMin % 60}m for 18` : k === 'condition' ? `${Math.round(condScore())}%` : '';
+    const note = k === 'beauty' ? `natural ${r.bNat.toFixed(1)}/2.5 · flowers ${r.bPlant.toFixed(1)}/3 · benches ${r.bAmen.toFixed(1)}/1.5 · features ${r.bExtra.toFixed(1)}/2 · grounds ${r.bClub.toFixed(1)}/1` : k === 'challenge' ? `${r.challengeLabel}, ${r.overPar >= 0 ? '+' : ''}${r.overPar.toFixed(1)} a hole` : k === 'pace' ? `about ${Math.floor(r.paceMin/60)}h ${r.paceMin % 60}m for 18` : k === 'condition' ? `${Math.round(condScore())}%` : '';
     return `<div class="rrow"><div class="spread" style="margin:0"><span><b>${label}</b>${note ? ` <span class="small muted">${note}</span>` : ''}</span><b>${v.toFixed(1)}</b></div><div class="rbar"><i style="width:${v*10}%;background:${v >= 7 ? '#4fbf5a' : v >= 4.5 ? '#e8b93a' : '#e2483d'}"></i></div></div>`; }).join('') +
     `<div class="btns" style="margin:8px 0"><button class="btn alt" id="happyBtn">😊 Tips to make golfers happier</button></div>` + `<h3 class="sec">How to improve</h3>` + weakest.map(([k, label]) => `<p class="small"><b>${label}:</b> ${tip(k)}</p>`).join('') +
     (S.facilities.length ? `<p class="small muted">Facilities add ${Math.min(.3, new Set(S.facilities.map(f => f.type)).size*.05).toFixed(2)} stars on top.</p>` : '');
@@ -5496,7 +5509,7 @@ function happyTips(){
   const narrow = S.holes.map((h, i) => [h, i]).filter(([h]) => h.info.notes.includes('Needs more fairway')).map(([, i]) => i + 1);
   if (narrow.length) push('🟩', `${narrow.length === 1 ? 'Hole ' + narrow[0] + ' needs' : 'Holes ' + narrow.slice(0, 6).join(', ') + ' need'} more fairway to land on.`, 7, `paint:fairway@${narrow[0] - 1}`);
   const r = courseRatings(); if (r.pace < 6) push('⏱️', `Rounds are slow (about ${Math.floor(r.paceMin/60)}h ${r.paceMin % 60}m for 18). Hire a marshal and add cart paths.`, 5, roleOk('marshal') ? 'hire:marshal' : 'paint:path');
-  if (r.beauty < 4) push('🌸', 'The course looks a bit bare. Plant flowers, shrubs and trees, or add a landmark near tees and greens.', 4, 'paint:flowers');
+  if (r.beauty < 6) push('🌸', 'The course looks bare. Trees and water aren’t enough: plant flower beds and shrubs by every tee and green, and add benches by the tees.', 4, 'paint:flowers');
   let worst = null; for (const [t, a] of Object.entries(S.typeSat || {})) { if (a.length < 3) continue; const v = a.reduce((x, y) => x + y, 0)/a.length; if (v < 50 && (!worst || v < worst.v)) worst = { t, v }; }
   if (worst && TYPES[worst.t]) push(TYPES[worst.t].icon, `${TYPES[worst.t].name}s are unhappy (${Math.round(worst.v)}/100). They like ${TYPES[worst.t].likes}.`, 8);
   for (const [l, v] of Object.entries(S.fb || {})) { const f = Object.values(FBK).find(x => x.label === l); if (f && f.sent < 0 && v >= 3 && f.tip && !tips.some(t => t.text.includes(f.tip))) push('💬', `Golfers keep mentioning “${l.toLowerCase()}”. ${f.tip}`, 3 + Math.min(4, v/5), FBK_FIX[l]); }
@@ -5583,8 +5596,8 @@ function fixLabel(key){
 }
 const fixBtn = (key, cls) => { const l = key && fixLabel(key); return l ? `<button class="btn ${cls || 'alt sm'} fixbtn" data-fix="${esc(key)}">${esc(l)}</button>` : ''; };
 function closeMenus(){ for (const id of ['club', 'sc', 'prof', 'rating', 'holeEd', 'goals']) { const el = $(id); if (el) el.classList.add('hidden'); } scView = null; editSel = -1; S.editMove = null; }
-const NOTE_FIX = { 'Needs more fairway':'fairway', 'Add some hazards':'sand', 'Green is small, paint more green':'green', 'Pin is off the green':'green', 'No cart path access for members':'path' };
-const noteFixes = (h, i) => [...new Set(h.info.notes.map(n => NOTE_FIX[n]).filter(Boolean))].map(t => fixBtn(`paint:${t}@${i}`)).join('');
+const NOTE_FIX = { 'No flowers by the tee or green':'flowers', 'Needs more fairway':'fairway', 'Add some hazards':'sand', 'Green is small, paint more green':'green', 'Pin is off the green':'green', 'No cart path access for members':'path' };
+const noteFixes = (h, i) => [...new Set(h.info.notes.map(n => NOTE_FIX[n]).filter(Boolean))].map(t => fixBtn(`paint:${t}@${i}`)).join('') + (h.info.notes.includes('No bench or drinks near the tee') ? fixBtn('build:f_bench') : '');
 function toolTray(tool){ return Object.keys(TRAYS).find(k => TRAYS[k].tools && TRAYS[k].tools.includes(tool)); }
 function focusHole(i){ const h = S.holes[i]; if (!h) return; view.tx = W2((h.tee.x + h.pin.x)/2 + .5); view.tz = Z2((h.tee.y + h.pin.y)/2 + .5); view.dist = view.fitDist*.28; clampCam(); }
 function runFix(key){
