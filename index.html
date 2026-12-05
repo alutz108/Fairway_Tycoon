@@ -1334,6 +1334,15 @@ const TIERS = {
   pro: { org:'Atlantic Pro Tour', field:16, skill:[.85,1.05], pay:[6000,10000], gate:45, prestige:2.5, days:[8,12], country:'pro', pro:true, purse:20000, rounds:2,
     names:() => pick(SPONSORS) + ' ' + pick(['Classic','Championship','Invitational']),
     reqs:() => [['holes', pick([6,9])], ['stars',3.5], ['water',2], ['par5',1], ['yards',2000]], blurb:'A professional tour stop with paying crowds, prize money and real prestige.' },
+  dev: { org:'Development Tour', field:16, skill:[.78,.95], pay:[3000,5000], gate:30, prestige:1.5, days:[8,8], country:'pro', pro:true, purse:8000, rounds:1,
+    names:() => pick(SPONSORS) + ' ' + pick(['Open','Challenge','Classic']),
+    reqs:() => [['holes',9], ['stars',3], ['par5',1]], blurb:'Young pros chasing a spot on the big tour. Smaller crowds, but a first taste of pro golf.' },
+  sig: { org:'Atlantic Pro Tour · Signature event', field:20, skill:[.92,1.12], pay:[12000,16000], gate:65, prestige:3.5, days:[8,8], country:'pro', pro:true, purse:40000, rounds:3,
+    names:() => pick(SPONSORS) + ' Invitational',
+    reqs:() => [['holes',18], ['stars',4], ['prestige',4], ['water',2], ['yards',5800]], blurb:'One of the tour’s big-money stops. The top players all show up, and so do the crowds.' },
+  finale: { org:'Atlantic Pro Tour · season finale', field:20, skill:[.95,1.15], pay:[25000,30000], gate:90, prestige:5, days:[8,8], country:'open', pro:true, purse:80000, rounds:4, nocut:true,
+    names:() => 'The Tour Championship',
+    reqs:() => [['holes',18], ['stars',4.5], ['prestige',6]], blurb:'Only the top 20 in season points get in. Whoever wins it is the season champion.' },
   major: { org:'United Links Association', field:20, skill:[.95,1.15], pay:[15000,22000], gate:80, prestige:5, days:[10,14], country:'open', pro:true, purse:60000, rounds:4,
     names:() => pick(['National Links Open','United Links Championship']),
     reqs:() => [['holes',9], ['stars',4], ['prestige',5], ['water',3], ['par3',2], ['par5',2], ['yards',3200]], blurb:'The big one. Only championship courses get to host a major.' }
@@ -4064,6 +4073,10 @@ function parseNameLine(line){
 function usedNames(){ const u = new Set(S.members.map(m => m.name)); if (S.setup) S.setup.players.forEach(p => u.add(p.name)); S.golfers.forEach(g => g.name && u.add(g.name)); if (S.event) S.event.players.forEach(p => u.add(p.name)); return u; }
 function poolPick(kind){
   const list = ((store.names && store.names[kind]) || []).map(parseNameLine).filter(n => n.name), used = usedNames(), free = list.filter(n => !used.has(n.name));
+  if (kind === 'members' && free.length) {   // v125: names that aren't a member at any of your clubs yet go first, in list order
+    const any = new Set(used); for (const k in store.saves) if (+k !== S.level) for (const m of (store.saves[k] && store.saves[k].members) || []) any.add(m.name);
+    const fresh = free.find(n => !any.has(n.name)); if (fresh) return fresh;
+  }
   return free.length ? pick(free) : null;
 }
 function ensureEmpire(){
@@ -5265,8 +5278,9 @@ function clubDay(){
   if (S.day % 7 === 0) { S.lastBooks = S.books; S.books = {}; S.shopSold = {}; }
   S.lessonsLeft = LESSONS_PER_DAY;
   if (S.bkDay === S.day - 1 && S.backups >= 5) msgs.push(`⏳ Groups backed up on the tees ${S.backups} times yesterday.${staffN('marshal') ? '' : ' A marshal keeps play moving.'}`);
+  { const cm = calTick(); msgs.push(...cm); syncCalOffers(); }
   for (const o of S.offers.slice()) if (S.day >= o.expires) { S.offers = S.offers.filter(x => x !== o); msgs.push(`The ${o.name} invitation expired.`); }
-  if (S.holes.length && S.offers.length < 3 && Math.random() < .4) { const o = newOffer(); S.offers.push(o); msgs.push(`📨 New invitation: ${o.name}.`); }
+  if (S.holes.length && S.offers.filter(o => o.cal == null).length < 3 && Math.random() < .4) { const o = newOffer(); S.offers.push(o); msgs.push(`📨 New invitation: ${o.name}.`); }
   for (const m of S.members.slice()) if (m.sat < 30 && Math.random() < .3) { S.members.splice(S.members.indexOf(m), 1); msgs.push(`${m.name} quit the club.`); }
   if (S.holes.length && S.members.length < memberCap()) {
     const p = clamp((S.course.stars - 1)/4, 0, .8) * clamp(1.6 - .6*S.dues/fairDues(), 0, 1.4) * (1 + Math.min(S.prestige, 20)*.03) * (1 + Math.min(.6, clubLv()*.05));
@@ -5515,6 +5529,115 @@ function tourHtml(){
   const top = t.players.slice().sort((a, b) => b.pts - a.pts).slice(0, 10);
   h += `<h3 class="sec">Season standings</h3><table><thead><tr><th>#</th><th>Player</th><th>Points</th><th>Wins</th></tr></thead><tbody>${top.map((p, i) => `<tr${p.id === 'pro' ? ' class="cur"' : ''}><td>${i + 1}</td><td class="withface">${playerFace(p, 22)}${p.id === 'pro' ? '🏌️ ' : ''}${esc((p.country ? flagTxt(p.country) + ' ' : '') + p.name)}</td><td>${p.pts}</td><td>${p.wins || 0}</td></tr>`).join('')}</tbody></table>`;
   if (t.history.length) h += `<h3 class="sec">Tour champions</h3>` + t.history.map(r => `<p class="small" style="margin:3px 0">Season ${r.season} (${TOUR_TIERS[r.tier].name}): 🏆 ${esc(r.champion)}, ${r.pts} pts</p>`).join('');
+  return h;
+}
+
+// ---------- tour calendar (v126) ----------
+// One golf season shared by all your clubs, like the pro tour. 52 weeks of 4 game days. The calendar moves one day
+// whenever any of your courses finishes a day. Each tour event has a window; any one of your courses can host it while
+// it's open, then it's gone until next season. The same kind of tour event can't be played twice within 8 days anywhere.
+const CAL_WK = 4, CAL_WEEKS = 52, CAL_DAYS = CAL_WK*CAL_WEEKS, CAL_REST = 8;
+// [week, tier, fixed name, window in weeks, extra requirements]
+const CAL_SCHED = [
+  [1, 'pro'], [3, 'dev'], [4, 'sig', 'Harbor Bay Invitational'], [6, 'pro'], [7, 'senior'], [9, 'dev'], [10, 'sig', 'Desert Springs Invitational'], [12, 'pro'],
+  [14, 'major', 'The Azalea Invitational', 3, [['beauty', 7]]], [16, 'pro'], [17, 'dev'], [18, 'senior'],
+  [20, 'major', 'The Pro Championship', 3, [['prestige', 7]]], [21, 'sig', 'Founders Memorial'], [22, 'pro'],
+  [24, 'major', 'The National Open', 3, [['yards', 6800], ['sand', 12]]], [25, 'dev'], [26, 'sig', 'Lakeside Invitational'], [27, 'senior'],
+  [28, 'major', 'The Links Championship', 3, [['links']]], [30, 'pro'], [31, 'sig', 'Summit Classic'], [32, 'dev'],
+  [34, 'finale', 'The Tour Championship', 2], [37, 'pro'], [39, 'dev'], [40, 'senior'], [42, 'pro'], [44, 'dev'], [46, 'pro'], [48, 'senior'], [50, 'dev']
+];
+const MAJOR_BLURB = {
+  'The Azalea Invitational': 'The first major of the year, by invitation only. It goes to the most beautiful courses: flowers, water and perfect turf.',
+  'The Pro Championship': 'The major for the strongest field in golf. Only clubs with real prestige get to host it.',
+  'The National Open': 'The toughest test in golf: long, tight and full of bunkers. Even par is a great score.',
+  'The Links Championship': 'The oldest major, played only on links and seaside courses, where the wind and the bounces decide it.'
+};
+const CAL_PTS_K = { dev:.3, senior:0, pro:1, sig:1.5, major:2, finale:2 };
+const isLinksLv = i => { const L = LEVELS[i]; return !!L && !L.par3 && !!(L.coast || L.native === 'fescue' || L.native === 'heath' || L.prairie || L.blowouts); };
+function calStore(){
+  if (store.cal && store.cal.v === 1) return store.cal;
+  const c = store.cal = { v:1, day:0, abs:0, season:1, done:{}, res:{}, pts:{}, lastTier:{}, history:[] };
+  if (store.tour && store.tour.history) c.history = store.tour.history.map(r => ({ season:r.season, champion:r.champion, country:r.country, pts:r.pts, old:store.tour.name }));   // the old own-tour champions are kept
+  return c;
+}
+const calWeek = d => Math.floor(d/CAL_WK) + 1;
+function calEv(i){ const [wk, tier, name, win, extra] = CAL_SCHED[i]; return { i, wk, tier, name, win: win || 2, extra: extra || [], open:(wk - 1)*CAL_WK, close:(wk - 1 + (win || 2))*CAL_WK }; }
+function calName(i, season){ const e = calEv(i); if (e.name) return e.name; const sp = SPONSORS[(season*7 + i*3) % SPONSORS.length]; return e.tier === 'senior' ? sp + ' Legends Classic' : e.tier === 'dev' ? sp + ' ' + ['Open','Challenge','Classic'][(season + i) % 3] : sp + ' ' + ['Classic','Championship','Invitational'][(season + i) % 3]; }
+const calOpen = (c, e) => !c.done[e.i] && c.day >= e.open && c.day < e.close;
+function calTick(){
+  if (S.visit || S.visitGhost) return [];
+  const c = calStore(), out = [];
+  c.day++; c.abs++;
+  for (let i = 0; i < CAL_SCHED.length; i++) { const e = calEv(i); if (c.day === e.open && !c.done[i] && (e.tier === 'major' || e.tier === 'finale' || e.tier === 'sig')) out.push(`🗓️ ${calName(i, c.season)} is open for hosting for ${e.close - e.open} days. Any one of your courses that qualifies can host it.`);
+    if (c.day === e.close && !c.done[i]) { c.done[i] = { skip:true }; if (e.tier === 'major' || e.tier === 'finale') out.push(`🗓️ ${calName(i, c.season)} was played somewhere else this year.`); } }
+  if (c.day >= CAL_DAYS) out.push(calSeasonEnd());
+  saveStore(); return out;
+}
+function calSeasonEnd(){
+  const c = calStore(), rows = Object.values(c.pts).sort((a, b) => b.pts - a.pts), fin = CAL_SCHED.findIndex(e => e[1] === 'finale'), fr = c.res[fin];
+  const champ = fr && fr.winner ? { name:fr.winner, country:fr.country, pts:(c.pts[fr.key] || {}).pts || 0 } : rows[0];
+  if (champ) c.history.unshift({ season:c.season, champion:champ.name, country:champ.country || '', pts:Math.round(champ.pts || 0), how: fr && fr.winner ? 'won the Tour Championship' : 'led the points' });
+  const msg = champ ? `🏆 Season ${c.season} is over. ${champ.name} is the season champion (${fr && fr.winner ? 'won the Tour Championship' : 'top of the points'}). Season ${c.season + 1} starts now.` : `🗓️ Season ${c.season + 1} starts now.`;
+  c.season++; c.day = 0; c.done = {}; c.res = {}; c.pts = {};
+  return msg;
+}
+// The tour events this course can see right now (open windows, not yet hosted anywhere).
+function syncCalOffers(){
+  S.offers = (S.offers || []).filter(o => !o.tour && !(o.cal == null && (o.tier === 'pro' || o.tier === 'senior' || o.tier === 'major')));   // old random tour invitations and the old own-tour stop are retired
+  if (isPar3() || S.visit || S.visitGhost) { S.offers = S.offers.filter(o => o.cal == null); return; }
+  const c = calStore();
+  S.offers = S.offers.filter(o => o.cal == null || (o.season === c.season && calOpen(c, calEv(o.cal))));
+  for (const o of S.offers) if (o.cal != null) o.expires = S.day + calEv(o.cal).close - c.day;
+  for (let i = 0; i < CAL_SCHED.length; i++) {
+    const e = calEv(i); if (!calOpen(c, e) || S.offers.some(o => o.cal === i)) continue;
+    const T = TIERS[e.tier], o = makeOffer(e.tier);
+    const ex = e.extra.concat(e.tier === 'major' ? [['holes', 18]] : []), keys = new Set(ex.map(r => r[0]));
+    Object.assign(o, { id:`cal-${c.season}-${i}`, cal:i, season:c.season, name:calName(i, c.season), expires:S.day + e.close - c.day, nocut:!!T.nocut, reqs:o.reqs.filter(r => !keys.has(r[0])).concat(ex), base:Math.round(o.base*(e.tier === 'major' ? 1.15 : 1)) });
+    if (MAJOR_BLURB[o.name]) o.blurb = MAJOR_BLURB[o.name];
+    S.offers.unshift(o);
+  }
+  S.offers.sort((a, b) => (a.cal == null) - (b.cal == null));
+}
+function calGate(t){
+  const c = calStore(), e = calEv(t.cal);
+  if (c.done[e.i]) return 'Already played this season';
+  const lt = c.lastTier[t.tier]; if (lt && c.abs - lt.abs < CAL_REST) { const sv = store.saves[lt.lvl], n = (lt.lvl === S.level ? S.clubName : sv && sv.clubName) || (LEVELS[lt.lvl] || {}).name || 'another club'; return `Tour rest: ${TIERS[t.tier].org} just played at ${n} (${CAL_REST - (c.abs - lt.abs)} more days)`; }
+  return null;
+}
+function calBook(t){ const c = calStore(); c.done[t.cal] = { lvl:S.level, abs:c.abs }; c.lastTier[t.tier] = { lvl:S.level, abs:c.abs }; saveStore(); }
+function calResult(t, board){
+  const c = calStore(), k = CAL_PTS_K[t.tier] || 0, w = board[0];
+  const keyOf = p => p.isPro ? 'pro' : p.rid || ('n:' + p.name);
+  if (w) { const wp = w.ps[0]; c.res[t.cal] = { winner:wp.name, country:wp.country || '', score:toParStr(w.toPar), lvl:S.level, key:keyOf(wp), club:S.clubName }; }
+  if (k && t.season === c.season) board.forEach((r, i) => { if (r.ps.length !== 1 || r.cut) return; const p = r.ps[0], key = keyOf(p);
+    const row = c.pts[key] = c.pts[key] || { name: p.isPro ? 'Your club pro' : p.name, country:p.country || '', pts:0, wins:0, ev:0, rid:p.rid };
+    row.pts += Math.round((TOUR_PTS[i] ?? Math.max(5, 36 - i))*k); row.ev++; if (i === 0) row.wins++; });
+  saveStore();
+  const fin = t.tier === 'finale' && w ? ` ${w.ps[0].name} is the season champion!` : '';
+  return k ? ` Season points awarded (${w ? w.ps[0].name + ' +' + Math.round(TOUR_PTS[0]*k) : ''}).${fin}` : fin;
+}
+function finaleField(t){
+  const c = calStore(), R = ensureRoster().filter(p => !p.gone), top = Object.values(c.pts).filter(r => r.rid).sort((a, b) => b.pts - a.pts).map(r => R.find(p => p.id === r.rid)).filter(Boolean);
+  const used = new Set(top.map(p => p.id)), out = top.slice(0, t.field);
+  for (const p of R.slice().sort((a, b) => (b.st.pts || 0) - (a.st.pts || 0))) { if (out.length >= t.field) break; if (!used.has(p.id)) { out.push(p); used.add(p.id); } }
+  return out.map(rp => ({ name:rp.name, country:rp.country, rid:rp.id, skill:clamp(rp.skill + (Math.random() - .5)*.03, .3, 1.2), type:rp.type || 'grinder' }));
+}
+const TIER_ICON = { dev:'🌱', senior:'👴', pro:'⛳', sig:'⭐', major:'🏆', finale:'👑' };
+function calStripHtml(){
+  if (isPar3()) return '';
+  const c = calStore(), open = CAL_SCHED.map((_, i) => calEv(i)).filter(e => calOpen(c, e)), next = CAL_SCHED.map((_, i) => calEv(i)).filter(e => e.open > c.day).slice(0, 2);
+  return `<div class="ev tourev"><h3>${gi('scorecard')}Tour calendar · Season ${c.season}, week ${calWeek(c.day)}</h3><p class="meta">${open.length ? 'Open now: ' + open.map(e => `${TIER_ICON[e.tier]} ${esc(calName(e.i, c.season))} (${e.close - c.day} days left)`).join(', ') + '.' : 'No tour event is open right now.'}${next.length ? ` Coming up: ${next.map(e => `${TIER_ICON[e.tier]} ${esc(calName(e.i, c.season))} in ${e.open - c.day} days`).join(', ')}.` : ''}</p><p class="meta">The calendar moves a day whenever any of your courses finishes a day. See the full season on the course select screen.</p></div>`;
+}
+function calHtml(){
+  const c = calStore(), wk = calWeek(c.day);
+  let h = `<h3 class="sec">🗓️ Tour calendar · Season ${c.season}</h3><p class="small muted">One season for all your clubs, like the pro tour: ${CAL_WEEKS} weeks of ${CAL_WK} days. It moves a day whenever any of your courses finishes a day. Each tour event has a window: host it at any one of your courses that qualifies, and it’s gone until next season. Week <b>${wk}</b> now.</p>`;
+  h += `<table><thead><tr><th>Wk</th><th>Event</th><th>Result</th></tr></thead><tbody>${CAL_SCHED.map((_, i) => { const e = calEv(i), d = c.done[i], r = c.res[i], open = calOpen(c, e);
+    const res = r ? `🏆 ${esc(r.winner)} (${esc(r.score)}) at ${esc(r.club || '')}` : d && d.skip ? '<span class="muted">Played elsewhere</span>' : d ? '<span class="muted">Under way</span>' : open ? `<b>Open: ${e.close - c.day} days left</b>` : e.open > c.day ? `<span class="muted">Opens in ${e.open - c.day} days</span>` : '<span class="muted">Played elsewhere</span>';
+    return `<tr${open ? ' class="cur"' : ''}><td>${e.wk}</td><td class="small">${TIER_ICON[e.tier]} ${e.tier === 'major' || e.tier === 'finale' ? `<b>${esc(calName(i, c.season))}</b>` : esc(calName(i, c.season))}</td><td class="small">${res}</td></tr>`; }).join('')}</tbody></table>`;
+  h += `<p class="small muted">🏆 major · 👑 season finale · ⭐ signature event · ⛳ tour stop · 🌱 development tour · 👴 senior tour</p>`;
+  const top = Object.values(c.pts).sort((a, b) => b.pts - a.pts).slice(0, 10);
+  h += `<h3 class="sec">Season points</h3>` + (top.length ? `<table><thead><tr><th>#</th><th>Player</th><th>Pts</th><th>Wins</th></tr></thead><tbody>${top.map((p, i) => `<tr><td>${i + 1}</td><td>${esc((p.country ? flagTxt(p.country) + ' ' : '') + p.name)}</td><td>${p.pts}</td><td>${p.wins}</td></tr>`).join('')}</tbody></table><p class="small muted">The top 20 play the Tour Championship, and its winner is the season champion.</p>` : `<p class="small muted">No tour events played yet this season.</p>`);
+  if (c.history.length) h += `<h3 class="sec">Season champions</h3>` + c.history.slice(0, 12).map(r => `<p class="small" style="margin:3px 0">Season ${r.season}${r.old ? ` (${esc(r.old)})` : ''}: 🏆 ${esc(r.champion)}${r.pts ? `, ${r.pts} pts` : ''}${r.how ? ` · ${r.how}` : ''}</p>`).join('');
   return h;
 }
 
@@ -7021,7 +7144,7 @@ function rosterPick(t, usedIds){
   pool = pool.map(p => [exp(p), p]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
   return pool[Math.floor(Math.pow(Math.random(), 1.6)*pool.length)];
 }
-const RANK_BASE = { amateur:20, pro:60, open:150, major:220 };
+const RANK_BASE = { amateur:20, dev:25, pro:60, sig:110, open:150, finale:160, major:220 };
 const POS_F = [1, .6, .45, .35, .3, .25, .22, .19, .17, .15];
 function recordTourResults(ev, board, t){
   const R = ensureRoster(), base = RANK_BASE[t.tier] || (t.tour ? 220 : 40);
@@ -8068,9 +8191,11 @@ const REQ = {
   water:    n => { const c = S.holes.filter(h => h.info.water).length; return [`Water on ${n} hole${n > 1 ? 's' : ''}`, c >= n, c]; },
   sand:     n => { const c = S.holes.filter(h => h.info.sand).length; return [`Bunkers on ${n} hole${n > 1 ? 's' : ''}`, c >= n, c]; },
   carts:    () => { const c = S.holes.filter(h => h.info.cart).length; return ['Cart paths on every hole', S.holes.length > 0 && c === S.holes.length, `${c} of ${S.holes.length}`]; },
+  links:    () => [`A links or seaside setting`, isLinksLv(S.level), LEVELS[S.level].style],
+  beauty:   n => [`Beauty ${n}+`, ((S.course.r || {}).beauty || 0) >= n, ((S.course.r || {}).beauty || 0).toFixed(1)],
   yards:    n => { const c = Math.max(...['A', 'B'].map(k => cHoles(k).reduce((a,h) => a + h.info.yards, 0))); return [`${n.toLocaleString('en-US')} total yards`, c >= n, c.toLocaleString('en-US')]; }
 };
-function reqList(t){ return t.reqs.map(([k,n]) => { const [label, ok, have] = REQ[k](n); return { label, ok, have }; }); }
+function reqList(t){ const out = t.reqs.map(([k,n]) => { const [label, ok, have] = REQ[k](n); return { label, ok, have }; }); if (t.cal != null) { const g = calGate(t); if (g) out.push({ label:g, ok:false }); } return out; }
 function eventReq(t){ return reqList(t).filter(r => !r.ok).map(r => r.label); }
 const defOf = id => EVENTS.find(e => e.id === id) || S.offers.find(o => o.id === id);
 function cooldownLeft(t){ if (!t.cooldown) return 0; const last = S.eventLast[t.id]; return last == null ? 0 : Math.max(0, t.cooldown - (S.day - last)); }
@@ -8108,9 +8233,9 @@ function makeOffer(tierId){
 }
 function newOffer(){
   const h = S.holes.length, st = S.course.stars;
-  const w = isPar3() ? { amateur:1, college:0, ncaa:0, senior:0, pro:0, major:0 } : { amateur:1, college: h >= 3 ? .8 : .3, ncaa: h >= 9 && S.prestige >= 3 ? .35 : .03, college: 0, senior: h >= 4 ? .6 : .2, pro: st >= 2.5 ? .6 : .15, major: S.prestige >= 3 && h >= 6 ? .45 : .05 };
-  let r = Math.random()*Object.values(w).reduce((a,b) => a+b, 0);
-  for (const id of TIER_IDS) { r -= w[id]; if (r <= 0) return makeOffer(id); }
+  const w = isPar3() ? { amateur:1 } : { amateur:1, college: h >= 3 ? .8 : .3, ncaa: h >= 9 && S.prestige >= 3 ? .35 : .03 };   // v126: pro events come from the tour calendar
+  void st; let r = Math.random()*Object.values(w).reduce((a,b) => a+b, 0);
+  for (const id of Object.keys(w)) { r -= w[id]; if (r <= 0) return makeOffer(id); }
   return makeOffer('amateur');
 }
 // v108: skills only grow by playing and practicing (no buying with coins). A new pro starts around 45.
@@ -8279,6 +8404,7 @@ function openSetup(id){
   });
   else if (t.schools) S.setup.players = collegeField(t);
   else if (t.tour && store.tour) { S.setup.players = tourField(t); S.setup.withPro = true; }
+  else if (t.tier === 'finale') { S.setup.players = finaleField(t); S.setup.withPro = true; }
   else { for (let i=0; i<t.field; i++) S.setup.players.push(proPlayer(t)); S.setup.withPro = t.pro; }
 }
 function collegeField(t){
@@ -8315,6 +8441,7 @@ function teeOff(){
   const evName = t.kind === 'member' ? S.trophy : t.name;
   S.event = { gate: t.kind === 'team' ? null : gateEst(t, st.ticket, st.withPro), type:t.id, def:t, name:evName, team: t.kind === 'team', days: evDays(t, st), round:1, wait:null, players: players.map((p,i) => ({ ...p, name: p.name.trim() || `Player ${i+1}`, card:[], rounds:[], started:false, done:false })), next:0, spawnT:0, crs: crsOkFor(t, st.crs) ? (st.crs || 'A') : 'A' };   // v124: crs = which 18 it's played on
   if (t.kind) S.eventLast[t.id] = S.day; else S.offers = S.offers.filter(o => o !== t);
+  if (t.cal != null) calBook(t);   // v126
   S.setup = null; S.pendingTee = null;
   if (S.speed === 0) { S.speed = 1; updateSpeed(); }
   S.event.open = !!t.kind; if (cm) S.event.club = cm;   // v119: club events (Club Championship, Member-Guest) are played inside the day; the course stays open
@@ -8342,7 +8469,7 @@ function endEventRound(){
   const ev = S.event, n = cLen(evC());
   for (const p of ev.players) if (!p.cut) { (p.rounds = p.rounds || []).push(p.card.concat(cHoles(evC()).slice(p.card.length).map(h => h.info.par + 2)).slice(0, n)); p.card = []; }
   let cutTxt = '';
-  if (ev.days >= 4 && ev.round === 2 && !ev.team) {
+  if (ev.days >= 4 && ev.round === 2 && !ev.team && !(ev.def && ev.def.nocut)) {
     const b = standings(ev), keep = Math.max(2, Math.ceil(b.length*.6)), line = b[keep - 1] ? b[keep - 1].toPar : 0;
     const out = b.filter((r, i) => i >= keep && r.toPar > line); out.forEach(r => r.ps.forEach(p => p.cut = true)); ev.cutLine = line;
     const me = ev.players.find(p => p.isPro);
@@ -8422,7 +8549,7 @@ function finishEvent(){
     }
   }
   if (t.kind !== 'team') recordTourResults(ev, board, t);
-  const tourMsg = t.tour ? tourResult(ev, board) : '';
+  const tourMsg = t.tour ? tourResult(ev, board) : t.cal != null ? calResult(t, board) : '';
   const pi = board.findIndex(r => r.ps.some(p => p.isPro));
   if (pi >= 0) {
     const r = board[pi], pos = evPos(board, r), tied = !r.cut && board.filter(x => !x.cut && x.toPar === r.toPar).length > 1;
@@ -8606,14 +8733,14 @@ function renderClub(){
       { const ps = S.setup.players, n = t.kind === 'team' ? new Set(ps.map(p => p.team)).size : ps.length; if (t.conf) h += confInfoHtml(); if (t.kind !== 'team') h += ticketHtml(t); h += eventMath(ps.length, t.kind ? clubMoney(t, n, evDays(t, S.setup)).total : eventIncome(t, S.setup.ticket, S.setup.withPro), t.prestige, evDays(t, S.setup), !!t.kind).html; }
       h += `<div class="btns">${!t.kind && S.setup.players.length < t.field ? '<button class="btn alt" data-act="addPlayer">Add a player</button>' : ''}<button class="btn" data-act="teeOff">Tee off</button><button class="btn alt" data-act="cancelSetup">Cancel</button></div>`;
     } else {
-      h += `<h3 class="sec" style="margin-top:4px">${gi('alert')}Invitations</h3>`;
+      h += calStripHtml() + `<h3 class="sec" style="margin-top:4px">${gi('alert')}Invitations</h3>`;
       if (!S.offers.length) h += `<p class="small muted">No invitations right now. Tours and associations reach out every few days, and bigger ones call as your course improves.</p>`;
       for (const o of S.offers) {
         const rl = reqList(o), ok = rl.every(r => r.ok), left = o.expires - S.day;
-        h += `<div class="ev${o.tour ? ' tourev' : ''}"><h3>${gi(o.tour ? 'golf' : 'flag')}${esc(o.name)}</h3><p class="meta">${o.org}. Field of ${o.field} players${evDays(o) > 1 ? `, ${evDays(o)} days${evDays(o) >= 4 ? ' with a cut' : ''}` : ''}. ${o.tour ? 'Your own tour stop: it waits until you’re ready.' : `Expires in ${left} day${left === 1 ? '' : 's'}.`}</p><p class="small" style="margin:4px 0">${o.blurb}</p>` +
+        h += `<div class="ev${o.tour || o.cal != null ? ' tourev' : ''}"><h3>${gi(o.tour || o.cal != null ? 'golf' : 'flag')}${o.cal != null ? `${o.tier === 'major' ? '🏆 ' : ''}` : ''}${esc(o.name)}</h3><p class="meta">${o.org}. Field of ${o.field} players${evDays(o) > 1 ? `, ${evDays(o)} days${evDays(o) >= 4 && !o.nocut ? ' with a cut' : ''}` : ''}. ${o.tour ? 'Your own tour stop: it waits until you’re ready.' : o.cal != null ? `🗓️ Tour calendar, week ${calEv(o.cal).wk}. Window closes in ${left} day${left === 1 ? '' : 's'}; any one of your courses can host it.` : `Expires in ${left} day${left === 1 ? '' : 's'}.`}</p><p class="small" style="margin:4px 0">${o.blurb}</p>` +
           `<span class="pay">${gi('cash')}Pays about ${fmt(eventIncome(o))}</span><p class="meta">${o.pro ? ` Your pro can enter for a share of the ${fmt(o.purse)} purse.` : ''}</p>` + (S.holes.length ? eventMath(o.field, eventIncome(o), o.prestige, evDays(o), false).html : '') +
           `<ul class="reqs">${rl.map(r => `<li class="${r.ok ? 'ok' : 'no'}">${r.ok ? '✓' : '✗'} ${r.label}${!r.ok && r.have != null ? ` <span class="muted">(${r.have} now)</span>` : ''}</li>`).join('')}</ul>` +
-          `<div class="btns" style="margin-top:6px"><button class="btn" data-act="setup" data-type="${o.id}" ${ok ? '' : 'disabled'}>${ok ? 'Accept and set up' : 'Requirements not met'}</button>${o.tour ? '' : `<button class="btn alt" data-act="decline" data-type="${o.id}">Decline</button>`}</div></div>`;
+          `<div class="btns" style="margin-top:6px"><button class="btn" data-act="setup" data-type="${o.id}" ${ok ? '' : 'disabled'}>${ok ? 'Accept and set up' : 'Requirements not met'}</button>${o.tour || o.cal != null ? '' : `<button class="btn alt" data-act="decline" data-type="${o.id}">Decline</button>`}</div></div>`;
       }
       h += `<h3 class="sec">${gi('golfers')}Member matches</h3><div class="ev"><p class="small" style="margin:0 0 6px">Head-to-head match play between two members. Results build each member’s record. The course stays open while they play.</p>`;
       for (const mt of S.matches) h += `<p class="meta">⛳ ${esc(nameOf(mt.a))} vs ${esc(nameOf(mt.b))}: ${esc(matchText(mt))}</p>`;
@@ -9336,7 +9463,7 @@ function showLevels(){
     d.appendChild(preview(L, sv ? sv.grid : genMap(L))); d.appendChild(info); list.appendChild(d);
   };
   head('Your properties'); owned.forEach(card);
-  { const tw = document.createElement('div'); tw.innerHTML = tourHtml(); list.appendChild(tw); const sb = tw.querySelector('#tourStart'); if (sb) sb.onclick = () => startTour(tw.querySelector('#tourName').value); }
+  { const tw = document.createElement('div'); tw.innerHTML = calHtml(); list.appendChild(tw); const sb = tw.querySelector('#tourStart'); if (sb) sb.onclick = () => startTour(tw.querySelector('#tourName').value); }
   const sale = LEVELS.map((_,i) => i).filter(i => !owns(i)).sort((a,b) => priceOf(a) - priceOf(b));
   if (sale.length) { head('Land for sale'); sale.forEach(card); }
   $('levels').classList.remove('hidden'); renderAcct();
@@ -9419,7 +9546,7 @@ function startLevel(i, cont){
     for (const p of ev.players) { p.rounds = p.rounds || []; p.card = p.card || []; if (!p.cut && !p.done) { p.card = []; p.started = false; } }
   } S.tool = 'move'; S.tray = null; S.dayFees = 0; S.dayGolfers = 0;
   fixTees();
-  S.active = true; setDoor(); computeOwn(); syncTourOffer(); S.editMove = null; editSel = -1; recompute(); buildTools(); cam.ready = false; layout(); terrainDirty = true; updateSpeed(); updateHUD(); updateHint();
+  S.active = true; setDoor(); computeOwn(); syncCalOffers(); S.editMove = null; editSel = -1; recompute(); buildTools(); cam.ready = false; layout(); terrainDirty = true; updateSpeed(); updateHUD(); updateHint();
   planMembers();
   $('levels').classList.add('hidden');
   applyTheme(i);
