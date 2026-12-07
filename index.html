@@ -3170,7 +3170,8 @@ function draw(now){
   S.holes.forEach((h,i) => { if (S.mode === 'play' && (i !== P.hole || !P.overview)) return; const p = toScreen(h.tee.x+.5, h.tee.y+.5, 26); badge(p.x, p.y, holeLabel(i)); });
   const showTags = cam.z > cam.fit*1.7;
   const leaders = S.event ? new Set(standings(S.event).filter(r => r.played && !r.cut).slice(0,3).flatMap(r => r.ps)) : null;
-  for (const g of crowd) if (g.name && (showTags || g.isPro || (g.ep && leaders.has(g.ep)))) { const p = toScreen(g.x, g.y, 25); nameTag(p.x, p.y, (g.isPro ? '🏌️ ' : '') + who(g), !!g.ep, !!g.isPro); }
+  { const tags = [], pri = g => g.isPro ? 0 : g.ep && leaders && leaders.has(g.ep) ? 1 : g.id === S.follow ? 0 : 2;   // v133: no pile of overlapping name tags
+    for (const g of crowd.filter(g => g.name && (showTags || g.isPro || (g.ep && leaders.has(g.ep)))).sort((a, b) => pri(a) - pri(b))) { const p = toScreen(g.x, g.y, 25); if (tags.some(t => Math.abs(t.x - p.x) < 70 && Math.abs(t.y - p.y) < 15)) continue; tags.push(p); nameTag(p.x, p.y, (g.isPro ? '🏌️ ' : '') + who(g), !!g.ep, !!g.isPro); } }
   { const drawn = [], list = crowd.filter(g => g.thought).sort((a, b) => (b.thought.big ? 1 : 0) - (a.thought.big ? 1 : 0));
     for (const g of list) { const p = toScreen(g.x, g.y, 26); if (chatter() !== 'all' && drawn.some(d => Math.abs(d.x - p.x) < 120 && Math.abs(d.y - p.y) < 28)) continue; drawn.push(p); drawThought(p.x, p.y, g.thought.text); } }
   if (S.mode === 'play' && !P.fl && S.holes[P.hole]) {
@@ -3266,10 +3267,19 @@ function makeGolfer(o){
     skill:.25 + Math.random()*.7, color:pick(SHIRTS), pants:pick(PANTS), skin:pick(SKIN), hat:pick(HATS), hatStyle:randHatStyle(), bottoms:randBottoms(), spend:Math.random(), patience:Math.random(), t0:S.clock || 0, ht0:S.clock || 0, sat:55, energy:100, hunger:Math.random()*20, thirst:Math.random()*20, log:[], fl:null, thought:null, quiet:0, ...o };
   S.golfers.push(g); if (h) { g.teeSet = g.teeSet || pickTeeSet(g); setGolferTee(g, h); } return g;
 }
+// v133: groups out on the course, and groups still waiting to start the first hole of either 18
+function teeSheetFull(){
+  const out = new Set(), first = new Map();
+  for (const o of S.golfers) { if (o.done || o.leaving || o.practice || o.state === 'practice') continue; const k = o.grp || -o.id; out.add(k);
+    if (!o.strokes && o.hole === cStart(o.crs)) first.set(o.crs || 'A', (first.get(o.crs || 'A') || new Set()).add(k)); }
+  for (const s of first.values()) if (s.size >= 2) return true;
+  return out.size >= Math.max(3, Math.round(S.holes.length*.6) + 1);
+}
 function spawn(){
   if (S.golfers.length >= MAXG || !S.holes.length || (S.event && !S.event.open && !sideOpen())) return 0;   // v123/v124: the other 18 stays open during a closed event
   if (S.event && S.event.open && S.event.wait == null && S.event.next < S.event.players.length && Math.random() < .5) return 0;   // v119: event groups have the early tee times, so fewer public groups go out until they're all off
   if (S.dayGolfers >= parkCap()) { if (S.parkFull !== S.day) { S.parkFull = S.day; toast('🅿️ The parking lot is full, so golfers are being turned away. Build or upgrade a Parking Lot.', 3800); } S.turned = (S.turned || 0) + 1; return 0; }
+  if (teeSheetFull()) return 0;   // v133: tee times are spaced out instead of sending a pod of groups out together
   const r = Math.random(), want = isWeekend() ? (r < .15 ? 2 : r < .4 ? 3 : 4) : r < .35 ? 2 : r < .7 ? 3 : 4, n = Math.min(want, MAXG - S.golfers.length), grp = n > 1 ? (S.grpId = (S.grpId || 0) + 1) : 0;
   for (let i=0; i<n; i++) {
     const rv = regularVisit(), ng = makeGolfer({ ...(rv || { ...visitor(), name: randName() }), grp, slot:i }); arriveExtras(ng); if (rv && ng) say(ng, pick(['Back again! Love this place.', 'My usual round here. Can’t beat it.']));
@@ -3429,7 +3439,8 @@ function stepGolfer(g, dt){
     else slide(standSpot(g, 0));
     if (g.grp && g.atTee && S.golfers.some(o => o !== g && o.grp === g.grp && !o.done && !o.leaving && (o.hole < g.hole || (o.hole === g.hole && o.toTee)))) { g.t = .5; g.waiting = true; }
     else if (g.atTee && (!g.ep || (S.event && S.event.open)) && !g.practice && (ah = aheadOf(g))) { g.t = .5; g.waiting = true; waitTick(g, ah, dt); }
-    else if (turnWait || g.qWalk || (g.atTee && (rank > 0 || onDeck(g)))) { g.t = Math.max(g.t, turnWait || rank > 0 ? .9 : .5); g.waiting = false; }   // wait your turn (the next player in a group steps up quickly)
+    else if (turnWait || g.qWalk || (g.atTee && (rank > 0 || onDeck(g)))) { g.t = Math.max(g.t, turnWait || rank > 0 ? .9 : .5); g.waiting = false; }
+    else if (!g.atTee && !g.practice && inRangeAhead(g, dt)) { g.t = Math.max(g.t, .6); g.waiting = true; }   // v133: wait in the fairway for the group ahead to clear   // wait your turn (the next player in a group steps up quickly)
     else { g.waiting = false; g.up = true; g.t -= dt; if (g.t <= 0) { if (g.atTee) { const s0 = standSpot(g, 0); g.x = s0[0]; g.y = s0[1]; } g.atTee = false; swing(g); } }
   } else if (g.state === 'flight' && g.fl) {
     g.fl.t += dt; if (g.fl.t >= g.fl.T) land(g);
@@ -3481,13 +3492,32 @@ function queueSpot(g, rank){
   if (!out) out = standSpot(g, sl);
   g.qsK = k; g.qs = out; return out;
 }
+// v133: away from the tee, a player doesn't hit while the group ahead is still within reach: their last player is closer to the
+// hole than our ball and within our range, or still on the green we're playing to. Groups are compared by their rearmost player,
+// so the group in front can always play on (no deadlocks); after 30 seconds of waiting a group plays anyway.
+function inRangeAhead(g, dt){
+  const h = S.holes[g.hole]; if (!h) return false;
+  if (g.fwH !== g.hole + ':' + g.strokes) { g.fwH = g.hole + ':' + g.strokes; g.fwAcc = 0; }
+  if ((g.fwAcc = (g.fwAcc || 0) + dt) > 30) return false;
+  const px = h.pin.x + .5, py = h.pin.y + .5, myD = Math.hypot(g.bx - px, g.by - py); if (myD < 3.2) return false;   // around the green: just play
+  const reach = 7 + 5*(g.skill ?? .5), rear = new Map();
+  for (const o of S.golfers) { if (o === g || o.done || o.leaving || o.hole !== g.hole || o.practice || o.toTee || o.atTee || o.state === 'using' || o.state === 'practice') continue;
+    const k = o.grp || -o.id; if (g.grp && k === g.grp) continue; if (!g.grp && k === -g.id) continue;
+    const bx = o.state === 'walk' ? o.x : o.bx, by = o.state === 'walk' ? o.y : o.by, d = Math.hypot(bx - px, by - py), cur = rear.get(k);
+    if (!cur || d > cur.d) rear.set(k, { d, x:bx, y:by }); }
+  for (const r of rear.values()) if (r.d < myD - .5 && (Math.hypot(r.x - g.bx, r.y - g.by) < reach + 1.5 || (r.d < 3.2 && myD < reach + 1))) return true;
+  return false;
+}
 // v101: a group can't tee off while the group ahead is still in range down the fairway (on a par 3: still on the hole).
 function aheadOf(g){
   const h = S.holes[g.hole]; if (!h || !h.info) return null;
-  if (g.waitH === g.hole && (g.waitAcc || 0) > 25) return null;   // v109: never wait forever; after a long wait the group plays on
+  if (g.waitH === g.hole && (g.waitAcc || 0) > 40) return null;   // v109: never wait forever; after a long wait the group plays on (v133: 40)
   const tx = h.tee.x + .5, ty = h.tee.y + .5, L = Math.hypot(h.pin.x - h.tee.x, h.pin.y - h.tee.y), R = h.info.par <= 3 ? 99 : Math.min(9.5, .65*L);
   // only wait for groups that teed off this hole before our group did (stops two groups waiting on each other)
   let start = null; for (const m of S.golfers) if ((m === g || (g.grp && m.grp === g.grp)) && m.teeH === g.hole && m.teeT != null && (start == null || m.teeT < start)) start = m.teeT;
+  { const px = h.pin.x + .5, py = h.pin.y + .5;   // v133: one group playing the fairway at a time: wait on the tee until the group ahead is up at the green
+    const busy = !g.ep && S.golfers.find(o => o !== g && !o.done && !o.leaving && (!o.ep || (S.event && S.event.open)) && !o.practice && o.hole === g.hole && !o.toTee && !o.atTee && (!g.grp || o.grp !== g.grp) && o.teeH === g.hole && (start == null || o.teeT < start) && o.state !== 'practice' && o.state !== 'using' && Math.hypot((o.state === 'walk' ? o.x : o.bx) - px, (o.state === 'walk' ? o.y : o.by) - py) > 3.2);
+    if (busy) return busy; }
   return S.golfers.find(o => o !== g && !o.done && !o.leaving && (!o.ep || (S.event && S.event.open)) && !o.practice && o.hole === g.hole && !o.toTee && !o.atTee && (!g.grp || o.grp !== g.grp) && o.teeH === g.hole && (start == null || o.teeT < start) && o.state !== 'practice' && o.state !== 'using' && (() => { const d = Math.hypot(o.bx - tx, o.by - ty); return d > .8 && d < R; })()) || null;
 }
 function waitTick(g, o, dt){
@@ -3661,6 +3691,7 @@ function sim(dt){
     while (S.memberQueue.length && S.memberQueue[0].t <= S.dayT) {
       const q = S.memberQueue.shift(), m = q.away != null ? (((store.saves[q.away] || {}).members) || []).find(x => x.id === q.mid) : S.members.find(m => m.id === q.mid);
       if (q.away != null) { if (m && S.golfers.length < MAXG) arriveExtras(makeGolfer({ ...memberGolfer(m), mid:'a' + q.away + '-' + m.id, away:q.away })); continue; }
+      if (!q.practice && q.away == null && !(q.grp && S.golfers.some(o => o.grp === q.grp)) && teeSheetFull() && S.dayT < DAY*.9) { q.t = S.dayT + 1.5; if (q.grp) for (const o of S.memberQueue) if (o.grp === q.grp) o.t = Math.max(o.t, q.t); S.memberQueue.push(q); S.memberQueue.sort((a, b) => a.t - b.t); break; }   // v133: members wait for the next open tee time
       if (m && !busy(m.id) && S.golfers.length < MAXG) { if (q.practice) startPractice(m); else arriveExtras(makeGolfer({ ...memberGolfer(m), grp:q.grp || 0, slot:q.slot || 0 })); }
     }
   }
