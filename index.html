@@ -1859,9 +1859,32 @@ terrainGeo.setAttribute('position', new TH.BufferAttribute(tPos, 3)); terrainGeo
 const TILE_DATA = new Uint8Array(COLS*ROWS*4), tileTex = new TH.DataTexture(TILE_DATA, COLS, ROWS, TH.RGBAFormat);
 tileTex.magFilter = tileTex.minFilter = TH.NearestFilter;
 const PAL_DATA = new Uint8Array(32*2*4), palTex = new TH.DataTexture(PAL_DATA, 32, 2, TH.RGBAFormat);
+// v127 clean look: fairway (r), green (g) and bunker (b) coverage at 4 texels per tile, blurred; the shader cuts it at 0.5
+const MSK = 4, MKW = COLS*MSK, MKH = ROWS*MSK, MASK_DATA = new Uint8Array(MKW*MKH*4), maskTex = new TH.DataTexture(MASK_DATA, MKW, MKH, TH.RGBAFormat);
+maskTex.magFilter = maskTex.minFilter = TH.LinearFilter;
+const MK_A = [new Float32Array(MKW*MKH), new Float32Array(MKW*MKH), new Float32Array(MKW*MKH)], MK_T = new Float32Array(Math.max(MKW, MKH));
+const U_CLEAN = { value: 1 };
+const cleanOn = () => !store.opts || store.opts.look !== 'classic';
+function mkBlur(a, w, h, r){
+  for (let p = 0; p < 2; p++) {
+    for (let y = 0; y < h; y++) { const o = y*w; let sm = 0; for (let x = -r; x <= r; x++) sm += a[o + Math.min(w - 1, Math.max(0, x))];
+      for (let x = 0; x < w; x++) { MK_T[x] = sm/(2*r + 1); sm += a[o + Math.min(w - 1, x + r + 1)] - a[o + Math.max(0, x - r)]; } for (let x = 0; x < w; x++) a[o + x] = MK_T[x]; }
+    for (let x = 0; x < w; x++) { let sm = 0; for (let y = -r; y <= r; y++) sm += a[Math.min(h - 1, Math.max(0, y))*w + x];
+      for (let y = 0; y < h; y++) { MK_T[y] = sm/(2*r + 1); sm += a[Math.min(h - 1, y + r + 1)*w + x] - a[Math.max(0, y - r)*w + x]; } for (let y = 0; y < h; y++) a[y*w + x] = MK_T[y]; }
+  }
+}
+function buildMask(){
+  U_CLEAN.value = cleanOn() ? 1 : 0; if (!U_CLEAN.value) return;
+  const [A, B, C] = MK_A;
+  for (let y = 0; y < MKH; y++) for (let x = 0; x < MKW; x++) { const t = G[Math.floor(y/MSK)*COLS + Math.floor(x/MSK)], k = y*MKW + x;
+    A[k] = t === T.FAIR || t === T.TEE ? 1 : 0; B[k] = t === T.GREEN ? 1 : 0; C[k] = t === T.SAND || t === T.POT || t === T.GBUNK ? 1 : 0; }
+  MK_A.forEach(a => mkBlur(a, MKW, MKH, 3));
+  for (let k = 0; k < MKW*MKH; k++) { const o = k*4; MASK_DATA[o] = A[k]*255; MASK_DATA[o + 1] = B[k]*255; MASK_DATA[o + 2] = C[k]*255; MASK_DATA[o + 3] = 255; }
+  maskTex.needsUpdate = true;
+}
 palTex.magFilter = palTex.minFilter = TH.NearestFilter;
 const TERRAIN_FRAG_HEAD = `
-uniform sampler2D uTiles; uniform sampler2D uPal; uniform vec2 uSize;
+uniform sampler2D uTiles; uniform sampler2D uPal; uniform vec2 uSize; uniform sampler2D uMask; uniform float uClean;
 varying vec2 vTile;
 float ftH(vec2 p){ p = mod(p, 512.0); return fract(sin(dot(p, vec2(12.9898, 78.233)))*43758.5453); }
 vec4 ftTile(vec2 c){ c = clamp(c, vec2(0.0), uSize - 1.0); return texture2D(uTiles, (c + 0.5)/uSize); }
@@ -1871,14 +1894,14 @@ vec4 ftRim(float i){ return texture2D(uPal, vec2((i + 0.5)/32.0, 0.75)); }
 float ftEq(float a, float b){ return step(abs(a - b), 0.5); }
 float ftPat(float t, float pad, float fr, vec2 p){
   float n = ftH(floor(p*8.0));
-  float s = 0.97 + 0.05*n;
+  float s = uClean > 0.5 ? 0.985 + 0.025*n : 0.97 + 0.05*n;
   if (pad > 1.5 && pad < 2.5 || (pad < 0.5 && ftEq(t, 2.0) > 0.5)) s *= mod(floor(p.x*2.0) + floor(p.y*2.0), 2.0) > 0.5 ? 1.04 : 0.97;
   else if (pad > 0.5 && pad < 1.5) s *= mod(floor(p.y), 2.0) > 0.5 ? 1.06 : 0.95;
   else if (pad > 0.5) s = 0.99;
   else if (fr > 0.75) s *= 1.0;
   else if (ftEq(t, 1.0) + ftEq(t, 3.0) > 0.5) s *= mod(floor((p.x - p.y)*0.9), 2.0) > 0.5 ? 1.07 : 0.94;
   else if (ftEq(t, 15.0) > 0.5) s *= mod(floor((p.x + p.y)*0.9), 2.0) > 0.5 ? 1.04 : 0.97;
-  else if (ftEq(t, 0.0) > 0.5) s *= mod(floor((p.x + p.y)*0.5), 2.0) > 0.5 ? 1.03 : 0.97;
+  else if (ftEq(t, 0.0) > 0.5) s *= uClean > 0.5 ? 1.0 : mod(floor((p.x + p.y)*0.5), 2.0) > 0.5 ? 1.03 : 0.97;
   else if (ftEq(t, 16.0) > 0.5) s = 0.9 + 0.14*ftH(floor(p*6.0) + 3.0);
   else if (ftEq(t, 13.0) > 0.5) s = ftH(floor(p*10.0) + 7.0) < 0.12 ? 0.8 : 0.95 + 0.08*n;
   else if (ftEq(t, 17.0) > 0.5) s = 0.92 + 0.12*ftH(floor(p*7.0) + 1.0);
@@ -1915,13 +1938,29 @@ const TERRAIN_FRAG_BODY = `
   colB = mix(colB, rim.rgb, (1.0 - smoothstep(0.0, 0.3, m))*rim.a);
   vec3 colS = ftPal(si)*ftPat(sT, floor(sX.b*255.0 + 0.5), sX.g, vTile);
   vec3 ground = mix(colS, colB, 0.5 + 0.5*smoothstep(0.0, 0.03, m));
+  if (uClean > 0.5) {   // v127 clean look: smooth fairway, fringe, green and bunker shapes over calm grass
+    vec2 P = vTile;
+    vec2 wob = vec2(sin(P.y*1.9 + sin(P.x*1.1)*1.4), cos(P.x*1.7 + sin(P.y*1.3)*1.2))*0.16;
+    vec4 mk = texture2D(uMask, (P + wob)/uSize);
+    float cB = ftEq(bT, 1.0) + ftEq(bT, 2.0) + ftEq(bT, 3.0) + ftEq(bT, 4.0) + ftEq(bT, 12.0) + ftEq(bT, 14.0);
+    float cS = ftEq(sT, 1.0) + ftEq(sT, 2.0) + ftEq(sT, 3.0) + ftEq(sT, 4.0) + ftEq(sT, 12.0) + ftEq(sT, 14.0);
+    vec3 rough = ftPal(ftEq(sT, 16.0) > 0.5 ? 16.0 : 0.0);
+    if (cB > 0.5 && floor(bX.b*255.0 + 0.5) < 0.5) ground = (sS > 0.0 && cS < 0.5) ? colS : rough;
+    else if (bX.g > 0.75 && floor(bX.b*255.0 + 0.5) < 0.5) ground = rough;   // the clean fringe ring replaces the old square fringe tiles
+    float e = 0.035;
+    float fw = smoothstep(0.5 - e, 0.5 + e, mk.r), gr = smoothstep(0.5 - e, 0.5 + e, mk.g), fr = smoothstep(0.188, 0.212, mk.g), sd = smoothstep(0.5 - e, 0.5 + e, mk.b);
+    vec3 fair = ftPal(1.0)*(fract((P.x - P.y)*0.19) > 0.5 ? 1.04 : 0.95);
+    vec3 grn = ftPal(2.0)*(mod(floor((P.x + P.y)*0.95) + floor((P.x - P.y)*0.95), 2.0) > 0.5 ? 1.03 : 0.97);
+    vec3 sand = ftPal(4.0)*mix(0.88, 1.0, smoothstep(0.5, 0.78, mk.b));
+    ground = mix(ground, fair, fw); ground = mix(ground, ftPal(20.0), fr*(1.0 - gr)); ground = mix(ground, grn, gr); ground = mix(ground, sand, sd);
+  }
   float un = step(0.25, bX.g)*step(bX.g, 0.75);
   ground = mix(ground, vec3(dot(ground, vec3(0.3, 0.45, 0.25)))*vec3(0.78, 0.82, 0.74), 0.55*un);
   vec4 diffuseColor = vec4( ground, opacity );
 `;
 const terrainMat = new TH.MeshLambertMaterial({ color:0xffffff });
 terrainMat.onBeforeCompile = sh => {
-  sh.uniforms.uTiles = { value: tileTex }; sh.uniforms.uPal = { value: palTex }; sh.uniforms.uSize = { value: new TH.Vector2(COLS, ROWS) };
+  sh.uniforms.uTiles = { value: tileTex }; sh.uniforms.uPal = { value: palTex }; sh.uniforms.uMask = { value: maskTex }; sh.uniforms.uClean = U_CLEAN; sh.uniforms.uSize = { value: new TH.Vector2(COLS, ROWS) };
   sh.vertexShader = 'varying vec2 vTile;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n  vTile = vec2(position.x + ${(COLS/2).toFixed(1)}, position.z + ${(ROWS/2).toFixed(1)});`);
   sh.fragmentShader = TERRAIN_FRAG_HEAD + sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', TERRAIN_FRAG_BODY);
 };
@@ -2060,7 +2099,7 @@ function rebuildTerrain(full){
   const vi0 = part ? box.x0*SUB : 0, vi1 = part ? Math.min(VW - 1, (box.x1 + 1)*SUB) : VW - 1, vj0 = part ? box.y0*SUB : 0, vj1 = part ? Math.min(VH - 1, (box.y1 + 1)*SUB) : VH - 1;
   const LV = LEVELS[S.level], NS = nativeOf();
   const grass = LV.lush ? '#42a034' : LV.links ? '#74963f' : '#4fa63a';
-  const TC = { [T.ROUGH]:grass, [T.FAIR]:'#8fd84f', [T.GREEN]:'#b2ef6a', [T.TEE]:'#8fd84f', [T.SAND]:'#f3e9cf', [T.WATER]:'#2c5878',
+  const CLN = cleanOn(), TC = { [T.ROUGH]:grass, [T.FAIR]:CLN ? '#86c94e' : '#8fd84f', [T.GREEN]:CLN ? '#a4dd63' : '#b2ef6a', [T.TEE]:'#8fd84f', [T.SAND]:'#f3e9cf', [T.WATER]:'#2c5878',
     [T.TREES]: LV.desert ? NS.fill : '#5a4330', [T.HOUSE]:'#cbc3b0', [T.FLOWERS]:'#6b4a33', [T.ROCK]: LV.lava ? '#2f2a2b' : '#8d877d', [T.NATIVE]:NS.fill, [T.PATH]:'#c9bfa8',
     [T.POT]:'#eadcb2', [T.GBUNK]:'#f6eed8', [T.WASTE]:'#d6c398', [T.FCUT]:LV.lush ? '#5f9e38' : '#6aa83d', [T.DEEP]:LV.lush ? '#336723' : '#3a6f26', [T.FESCUE]:'#c4b664', [T.SHRUB]:'#5b4532' };
   const TCC = {}; for (const k in TC) TCC[k] = new TH.Color(TC[k]);
@@ -2090,7 +2129,7 @@ function rebuildTerrain(full){
     TILE_DATA[o] = t; TILE_DATA[o+1] = (t === T.ROUGH || t === T.FAIR) && FR[idx] ? 255 : OWN[idx] ? 0 : 128;
     TILE_DATA[o+2] = fac ? (fac === 'range' ? 1 : fac === 'putting' ? 2 : 3) : 0; TILE_DATA[o+3] = PRI(t)*20 + (fac ? 120 : 0);
   }
-  tileTex.needsUpdate = true;
+  tileTex.needsUpdate = true; buildMask();
   const dryT = clamp((72 - S.cond.turf)/72, 0, 1)*.6, dryG = clamp((72 - S.cond.greens)/72, 0, 1)*.6;
   const RIM = { [T.POT]:['#3f5f2a', .9], [T.GBUNK]:['#5f9a3c', .65], [T.SAND]:['#d4c393', .5], [T.WASTE]:['#b9a878', .4], [T.GREEN]:['#96d257', .55] };
   const setPal = (i, c, rim) => {
@@ -8632,6 +8671,7 @@ function renderClub(){
     { const cur = onStore().vis[S.level] || 'private';
       h += `<details class="fold"><summary>${gi('golfers')}Share this course <span class="small muted" style="font-weight:500">· ${cur === 'private' ? 'Private' : cur === 'friends' ? 'Friends' : 'Public'}</span></summary><p class="small muted">Private courses are yours alone. Share with friends (or everyone) and they can play it and post scores. You earn ${fmt(VISIT_PAY)} each time someone plays it.</p><div class="chips">` +
         VIS_OPTS.map(([v, l, ic]) => `<button class="chip ${cur === v ? 'on' : ''}" data-act="shareVis" data-v="${v}">${gi(ic)} ${l}</button>`).join('') + `</div><div class="btns" style="margin-top:6px">${cur !== 'private' ? '<button class="btn alt sm" data-act="shareUpd">Update shared copy</button>' : ''}<button class="btn sm" data-act="openOnline">Friends &amp; courses</button></div></details>`; }
+    h += `<details class="fold"><summary>${gi('turf')}Course look <span class="small muted" style="font-weight:500">· ${cleanOn() ? 'Clean' : 'Classic'}</span></summary><p class="small muted">Clean draws fairways, greens and bunkers as smooth curved shapes with mown stripes. Classic is the original tile look. Your course and saves are the same either way.</p><div class="chips"><button class="chip${cleanOn() ? ' on' : ''}" data-look="clean">Clean</button><button class="chip${cleanOn() ? '' : ' on'}" data-look="classic">Classic</button></div></details>`;
     h += `<details class="fold"><summary>${gi('flag')}Difficulty <span class="small muted" style="font-weight:500">· ${(DIFF[S.diff] || {}).name || S.diff}</span></summary>` + diffChips('data-cdiff') + `</details>`;
     h += `<details class="fold"><summary>${gi('club')}Club name &amp; trophy</summary>`;
     const champs = S.history.filter(r => r.name === S.trophy).length;
@@ -8782,6 +8822,8 @@ $('pcardBody').addEventListener('click', e => {
 });
 $('clubBody').addEventListener('click', e => { if (e.target.closest('[data-courses]')) { closeClub(); openCourses(); } if (e.target.closest('[data-report]')) { openReport(!S.reportNew); renderClub(); } });
 $('clubBody').addEventListener('click', e => { shopClick(e); });
+$('clubBody').addEventListener('click', e => { const lb = e.target.closest('[data-look]'); if (!lb) return;   // v127
+  store.opts = store.opts || {}; store.opts.look = lb.dataset.look === 'classic' ? 'classic' : 'clean'; saveStore(); rebuildTerrain(true); toast(cleanOn() ? 'Clean course look on.' : 'Classic course look on.'); renderClub(); });
 $('clubBody').addEventListener('click', e => { const db = e.target.closest('[data-cdiff]'); if (!db) return; S.diff = db.dataset.cdiff; saveGame(); toast(`${diffOf().icon} ${diffOf().name} difficulty.`); const card = $('club').querySelector('.card'), st = card ? card.scrollTop : 0; renderClub(); if (card) card.scrollTop = st; });
 $('clubBody').addEventListener('click', e => { const fb = e.target.closest('[data-feeadj]'); if (!fb) return; const k = fb.dataset.feeadj; ensureFees(); S[k] = clamp((S[k] || S.fee) + +fb.dataset.d, 5, 300); updateHUD(); const card = $('club').querySelector('.card'), st = card ? card.scrollTop : 0; renderClub(); if (card) card.scrollTop = st; });
 $('clubBody').addEventListener('click', e => { const ch = e.target.closest('[data-challenge]'); if (ch) { challengeMember(+ch.dataset.challenge); } });
