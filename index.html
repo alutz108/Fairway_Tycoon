@@ -1842,7 +1842,7 @@ const GEO = {
   blob: new TH.SphereGeometry(1, 8, 6), blade: new TH.ConeGeometry(1, 1, 3),
   cyl: new TH.CylinderGeometry(1, 1, 1, 8), trunk: new TH.CylinderGeometry(.75, 1, 1, 6),
   ico0: new TH.IcosahedronGeometry(1, 0), ico1: new TH.IcosahedronGeometry(1, 1),
-  cone: new TH.ConeGeometry(1, 1, 7), dode: new TH.DodecahedronGeometry(1, 0),
+  cone: new TH.ConeGeometry(1, 1, 7), dode: new TH.DodecahedronGeometry(1, 0), cylS: new TH.CylinderGeometry(1, 1, 1, 24), cone8: new TH.ConeGeometry(1, 1, 8),
   sphere: new TH.SphereGeometry(1, 12, 9), hemi: new TH.SphereGeometry(1, 12, 6, 0, Math.PI*2, 0, Math.PI/2),
   box: new TH.BoxGeometry(1, 1, 1), pyr: (() => { const g = new TH.ConeGeometry(1, 1, 4); g.rotateY(Math.PI/4); return g; })()
 };
@@ -1865,7 +1865,7 @@ maskTex.magFilter = maskTex.minFilter = TH.LinearFilter;
 const MK_A = [new Float32Array(MKW*MKH), new Float32Array(MKW*MKH), new Float32Array(MKW*MKH)], MK_T = new Float32Array(Math.max(MKW, MKH));
 const U_CLEAN = { value: 1 };
 const MASK2_DATA = new Uint8Array(MKW*MKH*4), mask2Tex = new TH.DataTexture(MASK2_DATA, MKW, MKH, TH.RGBAFormat); mask2Tex.magFilter = mask2Tex.minFilter = TH.LinearFilter;
-const MK_W = new Float32Array(MKW*MKH), MK_P = new Float32Array(MKW*MKH), MK_X = new Float32Array(MKW*MKH);
+const MK_W = new Float32Array(MKW*MKH), MK_P = new Float32Array(MKW*MKH), MK_X = new Float32Array(MKW*MKH), MK_F = new Float32Array(MKW*MKH);
 const cleanOn = () => true;   // v128: the clean look is the only look
 function mkBlur(a, w, h, r){
   for (let p = 0; p < 2; p++) {
@@ -1881,9 +1881,9 @@ function buildMask(){
   U_CLEAN.value = cleanOn() ? 1 : 0; if (!U_CLEAN.value) return;
   const [A, B, C] = MK_A;
   for (let y = 0; y < MKH; y++) for (let x = 0; x < MKW; x++) { const t = G[Math.floor(y/MSK)*COLS + Math.floor(x/MSK)], k = y*MKW + x;
-    A[k] = t === T.FAIR || t === T.TEE ? 1 : 0; B[k] = t === T.GREEN ? 1 : 0; C[k] = t === T.SAND || t === T.POT || t === T.GBUNK ? 1 : 0; MK_W[k] = t === T.WATER ? 1 : 0; MK_P[k] = t === T.PATH ? 1 : 0; MK_X[k] = t === T.WASTE || t === T.NATIVE || t === T.FESCUE ? 1 : 0; }
-  MK_A.forEach(a => mkBlur(a, MKW, MKH, 3)); mkBlur(MK_W, MKW, MKH, 4); mkBlur(MK_P, MKW, MKH, 2); mkBlur(MK_X, MKW, MKH, 3);
-  for (let k = 0; k < MKW*MKH; k++) { const o = k*4; MASK2_DATA[o] = MK_W[k]*255; MASK2_DATA[o + 1] = MK_P[k]*255; MASK2_DATA[o + 2] = MK_X[k]*255; MASK2_DATA[o + 3] = 255; }
+    A[k] = t === T.FAIR || t === T.TEE ? 1 : 0; B[k] = t === T.GREEN ? 1 : 0; C[k] = t === T.SAND || t === T.POT || t === T.GBUNK ? 1 : 0; MK_W[k] = t === T.WATER ? 1 : 0; MK_P[k] = t === T.PATH ? 1 : 0; MK_X[k] = t === T.WASTE || t === T.NATIVE || t === T.FESCUE ? 1 : 0; MK_F[k] = t === T.FLOWERS ? 1 : 0; }
+  MK_A.forEach(a => mkBlur(a, MKW, MKH, 3)); mkBlur(MK_W, MKW, MKH, 4); mkBlur(MK_P, MKW, MKH, 2); mkBlur(MK_X, MKW, MKH, 3); mkBlur(MK_F, MKW, MKH, 2);
+  for (let k = 0; k < MKW*MKH; k++) { const o = k*4; MASK2_DATA[o] = MK_W[k]*255; MASK2_DATA[o + 1] = MK_P[k]*255; MASK2_DATA[o + 2] = MK_X[k]*255; MASK2_DATA[o + 3] = MK_F[k]*255; }
   mask2Tex.needsUpdate = true;
   for (let k = 0; k < MKW*MKH; k++) { const o = k*4; MASK_DATA[o] = A[k]*255; MASK_DATA[o + 1] = B[k]*255; MASK_DATA[o + 2] = C[k]*255; MASK_DATA[o + 3] = 255; }
   maskTex.needsUpdate = true;
@@ -1954,7 +1954,7 @@ const TERRAIN_FRAG_BODY = `
     vec3 rough = ftPal(ftEq(sT, 16.0) > 0.5 ? 16.0 : 0.0);
     if (cB > 0.5 && floor(bX.b*255.0 + 0.5) < 0.5) ground = (sS > 0.0 && cS < 0.5) ? colS : rough;
     else if (bX.g > 0.75 && floor(bX.b*255.0 + 0.5) < 0.5) ground = rough;
-    else if (ftEq(bT, 6.0) + ftEq(bT, 18.0) > 0.5) ground = rough*0.9;   // grass under trees and shrubs instead of square dirt patches
+    else if (ftEq(bT, 6.0) + ftEq(bT, 18.0) + ftEq(bT, 8.0) > 0.5) ground = rough*(ftEq(bT, 8.0) > 0.5 ? 1.0 : 0.9);   // grass under trees and shrubs instead of square dirt patches
     else if (cS > 0.5) ground = colB;   // no thin seam where a course surface tile meets the grass   // the clean fringe ring replaces the old square fringe tiles
     float e = 0.035;
     float fw = smoothstep(0.5 - e, 0.5 + e, mk.r), gr = smoothstep(0.5 - e, 0.5 + e, mk.g), fr = smoothstep(0.188, 0.212, mk.g), sd = smoothstep(0.5 - e, 0.5 + e, mk.b);
@@ -1964,6 +1964,7 @@ const TERRAIN_FRAG_BODY = `
     ground = mix(ground, fair, fw); ground = mix(ground, ftPal(20.0), fr*(1.0 - gr)); ground = mix(ground, grn, gr); ground = mix(ground, sand, sd);
     float nt = (ftEq(bT, 13.0) + ftEq(sT, 13.0) > 0.5) ? 13.0 : (ftEq(bT, 17.0) + ftEq(sT, 17.0) > 0.5) ? 17.0 : 10.0;
     ground = mix(ground, ftPal(nt)*(0.97 + 0.04*sin(P.x*1.3 + sin(P.y*0.9)*2.0)*cos(P.y*1.1 - P.x*0.4)), smoothstep(0.5 - e, 0.5 + e, m2.b));   // waste, native and fescue areas
+    ground = mix(ground, vec3(0.86, 0.84, 0.80), smoothstep(0.3, 0.33, m2.a)); ground = mix(ground, ftPal(8.0), smoothstep(0.42, 0.45, m2.a));   // flower beds: pale edging, then soil
     float pw = smoothstep(0.405, 0.435, m2.g);   // cart paths: smooth, light concrete with a soft darker edge
     ground = mix(ground, vec3(0.86, 0.84, 0.79)*mix(0.9, 1.0, smoothstep(0.42, 0.62, m2.g)), pw);
   }
@@ -2706,7 +2707,7 @@ function mergeTagged(meshes, refInv){
 }
 const GV2_SCALE = .27;
 function makeCourseGolfer(l){
-  const B = buildGolferGroup(l, .42, false); B.root.updateMatrixWorld(true);
+  const B = buildGolferGroup(l, .6, false); B.root.updateMatrixWorld(true);   // v132: smoother course golfers
   const pick = (tag, ref) => { const list = []; ref.traverse(o => { if (o.isMesh && o.userData.part === tag) list.push(o); }); return list; };
   const all = []; B.root.traverse(o => { if (o.isMesh) all.push(o); });
   const out = { body:null, legs:[], club:null };
@@ -2888,9 +2889,10 @@ function makeAnimal(kind){
   const add = (geo, c, p, s, r) => { const m = new TH.Mesh(GEO[geo], mat(c)); m.position.set(...p); m.scale.set(...s); if (r) m.rotation.set(...r); m.castShadow = true; g.add(m); return m; };
   if (kind === 'duck') { const c = Math.random() < .5 ? '#8a6a4a' : '#f4f4ef'; add('sphere', c, [0,.03,0], [.05,.035,.08]); add('sphere', Math.random() < .5 ? '#1f6a3a' : c, [0,.075,.06], [.028,.028,.028]); add('cone', '#f2a23a', [0,.072,.095], [.012,.03,.012], [Math.PI/2,0,0]); }
   else if (kind === 'gator') {
-    add('box','#3d4a2c',[0,.01,0],[.13,.05,.42]); add('box','#46552f',[0,.01,.3],[.09,.04,.2]); add('cone','#3d4a2c',[0,0,-.33],[.05,.3,.04],[-Math.PI/2,0,0]);
-    for (const x of [-.03,.03]) add('sphere','#c9c25a',[x,.045,.22],[.013,.013,.013]);
-    for (const [x,z] of [[-.08,.12],[.08,.12],[-.08,-.12],[.08,-.12]]) add('box','#3d4a2c',[x,-.01,z],[.05,.02,.05]);
+    add('sphere','#3d4a2c',[0,.015,0],[.075,.032,.22]); add('sphere','#4a5a33',[0,.02,.26],[.05,.024,.12]); add('cone','#3d4a2c',[0,.008,-.33],[.045,.3,.03],[-Math.PI/2,0,0]);
+    for (let k = 0; k < 5; k++) add('sphere','#33402a',[0,.045,-.12 + k*.07],[.018,.012,.022]);   // ridged back
+    for (const x of [-.026,.026]) add('sphere','#c9c25a',[x,.048,.22],[.013,.013,.013]);
+    for (const [x,z] of [[-.08,.12],[.08,.12],[-.08,-.12],[.08,-.12]]) add('sphere','#3d4a2c',[x,-.005,z],[.03,.014,.035]);
   } else if (kind === 'goose') {
     add('sphere','#6f6355',[0,.09,0],[.075,.06,.11]); add('sphere','#e9e4d8',[0,.075,-.02],[.06,.035,.08]); add('cyl','#1f1f1f',[0,.17,.09],[.014,.12,.014],[-.25,0,0]); add('sphere','#1f1f1f',[0,.23,.11],[.026,.022,.032]); add('sphere','#f4f1ea',[0,.22,.105],[.013,.012,.02]); add('cone','#2a2a2a',[0,.225,.145],[.009,.028,.009],[Math.PI/2,0,0]); for (const x of [-.02,.02]) add('cyl','#2a2a2a',[x,.02,0],[.006,.05,.006]);
   } else if (kind === 'rabbit') {
@@ -4356,13 +4358,13 @@ function rangeModel(add, lv, person, f, grp){
   const Z = RANGE_TEE_Z, bays = RANGE_BAYS(lv), W = lv >= 2 ? 2.0 : 1.6, spec = f.spec, gold = lv >= 5;
   const box = (c, x, y, z, w, h, d, r) => add('box', c, [x, y, z], [w, h, d], r);
   // range surface: mowing stripes from level 2
-  if (lv >= 2) for (let i = 0; i < 6; i++) box(i % 2 ? '#7fcf5a' : '#93dc6a', 0, .012, 1.35 - i*.62, 1.9, .008, .62);
+  for (let i = 0; i < 6; i++) box(i % 2 ? '#7fbf4c' : '#88c952', 0, .012, 1.35 - i*.62, 1.9, .008, .62);   // v132: mown stripes at every level
   // targets: colored greens with flags; bigger, ringed and lit as you upgrade
   const TG = [[0,.85,'#e2483d',.26],[-.35,-.25,'#f2bd44',.3],[.3,-1.35,'#2f6fd6',.34]];
   if (lv >= 2) TG.push([.45,-.55,'#8e44ad',.22]); if (lv >= 3) TG.push([-.45,-1.95,'#1abc9c',.3]);
   for (const [x, z, c, r0] of TG) { const r = r0*(lv >= 3 ? 1.2 : 1);
-    if (lv >= 4) add('cyl', gold ? '#f2bd44' : '#f4f4ef', [x,.03,z], [r + .07,.02,r + .07]);
-    add('cyl', '#b6ec7c', [x,.045,z], [r,.02,r]); add('cyl', c, [x,.06,z], [r*.45,.012,r*.45]);
+    if (lv >= 4) add('cylS', gold ? '#f2bd44' : '#f4f4ef', [x,.03,z], [r + .07,.02,r + .07]);
+    add('cylS', '#a4dd63', [x,.045,z], [r,.02,r]); add('cylS', '#ffffff', [x,.056,z], [r*.55,.01,r*.55]); add('cylS', c, [x,.06,z], [r*.45,.012,r*.45]);
     add('cyl','#f4f4ef',[x,.22,z],[.008,.36,.008]); add('box', c, [x + .06,.36,z], [.12,.07,.01]);
     if (lv >= 2) { box('#f4f4ef', x - r - .1, .12, z, .02, .16, .02); box('#ffffff', x - r - .1, .22, z, .1, .07, .015); } }
   // far end: net posts, then a full net, then tall lit nets
@@ -4374,7 +4376,7 @@ function rangeModel(add, lv, person, f, grp){
   // level 3+: light towers behind the targets
   if (lv >= 3) for (const x of [-1.0, 1.0]) { add('cyl','#9aa3ad',[x,.95,-2.2],[.022,1.9,.022]); box('#fff7c2', x*.96, 1.9, -2.16, .2, .1, .08); }
   // tee line: a hitting deck, one mat per bay with a ball and a bucket
-  box('#7a6a52', 0, .035, Z, W + .2, .05, .62);
+  box(chStyle().base, 0, .025, Z, W + .26, .04, .68); box('#a9784a', 0, .045, Z, W + .2, .04, .62);   // stone edge and wood hitting deck
   if (spec === 'grass') { box('#5cbf3a', 0, .07, Z, W + .1, .03, .5); for (const x of bays) for (const dz of [-.12, .02, .14]) box('#7a5a34', x - .05 + dz*.3, .088, Z + dz, .07, .004, .03); }
   else for (const x of bays) box(lv >= 4 ? '#2f7a3a' : '#3f8a3a', x, .07, Z, .28, .02, .34);
   for (const x of bays) { add('sphere','#ffffff',[x + .08,.1,Z],[.025,.025,.025]); add('cyl', gold ? '#1f2a44' : '#e2483d', [x - .02,.1,Z + .19], [.045,.06,.045]); add('sphere','#ffffff',[x - .02,.14,Z + .19],[.035,.02,.035]); }
@@ -4459,10 +4461,21 @@ function facModel(f){
   const rally = (x0, z0, x1, z1, h, c) => { const b = new TH.Mesh(GEO.sphere, mat(c || '#d8f03a')); b.scale.setScalar(.028); b.castShadow = true; g.add(b); FAC_ANIM.push({ m:b, kind:'rally', x0, z0, x1, z1, h, ph:Math.random()*2, dead:0 }); };
   const add = (geo, c, p, s, r) => { const m = new TH.Mesh(GEO[geo], mat(tc(c), geo === 'pyr')); m.position.set(...p); m.scale.set(...s); if (r) m.rotation.set(...r); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
   const sign = (t, bg, p) => { const s = signMesh(t, bg); s.position.set(...p); s.rotation.y = Math.PI/2; g.add(s); };
-  const lv = lv0;
+  const lv = lv0, C = chStyle();
+  // v129: building shell in this setting's materials: stone plinth, walls, trim bands and corners, eave soffit, hip roof
+  const shell = (x, z, w, h, d, roofC, roofH, wallC) => {
+    add('box', C.base, [x, .025, z], [w + .08, .05, d + .08]);
+    add('box', wallC || C.wall, [x, .05 + h/2, z], [w, h, d]);
+    add('box', C.trim, [x, .07, z], [w + .02, .04, d + .02]); add('box', C.trim, [x, .05 + h - .02, z], [w + .02, .04, d + .02]);
+    for (const [sx, sz] of [[1,1],[1,-1],[-1,1],[-1,-1]]) add('box', C.trim, [x + sx*w/2, .05 + h/2, z + sz*d/2], [.035, h, .035]);
+    add('box', C.trim, [x, .05 + h + .015, z], [w + .16, .03, d + .16]);
+    if (roofH) add('pyr', roofC, [x, .05 + h + .03 + roofH/2, z], [(w/2 + .08)/.707, roofH, (d/2 + .08)/.707]);
+  };
+  const fwin = (x, y, z, w, h, face) => { const fx = face === 'x'; add('box', C.trim, [x, y, z], fx ? [.02, h + .05, w + .05] : [w + .05, h + .05, .02]); add('box', '#3e5a70', [x + (fx ? .008 : 0), y, z + (fx ? 0 : .008)], fx ? [.02, h, w] : [w, h, .02]); };
+  const fdoor = (x, z, w, h, c, face) => { const fx = face === 'x'; add('box', C.trim, [x, .05 + h/2, z], fx ? [.02, h + .04, w + .05] : [w + .05, h + .04, .02]); add('box', c, [x + (fx ? .008 : 0), .05 + h/2 - .01, z + (fx ? 0 : .008)], fx ? [.02, h, w] : [w, h, .02]); };
   switch (f.type) {
     case 'parking': {
-      add('box','#4a4f55',[0,.03,0],[2.9,.04,1.9]);
+      add('box', C.base, [0,.02,0],[3.02,.04,2.02]); add('box','#50565c',[0,.035,0],[2.9,.04,1.9]);
       const slots = [6,8,10,12,12][lv - 1], cols = slots/2, CC = ['#e2483d','#2f6fd6','#f4f4ef','#2a2a2a','#9aa3ad','#1abc9c','#f2bd44','#8e44ad'];
       for (let i=0;i<=cols;i++) { const x = -1.35 + i*(2.7/cols); for (const z of [-.55,.55]) add('box','#ffffff',[x,.055,z],[.02,.005,.7]); }
       add('box','#f2bd44',[0,.055,0],[2.7,.005,.03]);
@@ -4475,7 +4488,7 @@ function facModel(f){
       if (lv >= 5) { add('box','#ffffff',[-.7,.22,-1.05],[1.1,.32,.3]); add('box','#2f6fd6',[-.7,.27,-1.05],[1.12,.06,.31]); add('box','#9fd3f0',[-.7,.3,-.89],[.9,.1,.01]); }
       break; }
     case 'shortgame': {
-      add('cyl','#7fd94b',[0,.03,0],[.95,.03,.95]); add('cyl','#bff293',[.15,.05,-.15],[.55,.03,.45]); add('cyl','#efdca3',[-.45,.04,.45],[.3,.02,.22]);
+      add('cylS','#86c94e',[0,.03,0],[.95,.03,.95]); add('cylS','#a4dd63',[.15,.05,-.15],[.55,.03,.45]); add('cylS','#ecdcae',[-.45,.04,.45],[.3,.02,.22]);
       for (const [x,z] of (lv >= 2 ? [[.25,-.25],[0,0],[.45,.05]] : [[.2,-.2]])) { add('cyl','#f4f4ef',[x,.2,z],[.006,.32,.006]); add('box','#e2483d',[x + .05,.32,z],[.1,.06,.01]); }
       if (lv >= 3) { add('cyl','#efdca3',[.6,.04,.6],[.22,.02,.18]); add('box','#8a5a34',[-.8,.1,-.6],[.12,.05,.4]); }
       if (lv >= 4) { for (const [x,z] of [[-.9,-.9],[.9,.9]]) { add('cyl','#9aa3ad',[x,.5,z],[.015,1,.015]); add('box','#fff7c2',[x,1,z],[.08,.05,.08]); } add('box','#ffffff',[-.75,.5,.75],[.4,.015,.3]); }
@@ -4483,8 +4496,8 @@ function facModel(f){
       person(-.3, .05, .1, 'court', .08); person(-.55, .05, .3, 'court', .05); if (lv >= 3) person(.5, .05, .55, 'court', .06);
       break; }
     case 'halfway': {
-      add('box','#f3ead6',[0,.24,-.2],[.9,.48,.7]); add('pyr', lv >= 5 ? '#5a3a2e' : '#b5483d', [0,.62,-.2], [.75,.3,.6]);
-      add('box','#9fd3f0',[0,.28,.152],[.5,.16,.01]); add('box','#e2483d',[0,.48,.25],[.95,.03,.2],[.35,0,0]);
+      shell(0, -.2, .9, .43, .7, lv >= 5 ? '#5a3a2e' : C.roof, .3);
+      fwin(0, .3, .152, .5, .16, 'z'); add('box','#e2483d',[0,.48,.25],[.95,.03,.2],[.35,0,0]);
       for (const x of [-.45,.45]) { add('box','#a5713f',[x,.1,.65],[.32,.04,.2]); for (const z of [.53,.77]) add('box','#a5713f',[x,.05,z],[.32,.03,.05]); }
       if (lv >= 2) for (const x of [-.3,.3]) { add('box','#7a4a2a',[x,.12,.16],[.22,.06,.05]); add('ico1','#e85d9a',[x,.16,.17],[.1,.05,.05]); }
       if (lv >= 3) { for (const x of [-.45,.45]) add('cyl','#d8d8d2',[x,.25,.4],[.012,.5,.012]); add('box','#2e6b3e',[0,.5,.4],[1.0,.02,.35]); }
@@ -4492,7 +4505,7 @@ function facModel(f){
       if (lv >= 5) { add('box','#8d877d',[-.4,.55,-.45],[.12,.5,.12]); for (let i=0;i<8;i++) add('sphere','#ffd76a',[-.45 + i*.13,.55,.55],[.018,.018,.018]); }
       break; }
     case 'fitness': {
-      add('box','#f4f4ef',[0,.3,-.25],[2.2,.6,1.1]); add('box','#2e6b3e',[0,.62,-.25],[2.3,.04,1.2]);
+      shell(0, -.25, 2.2, .55, 1.1, null, 0); add('box', lv >= 4 ? '#2e6b3e' : C.roof, [0,.64,-.25],[2.32,.05,1.22]);
       for (const x of [-.7,0,.7]) { add('box','#7fc8f0',[x,.32,.31],[.55,.38,.01]); add('box','#2a2a2a',[x,.12,.12],[.15,.08,.3]); }
       if (lv >= 2) [['#e84393',-.9],['#1abc9c',-.5],['#f2bd44',-.1]].forEach(([c, x]) => add('box', c, [x,.03,.75], [.25,.01,.45]));
       if (lv >= 3) { add('cyl','#ffffff',[.8,.05,.7],[.32,.06,.32]); add('cyl','#7fdcf5',[.8,.09,.7],[.28,.02,.28]); }
@@ -4502,7 +4515,7 @@ function facModel(f){
       break; }
     case 'eventlawn': {
       const wed = f.wed === S.day, recep = wed && S.dayT >= DAY*.45, tw = lv >= 3 ? 2.2 : 1.5;
-      add('box','#8fe06a',[0,.025,0],[3.9,.03,2.9]);
+      add('box','#86c94e',[0,.025,0],[3.9,.03,2.9]); for (let k = 0; k < 5; k++) add('box','#93d15a',[-1.56 + k*.78,.042,0],[.39,.005,2.9]);
       add('box','#ffffff',[0,.34,-.95],[tw,.6,.8]); add('pyr','#ffffff',[0,.82,-.95],[tw*.75,.36,.6]);
       for (const x of [-tw/2, tw/2]) for (const z of [-1.35,-.55]) add('cyl','#d8d8d2',[x,.32,z],[.02,.64,.02]);
       for (const x of [-.35,.35]) add('cyl','#ffffff',[x,.35,.95],[.02,.7,.02]); add('box','#ffffff',[0,.72,.95],[.8,.04,.04]);
@@ -4522,7 +4535,7 @@ function facModel(f){
       break; }
     case 'tennis': {
       const clay = lv >= 4, surf = clay ? '#d9714a' : '#3f86d6', apron = clay ? '#c45d3a' : '#2f8a57';
-      add('box', apron, [0,.02,0], [1.85,.03,2.9]); add('box', surf, [0,.04,0], [1.3,.02,2.5]);
+      add('box', C.base, [0,.012,0], [1.93,.025,2.98]); add('box', apron, [0,.02,0], [1.85,.03,2.9]); add('box', surf, [0,.04,0], [1.3,.02,2.5]);
       for (const x of [-.65,.65]) add('box','#ffffff',[x,.055,0],[.025,.005,2.5]); for (const z of [-1.25,1.25,-.68,.68]) add('box','#ffffff',[0,.055,z],[1.3,.005,.025]); add('box','#ffffff',[0,.055,0],[.025,.005,1.36]);
       add('box','#f4f4ef',[0,.12,0],[1.5,.13,.012]); for (const x of [-.76,.76]) add('cyl','#2a2a2a',[x,.12,0],[.02,.24,.02]);
       for (const [x,z,w,d] of [[0,-1.45,1.85,.02],[0,1.45,1.85,.02],[-.92,0,.02,2.9],[.92,0,.02,2.9]]) add('box', lv >= 2 ? '#1f5c35' : '#4a5a52', [x, lv >= 2 ? .17 : .12, z], [w, lv >= 2 ? .3 : .22, d]);
@@ -4535,7 +4548,7 @@ function facModel(f){
       break; }
     case 'pickle': {
       const courts = lv >= 2 ? [[-.45,-.45],[.45,-.45],[-.45,.45],[.45,.45]] : [[-.45,0],[.45,0]], cw = .72, cd = lv >= 2 ? .78 : 1.5;
-      add('box','#2f8a57',[0,.02,0],[1.9,.03,1.9]);
+      add('box', C.base, [0,.012,0],[1.98,.025,1.98]); add('box','#2f8a57',[0,.02,0],[1.9,.03,1.9]);
       for (const [x,z] of courts) { add('box', lv >= 4 ? '#7a4fb8' : '#3f86d6', [x,.04,z], [cw,.02,cd]); add('box','#ffffff',[x,.055,z],[cw,.005,.02]); add('box','#ffffff',[x,.055,z],[.02,.005,cd]); add('box','#f4f4ef',[x,.09,z],[cw*.95,.08,.01]); }
       if (lv >= 2) for (const [x,z,w,d] of [[0,-.95,1.9,.02],[0,.95,1.9,.02],[-.95,0,.02,1.9],[.95,0,.02,1.9]]) add('box','#1f5c35',[x,.13,z],[w,.22,d]);
       if (lv >= 3) { for (const [x,z] of [[-.85,-.85],[.85,.85],[-.85,.85],[.85,-.85]]) add('cyl','#d8d8d2',[x,.4,z],[.015,.8,.015]); add('box','#ffffff',[0,.8,0],[1.5,.015,.6],[0,0,.06]); }
@@ -4546,7 +4559,7 @@ function facModel(f){
       break; }
     case 'pool': {
       add('box', lv >= 4 ? '#f6efe2' : '#e9e1cf', [0,.03,0], [2.8,.06,2.8]);
-      add('box','#ffffff',[0,.065,0],[1.95,.02,1.3]); add('box','#45bdf0',[0,.07,0],[1.85,.02,1.2]);
+      add('box','#ffffff',[0,.065,0],[1.95,.02,1.3]); add('box','#5cc6f0',[0,.07,0],[1.85,.02,1.2]); add('box','#3aa6dc',[.35,.072,0],[1.05,.02,1.05]);
       for (const x of [.84]) { add('cyl','#d8d8d2',[x,.13,-.62],[.008,.12,.008]); add('cyl','#d8d8d2',[x - .08,.13,-.62],[.008,.12,.008]); }
       if (lv >= 2) { for (const x of [-.9,-.3,.3,.9]) { add('box','#ffffff',[x,.08,1.0],[.18,.04,.36]); add('box','#ffffff',[x,.13,1.13],[.18,.08,.06],[-.6,0,0]); } for (const x of [-.6,.6]) { add('cyl','#d8d8d2',[x,.3,1.25],[.01,.5,.01]); add('cone', lv >= 4 ? '#1f2a44' : '#e2483d', [x,.56,1.25], [.28,.1,.28]); } }
       if (lv >= 3) { for (const z of [-.3,0,.3]) add('box','#e2483d',[0,.085,z],[1.8,.012,.012]); add('box','#f4f4ef',[-1.05,.15,0],[.35,.03,.12]); add('box','#9aa3ad',[-1.2,.08,0],[.06,.14,.1]); }
@@ -4556,21 +4569,21 @@ function facModel(f){
         for (const [x,z] of [[1.25,1.25],[-1.25,1.25]]) { add('cyl','#8a6a46',[x,.4,z],[.03,.8,.03]); add('cone','#2f8a3e',[x,.82,z],[.3,.12,.3],[Math.PI,0,0]); } }
       for (const z of [-.3,0,.3]) person(0, .07, z, 'swim', .42);
       break; }
-    case 'snack': add('box','#f6efe0',[0,.22,0],[.55,.44,.5]); add('box', lv >= 5 ? UPG_NAVY : lv >= 4 ? UPG_CLUB : '#e2483d', [0,.5,0], [.7,.05,.66]); for (const z of [-.22,0,.22]) add('box', lv >= 5 ? UPG_GOLD : '#ffffff', [0,.53,z], [.7,.02,.08]); add('box','#a5713f',[.3,.2,0],[.06,.06,.5]); break;
-    case 'drinks': add('box','#2f6fd6',[0,.18,0],[.42,.26,.3]); add('cyl','#d8d8d2',[0,.45,0],[.012,.55,.012]); if (lv < 5) add('cone', lv >= 4 ? UPG_CLUB : '#f2bd44', [0,.7,0], [.42,.14,.42]); for (const x of [-.12,.12]) add('cyl','#222222',[x,.05,.17],[.05,.02,.05],[Math.PI/2,0,0]); break;
-    case 'bench': add('box','#8a5a34',[0,.16,0],[.5,.04,.16]); add('box','#8a5a34',[0,.27,-.07],[.5,.14,.03]); for (const x of [-.2,.2]) add('box','#4a3a2a',[x,.08,0],[.04,.16,.14]); break;
-    case 'restroom': add('box','#dfe7ee',[0,.24,0],[.6,.48,.5]); add('pyr', lv >= 5 ? '#b87333' : lv >= 3 ? '#2e6b3e' : '#6b7a88', [0,.6,0], [.5,.24,.42]); add('box','#2f6fd6',[.301,.18,0],[.01,.3,.14]); break;
-    case 'proshop': add('box','#f6f1e4',[0,.32,0],[1.5,.64,1.4]); add('pyr', lv >= 5 ? UPG_NAVY : '#2e6b3e', [0,.86,0], [1.25,.44,1.15]); for (const z of [-.4,.4]) add('box','#9fd3f0',[.752,.36,z],[.01,.26,.36]); if (lv < 2) add('box','#2e6b3e',[.8,.55,0],[.12,.03,1.2]); add('box','#6b4a2f',[.752,.24,0],[.01,.46,.24]); sign('PRO SHOP', lv >= 5 ? UPG_NAVY : '#1f5c35', [.775,.74,0]); break;
-    case 'restaurant': add('box','#c98a5e',[-.15,.3,0],[1.2,.6,1.5]); add('pyr', lv >= 5 ? '#2f3a46' : '#5a3a2e', [-.15,.8,0], [1.0,.42,1.25]); add('box','#b98b5c',[.7,.04,0],[.5,.06,1.5]);
+    case 'snack': shell(0, 0, .55, .39, .5, null, 0); fwin(.276, .28, 0, .32, .14, 'x'); add('box', '#a5713f', [.31, .17, 0], [.07, .03, .4]); add('box', lv >= 5 ? UPG_NAVY : lv >= 4 ? UPG_CLUB : '#e2483d', [0,.5,0], [.7,.05,.66]); for (const z of [-.22,0,.22]) add('box', lv >= 5 ? UPG_GOLD : '#ffffff', [0,.53,z], [.7,.02,.08]); add('box','#a5713f',[.3,.2,0],[.06,.06,.5]); break;
+    case 'drinks': add('box','#2f6fd6',[0,.18,0],[.42,.26,.3]); add('box', C.trim, [0,.32,0],[.46,.03,.34]); add('box', C.trim, [0,.07,0],[.44,.03,.32]); add('box','#ffffff',[0,.2,.152],[.3,.12,.01]); add('box','#e2483d',[0,.2,.156],[.26,.03,.01]); add('cyl','#d8d8d2',[0,.45,0],[.012,.55,.012]); if (lv < 5) add('cone', lv >= 4 ? UPG_CLUB : '#f2bd44', [0,.7,0], [.42,.14,.42]); for (const x of [-.12,.12]) add('cyl','#222222',[x,.05,.17],[.05,.02,.05],[Math.PI/2,0,0]); break;
+    case 'bench': for (const z of [-.05,0,.05]) add('box','#9a6a3e',[0,.16,z],[.52,.02,.04]); for (const y of [.24,.31]) add('box','#9a6a3e',[0,y,-.08],[.52,.045,.015],[-.12,0,0]); for (const x of [-.24,.24]) { add('box','#24463a',[x,.08,0],[.025,.16,.15]); add('box','#24463a',[x,.25,-.08],[.025,.2,.02]); add('box','#24463a',[x,.22,0],[.025,.015,.15]); } break;
+    case 'restroom': shell(0, 0, .6, .42, .5, lv >= 5 ? '#b87333' : lv >= 3 ? '#2e6b3e' : C.roof, .24); fdoor(.301, -.13, .13, .28, '#2f6fd6', 'x'); fdoor(.301, .13, .13, .28, '#c2577a', 'x'); fwin(0, .36, .251, .16, .06, 'z'); break;
+    case 'proshop': shell(0, 0, 1.5, .59, 1.4, lv >= 5 ? UPG_NAVY : lv >= 4 ? UPG_CLUB : C.roof, .42); for (const z of [-.42,.42]) fwin(.752, .36, z, .36, .26, 'x'); for (const x of [-.4,.3]) fwin(x, .38, .702, .3, .2, 'z'); if (lv < 2) add('box', C.roof, [.82,.56,0],[.14,.03,1.25]); fdoor(.752, 0, .26, .44, C.door, 'x'); sign('PRO SHOP', lv >= 5 ? UPG_NAVY : '#1f5c35', [.775,.74,0]); break;
+    case 'restaurant': shell(-.15, 0, 1.2, .55, 1.5, lv >= 5 ? '#2f3a46' : C.roof, .42, C.kind === 'flat' ? C.wall : '#c98a5e'); add('box','#b98b5c',[.7,.04,0],[.5,.06,1.5]);
       for (const z of [-.45,.05,.55]) { add('cyl','#6b4a2f',[.72,.2,z],[.01,.36,.01]); add('cone','#ffffff',[.72,.4,z],[.22,.08,.22]); add('cyl','#8a5a34',[.72,.12,z],[.12,.02,.12]); }
-      for (const z of [-.4,.4]) add('box','#ffd28a',[.452,.32,z],[.01,.2,.3]); sign('RESTAURANT','#7a2e24',[.46,.54,0]);
+      for (const z of [-.4,.4]) { fwin(.452, .32, z, .3, .2, 'x'); add('box','#ffd28a',[.47,.32,z],[.01,.18,.28]); } sign('RESTAURANT','#7a2e24',[.47,.54,0]);
       // evening crowd: diners at each patio table and a string of lights over the patio (shown at night)
       for (const z of [-.45,.05,.55]) for (const dx of [-.15,.15]) person(.72 + dx, .1, z + (dx > 0 ? .05 : -.05), 'eve', 0, { ry: dx > 0 ? -Math.PI/2 : Math.PI/2 });
       { const wire = add('box','#2a2f35',[.98,.62,.05],[.008,.008,1.5]); wire.castShadow = false; FAC_ANIM.push({ m:wire, kind:'evelamp', dead:0 });
         for (let k=0; k<8; k++) { const b = add('sphere','#ffe9a0',[.98,.6 - Math.sin(k/7*Math.PI)*.04,-.7 + k*.2],[.028,.028,.028]); b.castShadow = false; FAC_ANIM.push({ m:b, kind:'evelamp', dead:0 }); }
         for (const z of [-.72,.82]) { const po = add('cyl','#2a2f35',[.98,.31,z],[.012,.62,.012]); FAC_ANIM.push({ m:po, kind:'evelamp', dead:0 }); } }
       break;
-    case 'putting': add('box','#a3e05a',[0,.03,0],[1.8,.05,1.8]); for (const [x,z,c] of [[-.5,-.4,'#e2483d'],[.4,-.2,'#f2bd44'],[-.1,.5,'#2f6fd6']]) { add('cyl','#141c16',[x,.06,z],[.05,.01,.05]); add('cyl','#f4f4ef',[x,.22,z],[.008,.32,.008]); add('box',c,[x+.06,.34,z],[.12,.07,.01]); } break;
+    case 'putting': add('cylS','#a4dd63',[0,.03,0],[.92,.05,.9]); add('cylS','#86c94e',[0,.02,0],[.97,.04,.95]); for (const [x,z,c] of [[-.5,-.4,'#e2483d'],[.4,-.2,'#f2bd44'],[-.1,.5,'#2f6fd6']]) { add('cyl','#141c16',[x,.06,z],[.05,.01,.05]); add('cyl','#f4f4ef',[x,.22,z],[.008,.32,.008]); add('box',c,[x+.06,.34,z],[.12,.07,.01]); } break;
     case 'range': rangeModel(add, lv, person, f, g); break;
     case 'scoreboard': makeScoreboard(g, add); break;
     case 'grandstand': makeGrandstand(g, add, f); break;
@@ -4587,20 +4600,20 @@ function facModel(f){
       add('cyl','#3a3a3a',[0,1.5,0],[.17,.04,.17]); add('cyl','#ffe9a0',[0,1.62,0],[.1,.2,.1]); add('cone','#3a3a3a',[0,1.8,0],[.14,.16,.14]);
       add('box','#f6efe0',[.22,.12,0],[.18,.24,.22]); break; }
     case 'gazebo': {
-      add('cyl','#e8dcc2',[0,.05,0],[.85,.1,.85]);
-      for (let i=0; i<6; i++) { const a = i/6*Math.PI*2; add('cyl','#ffffff',[Math.cos(a)*.68,.42,Math.sin(a)*.68],[.035,.7,.035]); }
-      add('cone','#2e6b3e',[0,.98,0],[.95,.42,.95]); add('sphere','#f2bd44',[0,1.22,0],[.05,.05,.05]);
+      add('cylS', C.base, [0,.03,0],[.9,.06,.9]); add('cylS','#b98a5c',[0,.08,0],[.8,.04,.8]);
+      for (let i=0; i<8; i++) { const a = i/8*Math.PI*2, b = (i + .5)/8*Math.PI*2; add('cyl', C.trim, [Math.cos(a)*.7,.45,Math.sin(a)*.7],[.03,.72,.03]); if (i !== 2) add('box', C.trim, [Math.cos(b)*.65,.3,Math.sin(b)*.65],[.02,.02,.5],[0,-b,0]); }
+      add('cylS', C.trim, [0,.82,0],[.82,.04,.82]); add('cone8', C.roof, [0,1.02,0],[.92,.38,.92]); add('sphere', C.trim, [0,1.24,0],[.045,.045,.045]);
       for (let i=0; i<2; i++) add('box','#8a5a34',[-.3+i*.6,.2,0],[.4,.04,.14]); break; }
     case 'fountain': {
-      add('cyl','#cfc8bb',[0,.08,0],[.44,.16,.44]); add('cyl','#4aa3e0',[0,.15,0],[.39,.02,.39]);
-      add('cyl','#cfc8bb',[0,.32,0],[.06,.34,.06]); add('cyl','#cfc8bb',[0,.48,0],[.2,.05,.2]); add('cyl','#4aa3e0',[0,.51,0],[.17,.01,.17]);
+      add('cylS','#d6d0c4',[0,.08,0],[.46,.16,.46]); add('cylS','#e4dfd5',[0,.165,0],[.47,.02,.47]); add('cylS','#5aaedf',[0,.15,0],[.41,.02,.41]);
+      add('cylS','#d6d0c4',[0,.32,0],[.06,.34,.06]); add('cylS','#d6d0c4',[0,.48,0],[.2,.05,.2]); add('cylS','#5aaedf',[0,.51,0],[.17,.01,.17]);
       add('cone','#bfe6ff',[0,.62,0],[.05,.2,.05]); for (let i=0; i<6; i++) { const a = i/6*Math.PI*2; add('sphere','#cfeeff',[Math.cos(a)*.13,.42,Math.sin(a)*.13],[.025,.06,.025]); }
       for (let i=0; i<12; i++) { const d = add('sphere','#d8f2ff',[0,.6,0],[.022,.022,.022]); d.castShadow = false; FAC_ANIM.push({ m:d, kind:'spray', ang:i/12*Math.PI*2 + (i % 2)*.26, ph:(i*.37) % 1, dead:0 }); } break; }
     case 'statue': {
       add('box','#b9b2a6',[0,.18,0],[.36,.36,.36]); add('box','#a8a194',[0,.38,0],[.42,.05,.42]);
       add('cyl','#8a6a3a',[0,.6,0],[.07,.36,.07]); add('sphere','#8a6a3a',[0,.84,0],[.07,.08,.07]);
       add('cyl','#8a6a3a',[.09,.66,0],[.02,.22,.02],[0,0,-.9]); add('cyl','#9aa3ad',[.2,.6,0],[.01,.3,.01],[0,0,.4]); break; }
-    case 'carts': add('box','#a33b2f',[0,.3,-.15],[1.6,.6,1.2]); add('pyr', lv >= 4 ? UPG_CLUB : '#6b7a88', [0,.82,-.15], [1.35,.44,1.05]); add('box','#f4f4ef',[0,.25,.452],[.8,.42,.01]);
+    case 'carts': shell(0, -.15, 1.6, .55, 1.2, lv >= 4 ? UPG_CLUB : C.roof, .42, '#a33b2f'); add('box', C.trim, [0,.27,.452],[.86,.46,.02]); add('box','#f4f4ef',[0,.25,.462],[.8,.42,.01]); for (const x of [-.2,0,.2]) add('box', '#d9d4c7', [x,.25,.47],[.015,.42,.01]);
       for (const x of [-.45,.45]) { add('box','#f4f4ef',[x,.12,.75],[.24,.12,.4]); add('box','#1f5c35',[x,.42,.75],[.27,.02,.42]); } break;
   }
 
