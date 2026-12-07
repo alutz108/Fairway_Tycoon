@@ -1882,7 +1882,11 @@ function buildMask(){
   const [A, B, C] = MK_A;
   for (let y = 0; y < MKH; y++) for (let x = 0; x < MKW; x++) { const t = G[Math.floor(y/MSK)*COLS + Math.floor(x/MSK)], k = y*MKW + x;
     A[k] = t === T.FAIR || t === T.TEE ? 1 : 0; B[k] = t === T.GREEN ? 1 : 0; C[k] = t === T.SAND || t === T.POT || t === T.GBUNK ? 1 : 0; MK_W[k] = t === T.WATER ? 1 : 0; MK_P[k] = t === T.PATH ? 1 : 0; MK_X[k] = t === T.WASTE || t === T.NATIVE || t === T.FESCUE ? 1 : 0; MK_F[k] = t === T.FLOWERS ? 1 : 0; }
+  const ALLM = [A, B, C, MK_W, MK_P, MK_X, MK_F], ORIG = ALLM.map(a => a.slice());   // v134: remember which texels are really built
   MK_A.forEach(a => mkBlur(a, MKW, MKH, 3)); mkBlur(MK_W, MKW, MKH, 4); mkBlur(MK_P, MKW, MKH, 2); mkBlur(MK_X, MKW, MKH, 3); mkBlur(MK_F, MKW, MKH, 2);
+  // v134: a lone tile (or a thin stroke) blurs below the cut line and vanished; keep a rounded core on every built tile so it always shows
+  for (let y = 0; y < MKH; y++) { const iy = y % MSK, ey = iy === 0 || iy === MSK - 1; for (let x = 0; x < MKW; x++) { const k = y*MKW + x, ix = x % MSK, ex = ix === 0 || ix === MSK - 1, core = ex && ey ? .47 : ex || ey ? .64 : .86;
+    for (let c = 0; c < 7; c++) if (ORIG[c][k] > 0 && ALLM[c][k] < core) ALLM[c][k] = core; } }
   for (let k = 0; k < MKW*MKH; k++) { const o = k*4; MASK2_DATA[o] = MK_W[k]*255; MASK2_DATA[o + 1] = MK_P[k]*255; MASK2_DATA[o + 2] = MK_X[k]*255; MASK2_DATA[o + 3] = MK_F[k]*255; }
   mask2Tex.needsUpdate = true;
   for (let k = 0; k < MKW*MKH; k++) { const o = k*4; MASK_DATA[o] = A[k]*255; MASK_DATA[o + 1] = B[k]*255; MASK_DATA[o + 2] = C[k]*255; MASK_DATA[o + 3] = 255; }
