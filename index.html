@@ -1864,7 +1864,9 @@ const MSK = 4, MKW = COLS*MSK, MKH = ROWS*MSK, MASK_DATA = new Uint8Array(MKW*MK
 maskTex.magFilter = maskTex.minFilter = TH.LinearFilter;
 const MK_A = [new Float32Array(MKW*MKH), new Float32Array(MKW*MKH), new Float32Array(MKW*MKH)], MK_T = new Float32Array(Math.max(MKW, MKH));
 const U_CLEAN = { value: 1 };
-const cleanOn = () => !store.opts || store.opts.look !== 'classic';
+const MASK2_DATA = new Uint8Array(MKW*MKH*4), mask2Tex = new TH.DataTexture(MASK2_DATA, MKW, MKH, TH.RGBAFormat); mask2Tex.magFilter = mask2Tex.minFilter = TH.LinearFilter;
+const MK_W = new Float32Array(MKW*MKH), MK_P = new Float32Array(MKW*MKH), MK_X = new Float32Array(MKW*MKH);
+const cleanOn = () => true;   // v128: the clean look is the only look
 function mkBlur(a, w, h, r){
   for (let p = 0; p < 2; p++) {
     for (let y = 0; y < h; y++) { const o = y*w; let sm = 0; for (let x = -r; x <= r; x++) sm += a[o + Math.min(w - 1, Math.max(0, x))];
@@ -1873,18 +1875,22 @@ function mkBlur(a, w, h, r){
       for (let y = 0; y < h; y++) { MK_T[y] = sm/(2*r + 1); sm += a[Math.min(h - 1, y + r + 1)*w + x] - a[Math.max(0, y - r)*w + x]; } for (let y = 0; y < h; y++) a[y*w + x] = MK_T[y]; }
   }
 }
+function mkAt(a, x, y){ const fx = x*MSK - .5, fy = y*MSK - .5, i = Math.max(0, Math.min(MKW - 2, Math.floor(fx))), j = Math.max(0, Math.min(MKH - 2, Math.floor(fy))), u = Math.min(1, Math.max(0, fx - i)), v = Math.min(1, Math.max(0, fy - j));
+  return (a[j*MKW + i]*(1 - u) + a[j*MKW + i + 1]*u)*(1 - v) + (a[(j + 1)*MKW + i]*(1 - u) + a[(j + 1)*MKW + i + 1]*u)*v; }
 function buildMask(){
   U_CLEAN.value = cleanOn() ? 1 : 0; if (!U_CLEAN.value) return;
   const [A, B, C] = MK_A;
   for (let y = 0; y < MKH; y++) for (let x = 0; x < MKW; x++) { const t = G[Math.floor(y/MSK)*COLS + Math.floor(x/MSK)], k = y*MKW + x;
-    A[k] = t === T.FAIR || t === T.TEE ? 1 : 0; B[k] = t === T.GREEN ? 1 : 0; C[k] = t === T.SAND || t === T.POT || t === T.GBUNK ? 1 : 0; }
-  MK_A.forEach(a => mkBlur(a, MKW, MKH, 3));
+    A[k] = t === T.FAIR || t === T.TEE ? 1 : 0; B[k] = t === T.GREEN ? 1 : 0; C[k] = t === T.SAND || t === T.POT || t === T.GBUNK ? 1 : 0; MK_W[k] = t === T.WATER ? 1 : 0; MK_P[k] = t === T.PATH ? 1 : 0; MK_X[k] = t === T.WASTE || t === T.NATIVE || t === T.FESCUE ? 1 : 0; }
+  MK_A.forEach(a => mkBlur(a, MKW, MKH, 3)); mkBlur(MK_W, MKW, MKH, 4); mkBlur(MK_P, MKW, MKH, 2); mkBlur(MK_X, MKW, MKH, 3);
+  for (let k = 0; k < MKW*MKH; k++) { const o = k*4; MASK2_DATA[o] = MK_W[k]*255; MASK2_DATA[o + 1] = MK_P[k]*255; MASK2_DATA[o + 2] = MK_X[k]*255; MASK2_DATA[o + 3] = 255; }
+  mask2Tex.needsUpdate = true;
   for (let k = 0; k < MKW*MKH; k++) { const o = k*4; MASK_DATA[o] = A[k]*255; MASK_DATA[o + 1] = B[k]*255; MASK_DATA[o + 2] = C[k]*255; MASK_DATA[o + 3] = 255; }
   maskTex.needsUpdate = true;
 }
 palTex.magFilter = palTex.minFilter = TH.NearestFilter;
 const TERRAIN_FRAG_HEAD = `
-uniform sampler2D uTiles; uniform sampler2D uPal; uniform vec2 uSize; uniform sampler2D uMask; uniform float uClean;
+uniform sampler2D uTiles; uniform sampler2D uPal; uniform vec2 uSize; uniform sampler2D uMask; uniform sampler2D uMask2; uniform float uClean;
 varying vec2 vTile;
 float ftH(vec2 p){ p = mod(p, 512.0); return fract(sin(dot(p, vec2(12.9898, 78.233)))*43758.5453); }
 vec4 ftTile(vec2 c){ c = clamp(c, vec2(0.0), uSize - 1.0); return texture2D(uTiles, (c + 0.5)/uSize); }
@@ -1894,7 +1900,7 @@ vec4 ftRim(float i){ return texture2D(uPal, vec2((i + 0.5)/32.0, 0.75)); }
 float ftEq(float a, float b){ return step(abs(a - b), 0.5); }
 float ftPat(float t, float pad, float fr, vec2 p){
   float n = ftH(floor(p*8.0));
-  float s = uClean > 0.5 ? 0.985 + 0.025*n : 0.97 + 0.05*n;
+  float s = uClean > 0.5 ? 1.0 : 0.97 + 0.05*n;
   if (pad > 1.5 && pad < 2.5 || (pad < 0.5 && ftEq(t, 2.0) > 0.5)) s *= mod(floor(p.x*2.0) + floor(p.y*2.0), 2.0) > 0.5 ? 1.04 : 0.97;
   else if (pad > 0.5 && pad < 1.5) s *= mod(floor(p.y), 2.0) > 0.5 ? 1.06 : 0.95;
   else if (pad > 0.5) s = 0.99;
@@ -1942,17 +1948,24 @@ const TERRAIN_FRAG_BODY = `
     vec2 P = vTile;
     vec2 wob = vec2(sin(P.y*1.9 + sin(P.x*1.1)*1.4), cos(P.x*1.7 + sin(P.y*1.3)*1.2))*0.16;
     vec4 mk = texture2D(uMask, (P + wob)/uSize);
-    float cB = ftEq(bT, 1.0) + ftEq(bT, 2.0) + ftEq(bT, 3.0) + ftEq(bT, 4.0) + ftEq(bT, 12.0) + ftEq(bT, 14.0);
-    float cS = ftEq(sT, 1.0) + ftEq(sT, 2.0) + ftEq(sT, 3.0) + ftEq(sT, 4.0) + ftEq(sT, 12.0) + ftEq(sT, 14.0);
+    vec4 m2 = texture2D(uMask2, (P + wob*0.6)/uSize);
+    float cB = ftEq(bT, 1.0) + ftEq(bT, 2.0) + ftEq(bT, 3.0) + ftEq(bT, 4.0) + ftEq(bT, 12.0) + ftEq(bT, 14.0) + ftEq(bT, 11.0) + ftEq(bT, 13.0) + ftEq(bT, 10.0) + ftEq(bT, 17.0);
+    float cS = ftEq(sT, 1.0) + ftEq(sT, 2.0) + ftEq(sT, 3.0) + ftEq(sT, 4.0) + ftEq(sT, 12.0) + ftEq(sT, 14.0) + ftEq(sT, 11.0) + ftEq(sT, 13.0) + ftEq(sT, 10.0) + ftEq(sT, 17.0);
     vec3 rough = ftPal(ftEq(sT, 16.0) > 0.5 ? 16.0 : 0.0);
     if (cB > 0.5 && floor(bX.b*255.0 + 0.5) < 0.5) ground = (sS > 0.0 && cS < 0.5) ? colS : rough;
-    else if (bX.g > 0.75 && floor(bX.b*255.0 + 0.5) < 0.5) ground = rough;   // the clean fringe ring replaces the old square fringe tiles
+    else if (bX.g > 0.75 && floor(bX.b*255.0 + 0.5) < 0.5) ground = rough;
+    else if (ftEq(bT, 6.0) + ftEq(bT, 18.0) > 0.5) ground = rough*0.9;   // grass under trees and shrubs instead of square dirt patches
+    else if (cS > 0.5) ground = colB;   // no thin seam where a course surface tile meets the grass   // the clean fringe ring replaces the old square fringe tiles
     float e = 0.035;
     float fw = smoothstep(0.5 - e, 0.5 + e, mk.r), gr = smoothstep(0.5 - e, 0.5 + e, mk.g), fr = smoothstep(0.188, 0.212, mk.g), sd = smoothstep(0.5 - e, 0.5 + e, mk.b);
     vec3 fair = ftPal(1.0)*(fract((P.x - P.y)*0.19) > 0.5 ? 1.04 : 0.95);
     vec3 grn = ftPal(2.0)*(mod(floor((P.x + P.y)*0.95) + floor((P.x - P.y)*0.95), 2.0) > 0.5 ? 1.03 : 0.97);
     vec3 sand = ftPal(4.0)*mix(0.88, 1.0, smoothstep(0.5, 0.78, mk.b));
     ground = mix(ground, fair, fw); ground = mix(ground, ftPal(20.0), fr*(1.0 - gr)); ground = mix(ground, grn, gr); ground = mix(ground, sand, sd);
+    float nt = (ftEq(bT, 13.0) + ftEq(sT, 13.0) > 0.5) ? 13.0 : (ftEq(bT, 17.0) + ftEq(sT, 17.0) > 0.5) ? 17.0 : 10.0;
+    ground = mix(ground, ftPal(nt)*(0.97 + 0.04*sin(P.x*1.3 + sin(P.y*0.9)*2.0)*cos(P.y*1.1 - P.x*0.4)), smoothstep(0.5 - e, 0.5 + e, m2.b));   // waste, native and fescue areas
+    float pw = smoothstep(0.405, 0.435, m2.g);   // cart paths: smooth, light concrete with a soft darker edge
+    ground = mix(ground, vec3(0.86, 0.84, 0.79)*mix(0.9, 1.0, smoothstep(0.42, 0.62, m2.g)), pw);
   }
   float un = step(0.25, bX.g)*step(bX.g, 0.75);
   ground = mix(ground, vec3(dot(ground, vec3(0.3, 0.45, 0.25)))*vec3(0.78, 0.82, 0.74), 0.55*un);
@@ -1960,7 +1973,7 @@ const TERRAIN_FRAG_BODY = `
 `;
 const terrainMat = new TH.MeshLambertMaterial({ color:0xffffff });
 terrainMat.onBeforeCompile = sh => {
-  sh.uniforms.uTiles = { value: tileTex }; sh.uniforms.uPal = { value: palTex }; sh.uniforms.uMask = { value: maskTex }; sh.uniforms.uClean = U_CLEAN; sh.uniforms.uSize = { value: new TH.Vector2(COLS, ROWS) };
+  sh.uniforms.uTiles = { value: tileTex }; sh.uniforms.uPal = { value: palTex }; sh.uniforms.uMask = { value: maskTex }; sh.uniforms.uMask2 = { value: mask2Tex }; sh.uniforms.uClean = U_CLEAN; sh.uniforms.uSize = { value: new TH.Vector2(COLS, ROWS) };
   sh.vertexShader = 'varying vec2 vTile;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n  vTile = vec2(position.x + ${(COLS/2).toFixed(1)}, position.z + ${(ROWS/2).toFixed(1)});`);
   sh.fragmentShader = TERRAIN_FRAG_HEAD + sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', TERRAIN_FRAG_BODY);
 };
@@ -2031,6 +2044,16 @@ const rippleTex = (() => { const c = document.createElement('canvas'); c.width =
   for (let i=0;i<70;i++){ const px = Math.random()*128, py = Math.random()*128, r = 4 + Math.random()*12, g = x.createRadialGradient(px, py, 0, px, py, r), v = Math.random() < .5 ? 255 : 0; g.addColorStop(0, `rgba(${v},${v},${v},.35)`); g.addColorStop(1, 'rgba(128,128,128,0)'); x.fillStyle = g; for (const ox of [-128, 0, 128]) for (const oy of [-128, 0, 128]) { x.save(); x.translate(ox, oy); x.fillRect(px - r, py - r, r*2, r*2); x.restore(); } }
   const t = new TH.CanvasTexture(c); t.wrapS = t.wrapT = TH.RepeatWrapping; t.repeat.set(10, 12); return t; })();
 water.material = new TH.MeshPhongMaterial({ color:0x1d5fa8, transparent:true, opacity:.92, shininess:20, specular:0x16263a, bumpMap:rippleTex, bumpScale:.08 });
+water.material.onBeforeCompile = sh => {   // v128: water colour from the blurred water mask (shallow, light edge at the shore, deep blue in the middle)
+  sh.uniforms.uMask2 = { value: mask2Tex }; sh.uniforms.uSize = { value: new TH.Vector2(COLS, ROWS) };
+  sh.vertexShader = 'varying vec3 vWW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWW = (modelMatrix*vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = 'varying vec3 vWW; uniform sampler2D uMask2; uniform vec2 uSize;\n' + sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );',
+    `vec2 wp = vWW.xz + uSize*0.5; vec2 wq = clamp(wp, vec2(0.5), uSize - 0.5); float wm = texture2D(uMask2, wq/uSize).r;
+     if (wp.x < 0.0 || wp.y < 0.0 || wp.x > uSize.x || wp.y > uSize.y) wm = max(wm, 0.85);
+     vec3 wc = mix(vec3(0.33, 0.62, 0.82), vec3(0.12, 0.38, 0.70), smoothstep(0.45, 0.95, wm));
+     wc = mix(wc, vec3(0.70, 0.87, 0.95), (1.0 - smoothstep(0.35, 0.55, wm))*0.7);
+     vec4 diffuseColor = vec4( wc, opacity );`);
+};
 function stepScenery(now){
   const k = (S.weather && S.weather.k) || 'sunny';
   SWAY.time.value = now/1000; SWAY.amp.value = k === 'windy' ? .16 : k === 'rain' ? .1 : .055;
@@ -2094,6 +2117,7 @@ function facElevMap(){
 // queue a partial GPU upload; two updates before one frame are merged into one range
 function attrRange(a, off, cnt){ const r = a.updateRange; if (r.count > 0) { const e = Math.max(r.offset + r.count, off + cnt); r.offset = Math.min(r.offset, off); r.count = e - r.offset; } else { r.offset = off; r.count = cnt; } a.needsUpdate = true; }
 function rebuildTerrain(full){
+  buildMask();   // v128: masks first, the water shore uses them
   if (full) TPREV = null; const box = terrainBox(), part = box && !box.none;   // terrainBox also refreshes FE (facility pads)
   // vertex window to recompute (whole map when box is null)
   const vi0 = part ? box.x0*SUB : 0, vi1 = part ? Math.min(VW - 1, (box.x1 + 1)*SUB) : VW - 1, vj0 = part ? box.y0*SUB : 0, vj1 = part ? Math.min(VH - 1, (box.y1 + 1)*SUB) : VH - 1;
@@ -2112,10 +2136,11 @@ function rebuildTerrain(full){
       const d = Math.hypot(tx+.5-vx, ty+.5-vy); if (d >= R) continue;
       const cx = clamp(tx,0,COLS-1), cy = clamp(ty,0,ROWS-1), t = tile(cx, cy), w = (1 - d/R)**3, fe = FE[cy*COLS + cx], pad = fe === fe;
       const ev = t === T.WATER ? 0 : (pad ? fe : E[cy*COLS + cx])*ELH;
-      wsum += w; hs += w*((pad ? .04 : TH_H[t] ?? .04) + ev + CONT[cy*COLS + cx]); if (pad || t === T.GREEN || t === T.TEE || t === T.HOUSE) gw += w;
+      wsum += w; hs += w*((pad ? .04 : t === T.WATER ? .04 : TH_H[t] ?? .04) + ev + CONT[cy*COLS + cx]); if (pad || t === T.GREEN || t === T.TEE || t === T.HOUSE) gw += w;
     }
     const inv = 1/(wsum || 1);
     HGT[j*VW+i] = hs*inv + .085*(1 + Math.sin(vx*.5 + LV.seed)*Math.cos(vy*.4 + LV.seed*.7)) * (1 - .8*gw*inv);
+    { const wm = mkAt(MK_W, vx, vy), k = Math.min(1, Math.max(0, (wm - .22)/.4)); if (k > 0) HGT[j*VW+i] = lerp(HGT[j*VW+i], TH_H[T.WATER], k*k*(3 - 2*k)); }   // v128 smooth shores
   }
   if (!box || part) for (let j=Math.max(0, vj0-1); j<=Math.min(VH-1, vj1+1); j++) for (let i=Math.max(0, vi0-1); i<=Math.min(VW-1, vi1+1); i++) {
     const il = Math.max(i-1,0), ir = Math.min(i+1,VW-1), ju = Math.max(j-1,0), jd = Math.min(j+1,VH-1);
@@ -2129,7 +2154,7 @@ function rebuildTerrain(full){
     TILE_DATA[o] = t; TILE_DATA[o+1] = (t === T.ROUGH || t === T.FAIR) && FR[idx] ? 255 : OWN[idx] ? 0 : 128;
     TILE_DATA[o+2] = fac ? (fac === 'range' ? 1 : fac === 'putting' ? 2 : 3) : 0; TILE_DATA[o+3] = PRI(t)*20 + (fac ? 120 : 0);
   }
-  tileTex.needsUpdate = true; buildMask();
+  tileTex.needsUpdate = true;
   const dryT = clamp((72 - S.cond.turf)/72, 0, 1)*.6, dryG = clamp((72 - S.cond.greens)/72, 0, 1)*.6;
   const RIM = { [T.POT]:['#3f5f2a', .9], [T.GBUNK]:['#5f9a3c', .65], [T.SAND]:['#d4c393', .5], [T.WASTE]:['#b9a878', .4], [T.GREEN]:['#96d257', .55] };
   const setPal = (i, c, rim) => {
@@ -2185,23 +2210,26 @@ const FOREST = [
   { birch:.45, pine:.45, round:.1 }             // Heathland Commons
 ];
 function pickStyle(mix, h){ let acc = 0; const keys = Object.keys(mix), tot = keys.reduce((a,k) => a + mix[k], 0); for (const k of keys) { acc += mix[k]/tot; if (h <= acc) return k; } return keys[keys.length-1]; }
+const CROWN = (a, b, c, y = .7, r = .3) => [ { g:'ico1', cols:a, p:[0,y,0], s:[r,r*.9,r] }, { g:'ico1', cols:b, p:[r*.62,y - r*.32,r*.22], s:[r*.64,r*.58,r*.64] },
+  { g:'ico1', cols:c, p:[-r*.38,y + r*.5,-r*.18], s:[r*.6,r*.56,r*.6] }, { g:'ico1', cols:b, p:[-r*.55,y - r*.22,r*.38], s:[r*.56,r*.5,r*.56] } ];   // v128
+const TIERS3 = (cols, w, y0 = .3) => [0, 1, 2, 3].map(i => ({ g:'cone', cols, p:[0, y0 + i*.2, 0], s:[w*(1 - i*.22), .36 - i*.03, w*(1 - i*.22)] }));
 const STYLE = {
-  round: [ { g:'trunk', c:'#7a5234', p:[0,.2,0], s:[.05,.4,.05] }, { g:'blob', cols:['#5cbf3a','#7fd43a','#a6e04a','#3fa84a','#8fd14a'], p:[0,.62,0], s:[.3,.36,.3] } ],
-  pine: [ { g:'trunk', c:'#6b4a2f', p:[0,.12,0], s:[.05,.24,.05] }, { g:'cone', cols:['#1d5530','#235e34','#2a6a3a'], p:[0,.42,0], s:[.32,.55,.32], flat:true }, { g:'cone', cols:['#245f36','#2c7040'], p:[0,.72,0], s:[.25,.48,.25], flat:true }, { g:'cone', c:'#33803f', p:[0,.98,0], s:[.16,.36,.16], flat:true } ],
+  round: [ { g:'trunk', c:'#6e4b31', p:[0,.25,0], s:[.055,.5,.055] }, ...CROWN(['#4f9a3a','#58a640','#4a8f37'], ['#437f31','#3d7a2f'], ['#6cb64b','#79c052']) ],
+  pine: [ { g:'trunk', c:'#6b4a2f', p:[0,.14,0], s:[.05,.28,.05] }, ...TIERS3(['#24603a','#2a6b40','#21583a'], .36) ],
   willow: [ { g:'trunk', c:'#6b4a2f', p:[0,.2,0], s:[.06,.4,.06] }, { g:'ico1', cols:['#9cc24c','#8cb443','#a6c95a'], p:[0,.58,0], s:[.36,.32,.36], flat:true }, { g:'cone', c:'#86ad3f', p:[0,.36,0], s:[.42,.42,.42], r:[Math.PI,0,0], flat:true } ],
-  blossom: [ { g:'trunk', c:'#6a4a30', p:[0,.18,0], s:[.05,.36,.05] }, { g:'blob', cols:['#f29ac2','#f7bcd6','#e47aab','#fad2e4'], p:[0,.56,0], s:[.29,.3,.29] } ],
-  autumn: [ { g:'trunk', c:'#6a4a30', p:[0,.2,0], s:[.05,.4,.05] }, { g:'blob', cols:['#f2bd44','#e8a83a','#f0d05a','#e38a3a','#c9d04a'], p:[0,.62,0], s:[.3,.36,.3] } ],
-  cypress: [ { g:'trunk', c:'#6a4a30', p:[0,.1,0], s:[.045,.2,.045] }, { g:'blob', cols:['#3fa84a','#5cbf3a','#2f8f45','#7fd43a'], p:[0,.6,0], s:[.17,.52,.17] } ],
+  blossom: [ { g:'trunk', c:'#6a4a30', p:[0,.22,0], s:[.05,.44,.05] }, ...CROWN(['#f29ac2','#f5b0cf'], ['#e47aab','#de6f9f'], ['#fad2e4','#fbdcea'], .64, .27) ],
+  autumn: [ { g:'trunk', c:'#6a4a30', p:[0,.25,0], s:[.055,.5,.055] }, ...CROWN(['#e3a23a','#eab84a','#d98b33'], ['#c9702e','#cf7a35'], ['#f0c95c','#f3d36e']) ],
+  cypress: [ { g:'trunk', c:'#6a4a30', p:[0,.1,0], s:[.045,.2,.045] }, { g:'ico1', cols:['#3e8a44','#367d3e'], p:[0,.36,0], s:[.2,.24,.2] }, { g:'ico1', cols:['#46964a','#3f8a44'], p:[0,.66,0], s:[.17,.26,.17] }, { g:'ico1', cols:['#56a752','#4c9a4b'], p:[0,.94,0], s:[.12,.2,.12] } ],
   palm: [ { g:'trunk', c:'#8a6a46', p:[0,.45,0], s:[.04,.9,.04], r:[0,0,.12] }, { g:'cone', cols:['#2f8a3e','#36964a'], p:[.06,.88,0], s:[.42,.16,.42], r:[Math.PI,0,0], flat:true }, { g:'ico0', c:'#6b4a2f', p:[.06,.9,0], s:[.06,.06,.06] } ],
   longleaf: [ { g:'trunk', c:'#7a5636', p:[0,.5,0], s:[.035,1,.035] }, { g:'ico1', c:'#2f6b34', p:[0,1.02,0], s:[.2,.16,.2], flat:true }, { g:'ico0', c:'#3a7d3e', p:[.1,.95,.05], s:[.12,.1,.12], flat:true } ],
   cactus: [ { g:'cyl', c:'#4f8a4a', p:[0,.3,0], s:[.07,.6,.07] }, { g:'sphere', c:'#4f8a4a', p:[0,.6,0], s:[.07,.07,.07] },
     { g:'cyl', c:'#4f8a4a', p:[-.13,.38,0], s:[.05,.22,.05] }, { g:'cyl', c:'#4f8a4a', p:[-.07,.28,0], s:[.045,.14,.045], r:[0,0,Math.PI/2] },
     { g:'cyl', c:'#4f8a4a', p:[.12,.45,0], s:[.05,.18,.05] }, { g:'cyl', c:'#4f8a4a', p:[.06,.37,0], s:[.045,.12,.045], r:[0,0,Math.PI/2] } ],
-  fir: [ { g:'trunk', c:'#5a3e28', p:[0,.1,0], s:[.045,.2,.045] }, { g:'cone', cols:['#1b4a30','#1f5536','#173f2a'], p:[0,.5,0], s:[.26,.72,.26], flat:true }, { g:'cone', c:'#eef3f5', p:[0,.9,0], s:[.08,.16,.08], flat:true } ],
-  maple: [ { g:'trunk', c:'#5e4030', p:[0,.2,0], s:[.055,.4,.055] }, { g:'blob', cols:['#e0472f','#ef6a2a','#d63a2f','#f28c28','#c92f3a'], p:[0,.64,0], s:[.33,.36,.33] } ],
-  birch: [ { g:'trunk', c:'#ece8e0', p:[0,.32,0], s:[.035,.64,.035] }, { g:'blob', cols:['#9ccf5a','#b5d96a','#8cc04c'], p:[0,.74,0], s:[.2,.26,.2] } ],
+  fir: [ { g:'trunk', c:'#5a3e28', p:[0,.12,0], s:[.045,.24,.045] }, ...TIERS3(['#1d4d33','#215838','#1a4630'], .3, .28) ],
+  maple: [ { g:'trunk', c:'#5e4030', p:[0,.25,0], s:[.055,.5,.055] }, ...CROWN(['#d9472f','#e25a2c','#cf3d30'], ['#b8362c','#c2402e'], ['#ee7d35','#f28c3a']) ],
+  birch: [ { g:'trunk', c:'#ece8e0', p:[0,.36,0], s:[.035,.72,.035] }, ...CROWN(['#9ccf5a','#a8d564'], ['#86bb4a','#8fc350'], ['#b8de74','#c0e27c'], .86, .21) ],
   swamp: [ { g:'cone', c:'#6a5240', p:[0,.08,0], s:[.12,.16,.12] }, { g:'trunk', c:'#6a5240', p:[0,.4,0], s:[.045,.8,.045] }, { g:'ico1', cols:['#5d7a3a','#4f6d32','#6b8a44'], p:[0,.86,0], s:[.36,.12,.36], flat:true }, { g:'cone', c:'#a9ad9a', p:[.12,.66,.05], s:[.05,.26,.05], r:[Math.PI,0,0] }, { g:'cone', c:'#9ea28f', p:[-.1,.68,-.06], s:[.045,.22,.045], r:[Math.PI,0,0] } ],
-  jungle: [ { g:'trunk', c:'#5a4632', p:[0,.3,0], s:[.06,.6,.06] }, { g:'blob', cols:['#1f7a3a','#26883f','#196b32','#2f9a48'], p:[0,.78,0], s:[.42,.3,.42] } ],
+  jungle: [ { g:'trunk', c:'#5a4632', p:[0,.32,0], s:[.06,.64,.06] }, ...CROWN(['#1f7a3a','#26883f'], ['#196b32','#1c7034'], ['#2f9a48','#35a24d'], .86, .4) ],
   lavarock: [ { g:'dode', cols:['#2f2b2c','#3a3435','#262223'], p:[0,.07,0], s:[.24,.14,.22], flat:true } ],
   bush: [ { g:'blob', c:'#4fae3a', p:[0,.09,0], s:[.18,.12,.18] } ],
   rock: [ { g:'dode', cols:['#8d877d','#7d776d','#9a958c'], p:[0,.08,0], s:[.22,.16,.2], flat:true } ]
@@ -2272,7 +2300,7 @@ function buildProps(){
   const trees = [], bushes = [], blooms = [], rocks = [];
   const BLOOM = ['#e85d9a','#f4a6c8','#ffffff','#d63a7a','#f7c6dc'];
   const mix = FOREST[S.level] || { [LEVELS[S.level].tree || 'round']:1 }, byStyle = {};
-  eachTile(T.TREES, (x,y) => { const n = hash(x*7,y*3) < .4 ? 3 : 2; for (let k=0; k<n; k++) { const sp = TS[y*COLS+x], st = sp && STYLE[SPEC[sp]] ? SPEC[sp] : pickStyle(mix, hash(x*13+k*5, y*17+k)); (byStyle[st] = byStyle[st] || []).push({ x: x + .18 + hash(x+k*11,y)*.64, y: y + .18 + hash(x,y+k*13)*.64, s: .9 + hash(x+k,y+k)*.45, r: hash(x*3+k,y)*6.28, h: hash(x+k*2,y*5) }); } });
+  eachTile(T.TREES, (x,y) => { const n = hash(x*7,y*3) < .35 ? 2 : 1;   /* v128: fewer, fuller trees */ for (let k=0; k<n; k++) { const sp = TS[y*COLS+x], st = sp && STYLE[SPEC[sp]] ? SPEC[sp] : pickStyle(mix, hash(x*13+k*5, y*17+k)); (byStyle[st] = byStyle[st] || []).push({ x: x + .18 + hash(x+k*11,y)*.64, y: y + .18 + hash(x,y+k*13)*.64, s: 1.05 + hash(x+k,y+k)*.4, r: hash(x*3+k,y)*6.28, h: hash(x+k*2,y*5) }); } });
   eachTile(T.FLOWERS, (x,y) => { for (let k=0; k<3; k++) {
     const bx = x + .2 + hash(x+k*5,y*2)*.6, by = y + .2 + hash(x*2,y+k*7)*.6, s = .8 + hash(x+k,y)*.4, col = BLOOM[Math.floor(hash(x*3+k,y*5)*BLOOM.length)];
     bushes.push({ x:bx, y:by, s, r:hash(x,y+k)*6.28, h:0 });
@@ -2324,20 +2352,7 @@ function buildProps(){
   // clubhouse
   const HS = houseAt(), hg = new TH.Group(), base = heightAt(HS.x+1, HS.y+1);
   const add = (g, c, p, s, r) => { const m = new TH.Mesh(GEO[g], mat(tc(c), g === 'pyr')); m.position.set(...p); m.scale.set(...s); if (r) m.rotation.set(...r); m.castShadow = true; m.receiveShadow = true; hg.add(m); return m; };
-  const WALL = '#f3ead6', ROOF = '#8e3a30', WIN = '#9fd3f0', TRIM = '#ffffff', AWN = '#2e6b3e';
-  const roof = (w, d, h, x, y, z) => add('pyr', ROOF, [x, y + h/2, z], [w*.78, h, d*.78]);
-  add('box', '#d9cdb4', [0,.04,0], [2.3,.08,2.3]);
-  add('box', WALL, [-.1,.47,-.05], [1.35,.8,1.3]); roof(1.35, 1.3, .55, -.1, .87, -.05);
-  add('box', WALL, [-.1,1.08,-.05], [.42,.42,.42]); roof(.42, .42, .38, -.1, 1.29, -.05);
-  add('box', WIN, [.112,1.12,-.05], [.01,.16,.18]); add('box', WIN, [-.1,1.12,.162], [.18,.16,.01]);
-  add('box', WALL, [-.25,.34,.78], [1.0,.55,.5]); roof(1.0, .5, .32, -.25, .62, .78);
-  add('box', WALL, [.62,.3,-.72], [.5,.5,.6]); roof(.5, .6, .3, .62, .55, -.72);
-  for (const z of [-.45,-.05,.35]) { add('box', WIN, [.58,.55,z], [.01,.2,.18]); add('box', AWN, [.62,.68,z], [.08,.03,.22]); add('box', WIN, [.58,.27,z], [.01,.18,.16]); }
-  for (const x of [-.55,-.25,.05]) add('box', WIN, [x,.38,1.032], [.18,.18,.01]);
-  add('box', TRIM, [.86,.62,-.05], [.42,.035,1.1]);
-  for (const z of [-.5,-.05,.4]) add('cyl', TRIM, [1.03,.33,z], [.025,.58,.025]);
-  add('box', '#6b4a2f', [.58,.24,-.05], [.012,.42,.22]);
-  add('box', '#a35f4a', [-.45,1.02,.25], [.1,.28,.1]); add('box', '#a35f4a', [.3,.98,-.4], [.1,.24,.1]);
+  clubhouseBody(add, chStyle());
   houseExtras(add, houseLv());
   for (const [x,z,c] of [[1.12,-.6,'#e85d9a'],[1.12,.5,'#f2bd44'],[.3,1.1,'#e85d9a'],[-.7,1.1,'#ffffff']]) { add('box', '#7a5638', [x,.09,z], [.22,.1,.22]); add('sphere', c, [x,.18,z], [.12,.07,.12]); }
   add('cyl', '#f4f4ef', [1.05,.7,.95], [.015,1.4,.015]);
@@ -2352,6 +2367,51 @@ function buildProps(){
   }
   for (const [k, c] of FAC_CACHE) if (!used.has(k)) { FAC_CACHE.delete(k); freeGroup(c.g); }
   holeSig = '';
+}
+
+// v128: clubhouse designs, one look per kind of setting (all original). Front porch faces +x like before.
+const CH_STYLES = {
+  farm:    { wall:'#f2eee4', roof:'#4d5560', trim:'#ffffff', base:'#b8b2a6', door:'#7a4a2e', chim:'#9a5a46', kind:'hip' },     // white clapboard farmhouse, slate roof
+  shingle: { wall:'#a9b7bd', roof:'#6f7a80', trim:'#ffffff', base:'#c9c2b2', door:'#355a74', chim:'#8a8f93', kind:'gable' },   // weathered beach house
+  south:   { wall:'#f7f1e3', roof:'#3b3f46', trim:'#ffffff', base:'#c4b9a6', door:'#2f4a3a', chim:'#a6604a', kind:'hip', cols:true },   // columned Southern clubhouse
+  adobe:   { wall:'#d9b386', roof:'#c4703f', trim:'#efe0c6', base:'#b99a74', door:'#6d4429', chim:'#c79a6c', kind:'flat' },   // desert adobe lodge
+  lodge:   { wall:'#7a5236', roof:'#3a3a3c', trim:'#e8dcc6', base:'#8d8a84', door:'#4a2f1f', chim:'#8d8a84', kind:'steep' },  // mountain timber lodge
+  brick:   { wall:'#a9583f', roof:'#3d4248', trim:'#efe8dc', base:'#9b968e', door:'#24384a', chim:'#8f4a36', kind:'flat' },   // city brick clubhouse
+  stone:   { wall:'#bdb6a8', roof:'#5a4436', trim:'#f1ebdf', base:'#9c968b', door:'#4b3324', chim:'#9c968b', kind:'gable' },  // stone and timber cottage
+  island:  { wall:'#f3d8b0', roof:'#e8ece9', trim:'#ffffff', base:'#d8cbb2', door:'#2f7f86', chim:'#e0b48a', kind:'hip' }     // pastel island clubhouse, white roof
+};
+const CH_OF = { 0:'farm', 1:'stone', 2:'shingle', 3:'south', 4:'shingle', 5:'stone', 6:'island', 7:'adobe', 8:'shingle', 9:'farm', 10:'island', 11:'farm', 12:'lodge', 13:'island', 14:'farm', 15:'farm', 16:'south', 17:'island', 18:'brick', 19:'stone' };
+const chStyle = () => CH_STYLES[CH_OF[S.level] || 'farm'];
+function clubhouseBody(add, C){
+  const win = (x, y, z, face) => { const fx = face === 'x'; add('box', C.trim, [x, y, z], fx ? [.03,.26,.22] : [.22,.26,.03]); add('box', '#3e5a70', [x + (fx ? .012 : 0), y, z + (fx ? 0 : .012)], fx ? [.03,.2,.16] : [.16,.2,.03]); };
+  add('box', C.base, [0,.05,0], [2.3,.1,2.2]);
+  add('box', C.wall, [-.2,.52,-.05], [1.5,.84,1.5]);                       // main hall
+  add('box', C.wall, [-.35,.4,.92], [1.0,.6,.4]);                           // side wing
+  add('box', C.trim, [-.2,.12,-.05], [1.54,.06,1.54]); add('box', C.trim, [-.2,.93,-.05], [1.56,.05,1.56]);
+  [[.55,-.8],[.55,.7],[-.95,-.8],[-.95,.7]].forEach(([x, z]) => add('box', C.trim, [x,.52,z], [.06,.84,.06]));
+  if (C.kind === 'flat') {
+    add('box', C.wall, [-.2,1.0,-.05], [1.58,.1,1.58]); add('box', C.trim, [-.2,1.06,-.05], [1.62,.03,1.62]);
+    add('box', C.wall, [-.2,1.2,-.25], [.7,.34,.6]); add('box', C.roof, [-.2,1.39,-.25], [.78,.05,.68]);
+    for (let k = 0; k < 5; k++) add('cyl', '#7a5638', [.57,.86,-.6 + k*.3], [.025,.16,.025], [0,0,Math.PI/2]);   // roof beams
+  } else {
+    const h = C.kind === 'steep' ? .62 : .46, sx = C.kind === 'gable' ? 1.04 : 1.0;
+    add('pyr', C.roof, [-.2,.95 + h/2,-.05], [1.34*sx, h, 1.3]);
+    add('box', C.chim, [-.65,1.35,-.5], [.14,.5,.14]);
+  }
+  add('pyr', C.roof, [-.35,.82,.92], [.9, .32, .42]);
+  // front porch on the +x side
+  add('box', '#a9784a', [.82,.14,-.05], [.5,.06,1.5]);
+  const pr = C.kind === 'flat' ? null : add('box', C.roof, [.82,.86,-.05], [.6,.05,1.62]);
+  if (C.kind === 'flat') add('box', C.trim, [.82,.86,-.05], [.56,.06,1.56]);
+  void pr;
+  [-.7,-.25,.2,.6].forEach(z => add('cyl', C.trim, [1.04,.5,z], [C.cols ? .045 : .03,.72,C.cols ? .045 : .03]));
+  for (let z = -.7; z <= .62; z += .11) add('box', C.trim, [1.04,.26,z], [.015,.18,.015]);
+  add('box', C.trim, [1.04,.36,-.05], [.03,.03,1.34]);
+  add('box', C.trim, [.56,.42,-.05], [.03,.58,.32]); add('box', C.door, [.565,.4,-.05], [.03,.52,.26]);
+  win(.565,.55,-.55,'x'); win(.565,.55,.45,'x');
+  [-.75,-.2,.35].forEach(x => win(x,.58,.72,'z'));
+  add('box', '#c8c2b6', [1.2,.08,-.05], [.22,.06,.4]); add('box', '#c8c2b6', [1.34,.04,-.05], [.22,.05,.4]);
+  for (let k = 0; k < 4; k++) add('box', '#cfcac0', [1.55 + k*.22,.03,-.05 + (k % 2 ? .04 : -.04)], [.16,.03,.26]);   // stone walk
 }
 
 // --- countryside around the course (forest or open water) ---
@@ -8671,7 +8731,6 @@ function renderClub(){
     { const cur = onStore().vis[S.level] || 'private';
       h += `<details class="fold"><summary>${gi('golfers')}Share this course <span class="small muted" style="font-weight:500">· ${cur === 'private' ? 'Private' : cur === 'friends' ? 'Friends' : 'Public'}</span></summary><p class="small muted">Private courses are yours alone. Share with friends (or everyone) and they can play it and post scores. You earn ${fmt(VISIT_PAY)} each time someone plays it.</p><div class="chips">` +
         VIS_OPTS.map(([v, l, ic]) => `<button class="chip ${cur === v ? 'on' : ''}" data-act="shareVis" data-v="${v}">${gi(ic)} ${l}</button>`).join('') + `</div><div class="btns" style="margin-top:6px">${cur !== 'private' ? '<button class="btn alt sm" data-act="shareUpd">Update shared copy</button>' : ''}<button class="btn sm" data-act="openOnline">Friends &amp; courses</button></div></details>`; }
-    h += `<details class="fold"><summary>${gi('turf')}Course look <span class="small muted" style="font-weight:500">· ${cleanOn() ? 'Clean' : 'Classic'}</span></summary><p class="small muted">Clean draws fairways, greens and bunkers as smooth curved shapes with mown stripes. Classic is the original tile look. Your course and saves are the same either way.</p><div class="chips"><button class="chip${cleanOn() ? ' on' : ''}" data-look="clean">Clean</button><button class="chip${cleanOn() ? '' : ' on'}" data-look="classic">Classic</button></div></details>`;
     h += `<details class="fold"><summary>${gi('flag')}Difficulty <span class="small muted" style="font-weight:500">· ${(DIFF[S.diff] || {}).name || S.diff}</span></summary>` + diffChips('data-cdiff') + `</details>`;
     h += `<details class="fold"><summary>${gi('club')}Club name &amp; trophy</summary>`;
     const champs = S.history.filter(r => r.name === S.trophy).length;
@@ -8822,8 +8881,6 @@ $('pcardBody').addEventListener('click', e => {
 });
 $('clubBody').addEventListener('click', e => { if (e.target.closest('[data-courses]')) { closeClub(); openCourses(); } if (e.target.closest('[data-report]')) { openReport(!S.reportNew); renderClub(); } });
 $('clubBody').addEventListener('click', e => { shopClick(e); });
-$('clubBody').addEventListener('click', e => { const lb = e.target.closest('[data-look]'); if (!lb) return;   // v127
-  store.opts = store.opts || {}; store.opts.look = lb.dataset.look === 'classic' ? 'classic' : 'clean'; saveStore(); rebuildTerrain(true); toast(cleanOn() ? 'Clean course look on.' : 'Classic course look on.'); renderClub(); });
 $('clubBody').addEventListener('click', e => { const db = e.target.closest('[data-cdiff]'); if (!db) return; S.diff = db.dataset.cdiff; saveGame(); toast(`${diffOf().icon} ${diffOf().name} difficulty.`); const card = $('club').querySelector('.card'), st = card ? card.scrollTop : 0; renderClub(); if (card) card.scrollTop = st; });
 $('clubBody').addEventListener('click', e => { const fb = e.target.closest('[data-feeadj]'); if (!fb) return; const k = fb.dataset.feeadj; ensureFees(); S[k] = clamp((S[k] || S.fee) + +fb.dataset.d, 5, 300); updateHUD(); const card = $('club').querySelector('.card'), st = card ? card.scrollTop : 0; renderClub(); if (card) card.scrollTop = st; });
 $('clubBody').addEventListener('click', e => { const ch = e.target.closest('[data-challenge]'); if (ch) { challengeMember(+ch.dataset.challenge); } });
