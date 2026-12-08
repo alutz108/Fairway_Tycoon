@@ -2297,9 +2297,65 @@ function buildDivots(){
   pts.forEach(([x, y, a, sc], i) => { d.position.set(W2(x), heightAt(x, y) + .012, Z2(y)); d.rotation.set(0, a*6.28, 0); d.scale.set(sc*1.5, 1, sc*.8); d.updateMatrix(); im.setMatrixAt(i, d.matrix); });
   im.instanceMatrix.needsUpdate = true; divotGroup.add(im);
 }
+// v135: course furniture: yardage posts (red 100, white 150, blue 200 yards to the green), tee kits (ball washer, bag stand, water cooler), bunker rakes
+let furnGroup = new TH.Group(); scene.add(furnGroup);
+let RAKES = [], KITS = [];   // v136: where golfers find a rake, and each hole's ball washer / cooler
+const YPOST = [[100, '#d63a2f'], [150, '#f4f4ef'], [200, '#2f6fd6']], RAKE_T = [T.SAND, T.GBUNK, T.POT];
+function buildFurn(){
+  scene.remove(furnGroup); freeGroup(furnGroup); furnGroup = new TH.Group(); scene.add(furnGroup); RAKES = []; KITS = [];
+  if (!S.holes || !S.holes.length) return;
+  const grass = (x, y) => { const t = at(x, y); return (t === T.ROUGH || t === T.FCUT || t === T.DEEP) && !S.facilities.some(f => { const c = facCenter(f); return Math.hypot(c.x - x, c.y - y) < 1.4; }); };
+  // build each object in a temporary frame, then copy its parts out flat so they can be merged into a few meshes
+  const obj = (x, y, a, tilt, parts, base, k = 1) => { const g = new TH.Group(); g.position.set(W2(x), base ?? heightAt(x, y), Z2(y)); g.rotation.set(0, -a, tilt || 0); g.scale.setScalar(k);
+    for (const [geo, c, p, sc, r] of parts) { const m = new TH.Mesh(GEO[geo], mat(c)); m.position.set(...p); m.scale.set(...sc); if (r) m.rotation.set(...r); g.add(m); }
+    g.updateMatrixWorld(true); for (const m of g.children) { const o = new TH.Mesh(m.geometry, m.material); m.matrixWorld.decompose(o.position, o.quaternion, o.scale); o.castShadow = true; furnGroup.add(o); } };
+  const used = [];
+  const free = (x, y) => grass(x, y) && used.every(([ux, uy]) => Math.hypot(ux - x, uy - y) > .35);
+  S.holes.forEach((h, i) => {
+    const R = routeOf(h), segs = []; let L = 0;
+    for (let k = R.length - 1; k > 0; k--) { const a = R[k], b = R[k - 1], d = Math.hypot(b.x - a.x, b.y - a.y); segs.push({ a, b, d }); L += d; }
+    // yardage posts at both fairway edges, measured back from the green along the hole
+    if ((h.info ? h.info.par : 4) > 3) for (const [yd, col] of YPOST) {
+      const want = yd/YD; if (L - want < 3) continue; let left = want, P = null, ux = 0, uy = 0;
+      for (const sg of segs) { if (left <= sg.d) { const t = left/sg.d; P = { x: lerp(sg.a.x, sg.b.x, t), y: lerp(sg.a.y, sg.b.y, t) }; ux = (sg.b.x - sg.a.x)/sg.d; uy = (sg.b.y - sg.a.y)/sg.d; break; } left -= sg.d; }
+      if (!P) continue; const px = -uy, py = ux, onFw = at(P.x, P.y) === T.FAIR;
+      if (onFw) obj(P.x, P.y, 0, 0, [['cylS', col, [0, .012, 0], [.06, .012, .06]]]);   // flat plate in the middle of the fairway
+      for (const sg of [-1, 1]) { let d = .3; if (onFw) { while (d < 4 && at(P.x + px*sg*d, P.y + py*sg*d) === T.FAIR) d += .2; d += .35; } else d = 1.2;
+        const x = P.x + px*sg*d, y = P.y + py*sg*d; if (!free(x, y)) continue; used.push([x, y]);
+        obj(x, y, 0, 0, [['cyl', col, [0, .17, 0], [.022, .34, .022]], ['cyl', '#2a2a2a', [0, .02, 0], [.03, .04, .03]], ['cyl', col, [0, .345, 0], [.03, .02, .03]]], undefined, 1.25); }
+    }
+    // tee kit beside the back tee: ball washer and towel, bag stand, and a water cooler on every other hole
+    { const sp = teeSpots(h), b = sp.back, aim = R[1], d = Math.hypot(aim.x - b.x, aim.y - b.y) || 1, ux = (aim.x - b.x)/d, uy = (aim.y - b.y)/d, a = Math.atan2(uy, ux);
+      const sign = { x: h.tee.x + 1.15, y: h.tee.y + .5 };
+      for (const sd of [1, -1]) { const kx = b.x - ux*.35 - uy*sd*.95, ky = b.y - uy*.35 + ux*sd*.95;
+        if (!free(kx, ky) || Math.hypot(kx - sign.x, ky - sign.y) < .55) continue; used.push([kx, ky]);
+        KITS[i] = { w:{ x:kx, y:ky }, c: i % 2 === 0 ? { x:kx - ux*.38, y:ky - uy*.38 } : null, tee:{ x:b.x, y:b.y } };
+        obj(kx, ky, a, 0, [['cyl', '#2e5a3a', [0, .15, 0], [.014, .3, .014]], ['box', '#2e6b3e', [0, .33, 0], [.05, .09, .075]], ['cyl', '#c9ccd2', [0, .39, 0], [.008, .04, .008]], ['box', '#f4f4ef', [0, .26, .045], [.04, .08, .008]],
+          ['box', '#3a3d44', [.28, .12, 0], [.02, .02, .24]], ['box', '#3a3d44', [.28, .05, 0], [.02, .02, .24]], ['cyl', '#3a3d44', [.28, .065, -.12], [.01, .13, .01]], ['cyl', '#3a3d44', [.28, .065, .12], [.01, .13, .01]],
+          ...(i % 2 === 0 ? [['box', '#6b4a2f', [-.27, .07, 0], [.11, .14, .11]], ['cylS', '#e8742a', [-.27, .2, 0], [.055, .12, .055]], ['cylS', '#f4f4ef', [-.27, .27, 0], [.058, .02, .058]], ['cyl', '#f4f4ef', [-.27, .19, .065], [.012, .06, .012]]] : [])], undefined, 1.4);
+        break; } }
+  });
+  // one rake per bunker near a hole, lying across the lip with the head in the sand
+  const seen = new Uint8Array(COLS*ROWS), near = (x, y) => S.holes.some(h => { const R = routeOf(h); for (let k = 1; k < R.length; k++) { const A = R[k - 1], B = R[k], dx = B.x - A.x, dy = B.y - A.y, t = clamp(((x + .5 - A.x)*dx + (y + .5 - A.y)*dy)/(dx*dx + dy*dy || 1), 0, 1); if (Math.hypot(x + .5 - A.x - dx*t, y + .5 - A.y - dy*t) < 5) return true; } return false; });
+  let nR = 0;
+  for (let y0 = 0; y0 < ROWS && nR < 120; y0++) for (let x0 = 0; x0 < COLS && nR < 120; x0++) {
+    if (seen[y0*COLS + x0] || !RAKE_T.includes(G[y0*COLS + x0])) continue;
+    const q = [[x0, y0]], cl = []; seen[y0*COLS + x0] = 1;
+    while (q.length) { const [x, y] = q.pop(); cl.push([x, y]); for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || seen[ny*COLS + nx] || !RAKE_T.includes(G[ny*COLS + nx])) continue; seen[ny*COLS + nx] = 1; q.push([nx, ny]); } }
+    if (!near(cl[0][0], cl[0][1])) continue;
+    let best = null, bs = -1;
+    for (const [x, y] of cl) for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) { if (!grass(x + dx + .5, y + dy + .5)) continue; const sc = hash(x*31 + dx, y*17 + dy); if (sc > bs) { bs = sc; best = [x, y, dx, dy]; } }
+    if (!best) continue; const [x, y, dx, dy] = best, hx = x + .5 + dx*.15, hy = y + .5 + dy*.15, ex = x + .5 + dx*.8, ey = y + .5 + dy*.8, h1 = heightAt(hx, hy) + .015, h2 = heightAt(ex, ey) + .015;
+    const len = Math.hypot(.65, h2 - h1), tilt = Math.atan2(h2 - h1, .65);
+    obj(hx, hy, Math.atan2(dy, dx), tilt, [['cyl', '#c9a66b', [len/2, 0, 0], [.009, len, .009], [0, 0, Math.PI/2]], ['box', '#3a3d44', [0, 0, 0], [.025, .02, .17]], ['box', '#3a3d44', [0, -.015, 0], [.006, .02, .16]]], h1);
+    RAKES.push({ x:ex, y:ey }); nR++;
+  }
+  mergeStatic(furnGroup);
+}
 const tuftCount = () => { const t = (S.cond && S.cond.turf) ?? 80; return t >= 85 ? 0 : t >= 70 ? 1 : t >= 55 ? 3 : 5; };
 function buildProps(){
   try { buildDivots(); } catch (e) {}
+  try { buildFurn(); } catch (e) { console.warn(e); }
   for (const c of FAC_CACHE.values()) propGroup.remove(c.g);   // cached facility models survive the rebuild
   scene.remove(propGroup); freeGroup(propGroup); propGroup = new TH.Group(); scene.add(propGroup);
   const trees = [], bushes = [], blooms = [], rocks = [];
@@ -2475,7 +2531,7 @@ FLAG_MAT.customProgramCacheKey = () => 'flagwave';
 function syncHoles(now){
   const sig = S.holes.map(h => [h.tee.x,h.tee.y,h.pin.x,h.pin.y,h.bend ? h.bend.x+'/'+h.bend.y : '',h.info.par,h.info.plays].join(',')).join('|') + S.mode + P.hole + '|' + nA();
   if (sig !== holeSig) {
-    holeSig = sig; scene.remove(holeGroup); holeGroup.traverse(o => { if (o.material && o.material.map) { o.material.map.dispose(); o.material.dispose(); } }); holeGroup = new TH.Group(); scene.add(holeGroup); flags = [];
+    holeSig = sig; try { buildFurn(); } catch (e) {} scene.remove(holeGroup); holeGroup.traverse(o => { if (o.material && o.material.map) { o.material.map.dispose(); o.material.dispose(); } }); holeGroup = new TH.Group(); scene.add(holeGroup); flags = [];
     S.holes.forEach((h,i) => {
       const px = h.pin.x+.5, py = h.pin.y+.5, gy = heightAt(px, py);
       const pole = new TH.Mesh(GEO.cyl, mat('#f4f4ef')); pole.scale.set(.012,.95,.012); pole.position.set(W2(px), gy+.475, Z2(py)); pole.castShadow = true; holeGroup.add(pole);
@@ -2836,7 +2892,7 @@ function syncStaging(show){
   stageMeshes.forEach((m, i) => { const s2 = sl[i]; m.visible = !!s2; if (!s2) return;
     m.position.set(W2(s2.x), heightAt(s2.x, s2.y), Z2(s2.y)); m.rotation.y = s2.f - Math.PI/2; m.userData.cart.visible = i < idle; });
 }
-function dropPerson(id){ const r = people.get(id); if (!r) return; scene.remove(r.root); scene.remove(r.ball); if (r.parked) scene.remove(r.parked); people.delete(id); for (const g of r.geos || []) g.dispose(); }
+function dropPerson(id){ const r = people.get(id); if (!r) return; if (r.rake) scene.remove(r.rake); scene.remove(r.root); scene.remove(r.ball); if (r.parked) scene.remove(r.parked); people.delete(id); for (const g of r.geos || []) g.dispose(); }
 function syncGolfers(){
   const seen = new Set(), show = S.mode !== 'play';
   for (const g of S.golfers) {
@@ -2849,6 +2905,12 @@ function syncGolfers(){
     if (!show) { rec.root.visible = false; rec.ball.visible = false; continue; }
     if (g.inCart) { rec.root.visible = false; placeBall(rec, !g.leaving && !g.toTee, g.bx, g.by, 0); continue; }
     setPassenger(rec, g.cart && g.passenger && g.passenger.inCart === g ? g.passenger : null);
+    if (g.state === 'chore' && g.chore) {   // v136
+      const c = g.chore, p = c.pts[c.i], act = !!(p && p.do && !c.walking), rk = act && p.kind === 'rake', ph = Math.sin(performance.now()/(rk ? 170 : 240) + g.id);
+      placePerson(rec, g.x, g.y, { walking: !!c.walking, swing: act, putt: act, swingA: act ? ph*(rk ? .9 : .35) : 0, face: act ? Math.atan2(p.fx - g.x, p.fy - g.y) : null });
+      rakeProp(rec, !!c.hold, rk, ph); placeBall(rec, true, g.bx, g.by, 0); continue;
+    }
+    if (rec.rake) rec.rake.visible = false;
     if (g.state === 'using' && g.uf) {
       if (g.uf.type === 'restroom') { rec.root.visible = false; rec.ball.visible = false; continue; }
       const c = facCenter(g.uf), bench = g.uf.type === 'bench';
@@ -3330,6 +3392,39 @@ function regularsHtml(){
   h += '<p class="small muted">They come back on their own and bring steady business. If they stop enjoying it, they stop coming.</p>';
   return h + R.slice(0, 6).map(r => `<div class="review"><div class="spread" style="margin:0"><b class="withface">${nameFace(r.name, 30, { sat:r.sat })} ${esc(r.name)}</b><span class="small">${r.visits} round${r.visits === 1 ? '' : 's'} · ${r.sat >= 75 ? '😀' : r.sat >= 55 ? '🙂' : '😬'}</span></div><span class="small muted">${(TYPES[r.v.type] && TYPES[r.v.type].name) || 'Golfer'} · last played day ${r.last}</span></div>`).join('');
 }
+// v136: little jobs around the course. A chore is a short list of stops; at a stop with 'do' the golfer works for t seconds.
+function startRake(g){
+  const s = g.sandAt; g.sandAt = null; if (!s || g.leaving || g.practice) return false;
+  let rk = null, bd = 4; for (const r of RAKES) { const d = Math.hypot(r.x - s.sx, r.y - s.sy); if (d < bd) { bd = d; rk = r; } }
+  if (!rk) return false;
+  g.chore = { i:0, next:'walk', pts:[{ x:rk.x, y:rk.y, pick:1 }, { x:s.sx, y:s.sy, do:1, t:1.8, kind:'rake', fx:s.x, fy:s.y }, { x:rk.x, y:rk.y, drop:1 }] };
+  g.state = 'chore'; return true;
+}
+function startKit(g){
+  const k = KITS[g.hole]; if (!k || Math.random() > .45) return;
+  const useC = !!k.c && Math.random() < .55, o = useC ? k.c : k.w, d = Math.hypot(k.tee.x - o.x, k.tee.y - o.y) || 1, st = { x:o.x + (k.tee.x - o.x)/d*.3, y:o.y + (k.tee.y - o.y)/d*.3 };
+  if (Math.hypot(st.x - g.x, st.y - g.y) > 2.2) return;   // only golfers already standing by the tee
+  g.chore = { i:0, next:'tee', arr:g.teeArr, pts:[{ x:st.x, y:st.y, do:1, t: useC ? 2.2 : 1.6, kind: useC ? 'cooler' : 'washer', fx:o.x, fy:o.y, say: useC ? 'Nice and cold.' : 'Clean ball, good luck.' }] };
+  g.state = 'chore'; g.atTee = false; g.waiting = false; g.up = false;
+}
+function stepChore(g, dt){
+  const c = g.chore, p = c && c.pts[c.i];
+  if (!p) { g.chore = null; g.state = 'walk'; if (c && c.next === 'tee') { g.toTee = true; g.keepArr = c.arr; } return; }
+  const d = Math.hypot(p.x - g.x, p.y - g.y), st = 2.2*dt;
+  if (d > .02) { c.walking = true; if (d <= st) { g.x = p.x; g.y = p.y; } else { g.x += (p.x - g.x)/d*st; g.y += (p.y - g.y)/d*st; } return; }
+  c.walking = false;
+  if (p.do) { if (c.t == null) { c.t = p.t; if (p.say && Math.random() < .25) say(g, p.say); } c.t -= dt; if (c.t > 0) return; c.t = null; }
+  if (p.pick) c.hold = true; if (p.drop) c.hold = false; c.i++;
+}
+// v136: the rake a golfer carries and works with (shown only during a rake chore)
+function rakeProp(rec, hold, raking, ph){
+  if (!hold) { if (rec.rake) rec.rake.visible = false; return; }
+  if (!rec.rake) { const g = new TH.Group(), hd = new TH.Mesh(GEO.cyl, mat('#c9a66b')), k = new TH.Mesh(GEO.box, mat('#3a3d44')); hd.scale.set(.008, .46, .008); k.scale.set(.15, .02, .022); hd.castShadow = k.castShadow = true; g.add(hd, k); g.userData = { hd, k }; scene.add(g); rec.rake = g; }
+  const g = rec.rake, { hd } = g.userData, tilt = raking ? .95 : .18, L = .46, h = rec.head, fwd = raking ? .2 + .07*ph : .03, side = raking ? 0 : .12;
+  const x = rec.px + Math.sin(h)*fwd + Math.cos(h)*side, y = rec.py + Math.cos(h)*fwd - Math.sin(h)*side;
+  g.position.set(W2(x), heightAt(x, y) + (raking ? .01 : .06), Z2(y)); g.rotation.set(0, h, 0);
+  hd.position.set(0, Math.cos(tilt)*L/2, -Math.sin(tilt)*L/2); hd.rotation.set(-tilt, 0, 0); g.visible = true;
+}
 function goHome(g){ g.leaving = true; g.state = 'walk'; g.fl = null; }
 function finishRound(g){
   if (!g.practice && !g.ep) { g.grade = roundGrade(clamp(g.sat, 0, 100)); S.month = S.month || {}; const gc = S.month.grades = S.month.grades || {}; gc[g.grade[0]] = (gc[g.grade[0]] || 0) + 1; }
@@ -3427,7 +3522,7 @@ function stepGolfer(g, dt){
       if (g.leaving) { g.done = true; finishRound(g); }
       else if (dtr && (g.practice || g.warm)) { g.state = 'practice'; g.t = g.practice ? 7 + Math.random()*6 : 5 + Math.random()*3; g.pf = dtr.f; g.detour = null; const sp = practiceSpot(g, dtr.f); if (sp) { g.x = sp.x; g.y = sp.y; g.pface = sp.face; } else g.pface = null; }
       else if (dtr) { g.detour = null; g.state = 'using'; g.uf = dtr.f; g.t = dtr.f.type === 'bench' ? 4.5 : dtr.f.type === 'restroom' ? 3.5 : 3; if (dtr.f.type === 'bench') { const c = facCenter(dtr.f); g.x = c.x; g.y = c.y + .05; } }
-      else { g.state = 'address'; g.t = 1.2; g.atTee = g.toTee; g.toTee = false; if (g.atTee) g.teeArr = S.clock; }
+      else { g.state = 'address'; g.t = 1.2; g.atTee = g.toTee; g.toTee = false; if (g.atTee) { g.teeArr = g.keepArr ?? S.clock; g.keepArr = null; } }
     } else { g.x += dx/d*step; g.y += dy/d*step; }
   } else if (g.state === 'practice') {
     g.t -= dt; if (g.t <= 0) { if (g.practice) practiceUse(g, g.pf); const list = g.practice || g.warm || [], nx = list.shift(); g.pf = null;
@@ -3446,6 +3541,8 @@ function stepGolfer(g, dt){
     else if (turnWait || g.qWalk || (g.atTee && (rank > 0 || onDeck(g)))) { g.t = Math.max(g.t, turnWait || rank > 0 ? .9 : .5); g.waiting = false; }
     else if (!g.atTee && !g.practice && inRangeAhead(g, dt)) { g.t = Math.max(g.t, .6); g.waiting = true; }   // v133: wait in the fairway for the group ahead to clear   // wait your turn (the next player in a group steps up quickly)
     else { g.waiting = false; g.up = true; g.t -= dt; if (g.t <= 0) { if (g.atTee) { const s0 = standSpot(g, 0); g.x = s0[0]; g.y = s0[1]; } g.atTee = false; swing(g); } }
+    if (g.state === 'address' && g.atTee && !g.up && !g.qWalk && !g.practice && !g.ep && g.kitH !== g.hole) { g.kitH = g.hole; startKit(g); }   // v136: use the ball washer or cooler while waiting
+  } else if (g.state === 'chore') { stepChore(g, dt);
   } else if (g.state === 'flight' && g.fl) {
     g.fl.t += dt; if (g.fl.t >= g.fl.T) land(g);
   }
@@ -3538,6 +3635,7 @@ function swing(g){
   if (!g.strokes && !g.ep) { h.teeWear = Math.min(100, (h.teeWear || 0) + .4/teeSizeK(h)*(1 - (h.teeWear || 0)/100));   /* v109: wear slows as a tee gets worn, so busy days level off */ if (h.teeWear > 60 && Math.random() < .05 + .25*(h.teeWear - 60)/40) { say(g, 'These tee boxes are torn up.'); g.sat -= 1.5; } }
   const px = h.pin.x+.5, py = h.pin.y+.5, lie = !g.strokes ? T.TEE : lieAt(g.bx, g.by), d = Math.hypot(px-g.bx, py-g.by);   // v122: tee shots from a clean lie
   const putting = lie === T.GREEN || (d < 1.1 && !isBunker(lie) && lie !== T.WATER && lie !== T.TREES && lie !== T.DEEP && lie !== T.FESCUE);
+  g.sandAt = !putting && g.strokes > 0 && (lie === T.SAND || lie === T.GBUNK || lie === T.POT) ? { x:g.bx, y:g.by, sx:g.x, sy:g.y } : null;   // v136: rake it after
   const res = putting ? putt(g, px, py, d) : fullShot(g, px, py, d, lie);
   g.fl = { fx:g.bx, fy:g.by, tx:res.x, ty:res.y, t:0, T: putting ? .85 + Math.min(d,2)*.35 : 1.1 + res.len*.08, apex: putting ? 0 : Math.min(2.4, .4 + res.len*.13), res };
   g.state = 'flight'; g.strokes++;
@@ -3623,7 +3721,7 @@ function land(g){
   else if (!r.putt && Math.hypot(px-x, py-y)*75 < 3 && Math.random() < .35) { g.bx = px; g.by = py; return holeOut(g); }
   g.bx = x; g.by = y;
   if (g.strokes >= h.info.par + (staffN('marshal') ? 3 : 4)) { say(g, 'I’ll pick this one up.', true); return holeOut(g); }
-  g.state = 'walk';
+  g.state = 'walk'; startRake(g);
 }
 function holeOut(g){
   const h = S.holes[g.hole]; const par = h.info.par, sc = g.strokes, diff = sc - par;
