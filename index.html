@@ -2940,7 +2940,8 @@ function syncGolfers(){
     const sx = fx + Math.cos(P.aim - Math.PI/2)*.17, sy = fy + Math.sin(P.aim - Math.PI/2)*.17;
     placePerson(pr, sx, sy, { swing: !P.busy || pf, swingA: pf ? 1.7 : back, putt: onGreenP(), cheer: P.cel > 0, face: Math.atan2(-Math.sin(P.aim), Math.cos(P.aim)) });
     if (P.cel > 0) { pr.root.position.y += Math.abs(Math.sin(P.cel*11))*.2; }
-    if (P.fl) { const f = P.fl, t = clamp(f.t/f.T, 0, 1), q = flPos(f, t); placeBall(pr, true, q.x, q.y, f.apex*4*t*(1-t)*.42); }
+    if (P.fl && P.fl.sink != null) { const b = cupBall(P.fl); placeBall(pr, b.show, b.x, b.y, b.z); }   // v137: dropping into the cup
+    else if (P.fl) { const f = P.fl, t = clamp(f.t/f.T, 0, 1), q = flPos(f, t); placeBall(pr, true, q.x, q.y, f.apex*4*t*(1-t)*.42); }
     else if (P.rl) { const r = P.rl, u = clamp(r.t/r.T, 0, 1), e = 1 - (1 - u)*(1 - u); placeBall(pr, true, lerp(r.fx, r.tx, e), lerp(r.fy, r.ty, e), 0); }
     else placeBall(pr, P.scores.length <= P.hole, P.bx, P.by, 0);
   } else if (pr) dropPerson('P');
@@ -5326,8 +5327,8 @@ function landP(){
 }
 function puttP(acc){
   const m = P.meter, sk = A(S.pro, 'pt'), pg = (gearItem('putter') || {}).putt || {}, ang = P.aim + acc*.2 + gauss()*(.003 + .012*(1 - sk))*(pg.aim || 1), want = clubMaxP()*Math.min(m.power, 1.1)*PFT*(1 + gauss()*(.02 + .045*(1 - sk))*(pg.pace || 1));   // v122: putts aren't automatic
-  const r = rollPutt(P.bx, P.by, ang, puttV0(want)), dur = Math.max(.6, r.path.length/30*.8);
-  P.fl = { fx:P.bx, fy:P.by, tx:r.x, ty:r.y, path:r.path, t:0, T:dur, apex:0, holed:r.holed, putting:true, lip:r.lip };
+  const r = rollPutt(P.bx, P.by, ang, puttV0(want)), ent = cupEntry(r), dur = Math.max(.6, r.path.length/30*.8);
+  P.fl = { fx:P.bx, fy:P.by, tx:r.x, ty:r.y, path:r.path, t:0, T:dur, apex:0, holed:r.holed, putting:true, lip:r.lip, ent };
   if (r.lip) P.puttNote = 'Lipped out! ';
   P.lastPow = m.power; P.lastAcc = acc; P.lastWord = r.holed ? 'In!' : '';
   P.meter = { phase:'idle', v:0, power:0 }; P.strokes++; P.busy = true; proXp('pt', r.holed ? 5 : Math.abs(want/PFT - Math.hypot(pinOf().x - P.bx, pinOf().y - P.by)) < .15 ? 3 : 1); updateHint(); updatePlayUI();
@@ -8049,6 +8050,21 @@ const shapeOn = () => !CLUBS[P.club].putter;
 // lateral bend of a shaped shot: positive = to the right of the aim (a fade), negative = left (a draw)
 const curveOf = dist => (P.shape.sx || 0)*dist*.12;
 // where a flight is at time t, including the bend
+// v137: a made putt rolls to the lip, then drops: slow putts fall straight in, firm ones run part way round the rim first
+const CUP_T = 1.0, CUP_R = .05;
+function cupEntry(r){
+  if (!r.holed) return null; const p = pinOf(), pa = r.path; let k = pa.length - 2;
+  while (k > 0 && Math.hypot(pa[k].x - p.x, pa[k].y - p.y) < CUP_R) k--;
+  const sp = k > 0 ? Math.hypot(pa[k].x - pa[k - 1].x, pa[k].y - pa[k - 1].y)*30*PFT : 2; pa.length = k + 1;
+  return { x:pa[k].x, y:pa[k].y, sp, spin: Math.random() < .5 ? -1 : 1 };
+}
+function cupBall(f){
+  const p = pinOf(), e = f.ent, s = f.sink || 0, fast = e.sp > 2.4, ta = fast ? .34 : .16, a0 = Math.atan2(e.y - p.y, e.x - p.x), r0 = Math.min(CUP_R, Math.hypot(e.x - p.x, e.y - p.y)), sweep = fast ? e.spin*Math.PI*Math.min(1, e.sp/6) : 0;
+  if (s < ta) { const u = s/ta, a = a0 + sweep*u, rr = r0*(1 - u*(fast ? .45 : 1)); return { show:true, x:p.x + Math.cos(a)*rr, y:p.y + Math.sin(a)*rr, z:-.014*u }; }
+  const u = clamp((s - ta)/.13, 0, 1), a = a0 + sweep, rr = r0*(fast ? .55 : 0)*(1 - u);
+  if (u >= 1 && !f.plop) { f.plop = true; puffAt(p.x, p.y, 'green'); }
+  return { show: u < 1, x:p.x + Math.cos(a)*rr, y:p.y + Math.sin(a)*rr, z:-.014 - .07*u*u };
+}
 function flPos(f, t){ if (f.path) { const i = t*(f.path.length - 1), a = f.path[Math.floor(i)], b = f.path[Math.min(f.path.length - 1, Math.floor(i) + 1)], u = i % 1; return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u) }; } const x = lerp(f.fx, f.tx, t), y = lerp(f.fy, f.ty, t); if (!f.bow) return { x, y }; const k = t*t - t; return { x: x + f.bow.x*k, y: y + f.bow.y*k }; }
 function shapeLabel(){ const s = P.shape, h = SHOT_H[s.h].name, lr = s.sx < -.15 ? 'Draw' : s.sx > .15 ? 'Fade' : '', ud = s.sy < -.15 ? 'Backspin' : s.sy > .15 ? 'Topspin' : ''; return [h === 'Normal' && (lr || ud) ? '' : h, lr, ud].filter(Boolean).join(' · ') || 'Normal'; }
 function renderShotPad(){
@@ -10916,7 +10932,7 @@ function frame(now){
   const atRange = typeof RG3 !== 'undefined' && RG3 && RG3.open;
   if (S.active && S.speed > 0 && S.mode === 'build' && !atRange) for (let i=0; i<S.speed && S.active; i++) sim(dt);
   if (S.active && S.mode === 'play' && P.rl) { P.rl.t += dtp; if (P.rl.t >= P.rl.T) { const r = P.rl; P.rl = null; P.fl = { ...r.f, tx:r.tx, ty:r.ty, rollTo:null, rolled:true, bow:null }; landP(); } }
-  if (S.active && S.mode === 'play') { if (P.cel > 0) P.cel -= dtp; stepMeter(dtp); if (P.fl) { P.fl.t += dtp; if (P.fl.t >= P.fl.T) landP(); } }
+  if (S.active && S.mode === 'play') { if (P.cel > 0) P.cel -= dtp; stepMeter(dtp); if (P.fl) { const f = P.fl; f.t += dtp; if (f.t >= f.T) { if (f.ent && (f.sink == null || f.sink < CUP_T)) f.sink = f.sink == null ? 0 : f.sink + dtp; else landP(); } } }
   if (S.follow) {
     const g = S.golfers.find(g => g.id === S.follow);
     if (!g || S.mode !== 'build') S.follow = null;
