@@ -9384,7 +9384,7 @@ function renderClub(){
     { const fw = G.reduce((a, t) => a + (t === T.FAIR ? 1 : 0), 0);   // v144
       h += `<details class="fold"><summary>${gi('turf')}Fairway grass & mowing <span class="small muted" style="font-weight:500">· ${turfK().name}</span></summary><p class="small muted">${esc(turfK().blurb)}</p><div class="chips">${Object.entries(TURFS).map(([k, t]) => `<button class="chip${(S.turf || 'bent') === k ? ' on' : ''}" data-turf="${k}">${t.name}</button>`).join('')}</div><p class="small muted">Changing grass re-sods every fairway: ${fmt(8*fw)} (${fw} tiles).</p><h3 class="sec">Mowing pattern</h3><div class="chips">${MOWS.map((m, k) => `<button class="chip${(S.mowDef ?? 0) === k ? ' on' : ''}" data-mowdef="${k}">${m}</button>`).join('')}</div><p class="small muted">Stripes follow each hole. Set a different pattern on any hole in its hole editor.</p></details>`; }
     h += `<details class="fold"><summary>${gi('flag')}Difficulty <span class="small muted" style="font-weight:500">· ${(DIFF[S.diff] || {}).name || S.diff}</span></summary>` + diffChips('data-cdiff') + `</details>`;
-    h += `<details class="fold"><summary>${gi('flag')}Keep playing when away <span class="small muted" style="font-weight:500">· ${bgOn() ? 'On' : 'Off'}</span></summary><p class="small muted">When this tab or app is hidden, your course keeps running at the current speed. It pauses itself after ${BG_DAYS} days or if money drops below $0. Pause the game first if you want it to wait for you.</p><div class="row" style="gap:6px;flex-wrap:wrap">` + [['on', 'On'], ['off', 'Off']].map(([v, n]) => `<button class="chip${(bgOn() ? 'on' : 'off') === v ? ' on' : ''}" data-cbg="${v}">${n}</button>`).join('') + `</div></details>`;
+    h += `<details class="fold"><summary>${gi('flag')}Keep playing when away <span class="small muted" style="font-weight:500">· ${bgOn() ? 'On' : 'Off'}</span></summary><p class="small muted">While the game is open but hidden behind other tabs or apps, your course keeps running at the current speed. Once the game is closed (or your computer sleeps), it stops until you open it again. It pauses itself after ${BG_DAYS} days or if money drops below $0. Pause the game first if you want it to wait for you.</p><div class="row" style="gap:6px;flex-wrap:wrap">` + [['on', 'On'], ['off', 'Off']].map(([v, n]) => `<button class="chip${(bgOn() ? 'on' : 'off') === v ? ' on' : ''}" data-cbg="${v}">${n}</button>`).join('') + `</div></details>`;
     h += `<details class="fold"><summary>${gi('club')}Club name &amp; trophy</summary>`;
     const champs = S.history.filter(r => r.name === S.trophy).length;
     h += `<label class="small muted" for="fClub">Club name</label><div class="mrow" style="border:0"><input id="fClub" data-field="clubName" value="${esc(S.clubName)}" maxlength="40"></div>`;
@@ -11439,9 +11439,10 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
 // ---------- background play (v150) ----------
 // Browsers stop drawing a hidden tab or a minimised window, so the course would freeze. While hidden, a 1-second timer
 // (browsers slow it down, but don't stop it) runs the simulation for the time that passed, without drawing. Anything it
-// couldn't get to (a sleeping laptop, an iPhone app in the background) is caught up a little each frame when you come back.
+// couldn't get to is caught up a little each frame when you come back. v151: only time the game was really open counts:
+// a gap longer than BG_GAP seconds (app closed, laptop asleep, an iPhone app frozen in the background) is skipped, not caught up.
 // It pauses itself after BG_DAYS days away, or if money drops below $0, so the bank can't take the course while you're gone.
-const BG_DAYS = 14;
+const BG_DAYS = 14, BG_GAP = 75;
 let bgDebt = 0, bgLast = 0, bgAway = null;
 const bgOn = () => ((store.opts || {}).bg || 'on') !== 'off';
 function bgCan(){ return S.active && S.mode === 'build' && S.speed > 0 && !S.visit && !S.repoHold && !(typeof RG3 !== 'undefined' && RG3 && RG3.open); }
@@ -11461,10 +11462,11 @@ function bgDone(){
   toast(`While you were away: ${d} day${d === 1 ? '' : 's'} played, ${m >= 0 ? '+' : '−'}${fmt(Math.abs(m))}.` + (stop === 'money' ? ' Paused: money went below $0.' : stop === 'days' ? ` Paused after ${BG_DAYS} days away.` : ''), 5200);
   saveGame(); updateHUD();
 }
-setInterval(() => { if (!document.hidden || !bgOn()) return; const now = performance.now(); if (bgLast) bgDebt += (now - bgLast)/1000; bgLast = now; bgDrain(400); }, 1000);
+const bgGap = now => { const g = (now - bgLast)/1000; return bgLast && g > 0 && g < BG_GAP ? g : 0; };   // v151
+setInterval(() => { if (!document.hidden || !bgOn()) return; const now = performance.now(); bgDebt += bgGap(now); bgLast = now; bgDrain(400); }, 1000);
 document.addEventListener('visibilitychange', () => { const now = performance.now();
   if (document.hidden) { bgLast = bgOn() && bgCan() ? now : 0; return; }
-  if (bgLast && bgOn()) bgDebt += (now - bgLast)/1000; bgLast = 0; });
+  if (bgOn()) bgDebt += bgGap(now); bgLast = 0; });
 
 let last = performance.now(), hudT = 0;
 function frame(now){
