@@ -3161,7 +3161,7 @@ function syncGolfers(){
     if (P.cel > 0) { pr.root.position.y += Math.abs(Math.sin(P.cel*11))*.2; }
     if (P.fl && P.fl.sink != null) { const b = cupBall(P.fl); placeBall(pr, b.show, b.x, b.y, b.z); }   // v137: dropping into the cup
     else if (P.fl) { const f = P.fl, t = clamp(f.t/f.T, 0, 1), q = flPos(f, t); placeBall(pr, true, q.x, q.y, f.apex*4*t*(1-t)*.42); }
-    else if (P.rl) { const r = P.rl, u = clamp(r.t/r.T, 0, 1), e = 1 - (1 - u)*(1 - u); placeBall(pr, true, lerp(r.fx, r.tx, e), lerp(r.fy, r.ty, e), 0); }
+    else if (P.rl) { const q = rlPos(P.rl); placeBall(pr, true, q.x, q.y, q.z); }   // v146: with bounces
     else placeBall(pr, P.scores.length <= P.hole, P.bx, P.by, 0);
   } else if (pr) dropPerson('P');
 }
@@ -3940,6 +3940,7 @@ function fullShot(g, px, py, d, lie){
   if (aimPin) roll *= .4;
   x += Math.cos(ang)*roll; y += Math.sin(ang)*roll;
   { const tr = !aimPin ? treeHit(g.bx, g.by, x, y, (.4 + dd*.13)*.42) : null; if (tr) { x = tr.fx; y = tr.fy; g.treeAt = { x:tr.hx, y:tr.hy }; } }   // v145
+  if (at(x, y) === T.PATH) { const a0 = ang + (Math.random() - .5)*1.4, kd = 1.2 + Math.random()*2.6; puffAt(x, y, 'dust'); x += Math.cos(a0)*kd; y += Math.sin(a0)*kd; g.pathKick = true; }   // v147: cart path kick
   return { x, y, len:dd, aimPin, putt:false };
 }
 function land(g){
@@ -3948,6 +3949,7 @@ function land(g){
   const px = h.pin.x+.5, py = h.pin.y+.5;
   if (r.holed) { g.bx = px; g.by = py; return holeOut(g); }
   let x = r.x, y = r.y; const t = at(x,y);
+  if (g.pathKick) { g.pathKick = false; if (Math.random() < .6) say(g, pick(['What a kick off the cart path!', 'Off the path and gone!', 'Cart path bounce!'])); }   // v147
   if (g.treeAt) { puffAt(g.treeAt.x, g.treeAt.y, 'leaf'); if (Math.random() < .6) say(g, pick(['Clipped a tree!', 'Off the branches!', 'Timber!'])); g.treeAt = null; }   // v145
   if ((t === T.FAIR || t === T.FCUT || t === T.ROUGH) && (h.leaf || 0) > 25 && !g.ep) { const lf = h.leaf;   // v141: balls get lost under the leaves
     if (Math.random() < (lf - 25)/100*.35) { g.strokes++; g.sat -= 3; say(g, 'Can’t find my ball in all these leaves!'); } else if (Math.random() < .08) { g.sat -= 1; say(g, Math.random() < .5 ? 'Leaves all over the fairway.' : 'Who’s raking these leaves?'); } }
@@ -5593,23 +5595,38 @@ function playCamStep(){
     _wantL.set(W2(lerp(x, f.tx, .45)), lerp(bh, heightAt(f.tx, f.ty), .5), Z2(lerp(y, f.ty, .45)));
   }
   if (!f && P.rl) {   // follow the ball as it rolls out
-    const r = P.rl, u = clamp(r.t/r.T, 0, 1), e = 1 - (1 - u)*(1 - u), x = lerp(r.fx, r.tx, e), y = lerp(r.fy, r.ty, e), d = Math.hypot(r.tx - r.fx, r.ty - r.fy) || 1, ux = (r.tx - r.fx)/d, uy = (r.ty - r.fy)/d, cx = x - ux*3.2, cy = y - uy*3.2;
+    const r = P.rl, q = rlPos(r), x = q.x, y = q.y, d = Math.hypot(r.tx - r.fx, r.ty - r.fy) || 1, ux = (r.tx - r.fx)/d, uy = (r.ty - r.fy)/d, cx = x - ux*3.2, cy = y - uy*3.2;
     _wantP.set(W2(cx), heightAt(clamp(cx, 0, COLS - .01), clamp(cy, 0, ROWS - .01)) + 1.25, Z2(cy)); _wantL.set(W2(x + ux*1.4), heightAt(x, y), Z2(y + uy*1.4));
   }
   const kk = 1 - Math.exp(-lastDtp*(f || P.rl ? 5 : 8));
   if (!P.camInit) { camPos.copy(_wantP); camLook.copy(_wantL); P.camInit = true; }
   else { camPos.lerp(_wantP, kk); camLook.lerp(_wantL, kk); }
 }
+// v145+: bounces. A ball lands, takes one or two hops (bigger off firm fairways, tiny on greens, none in sand), then rolls out
+function bounceH(f, lt){
+  const k = lt === T.GREEN ? .06 : lt === T.FAIR || lt === T.TEE ? .17*turfRoll() : lt === T.FCUT ? .11*turfRoll() : lt === T.ROUGH ? .05 : lt === T.WASTE ? .03 : 0;
+  return Math.min(.38, (f.apex || 0)*.42*k*(wx().k === 'rain' ? .5 : 1));
+}
+function rlPos(r){
+  const u = clamp(r.t/r.T, 0, 1), H = r.H || 0, b = H > .015 ? .4 : 0; let e, z = 0;
+  if (u < b) { const s = u/b; e = .42*s; if (s < .64) { const q = s/.64; z = H*4*q*(1 - q); } else { const q = (s - .64)/.36; z = H*.3*4*q*(1 - q); }
+    if (r.H2 !== 1 && s >= .64) { r.H2 = 1; puffAt(lerp(r.fx, r.tx, e), lerp(r.fy, r.ty, e), at(lerp(r.fx, r.tx, e), lerp(r.fy, r.ty, e)) === T.GREEN ? 'green' : 'turf'); } }
+  else { const v = b ? (u - b)/(1 - b) : u; e = (b ? .42 : 0) + (b ? .58 : 1)*(1 - (1 - v)*(1 - v)); }
+  return { x:lerp(r.fx, r.tx, e), y:lerp(r.fy, r.ty, e), z };
+}
 function landP(){
   const f = P.fl; P.fl = null;
   if (f.tree) { puffAt(f.tx, f.ty, 'leaf'); toast(f.tree.drop ? '🌳 Hit a tree! It dropped straight down.' : '🌳 Hit a tree! It kicked away.', 2400);   // v145: second, short hop out of the tree
     const d = Math.hypot(f.tree.fx - f.tx, f.tree.fy - f.ty); P.fl = { fx:f.tx, fy:f.ty, tx:f.tree.fx, ty:f.tree.fy, t:0, T:.35 + d*.15, apex: f.tree.drop ? .04 : .3, putting:false, rolled:true, ox:f.ox, oy:f.oy }; return; }
   if (f.rollTo && !f.rolled && P.spin) { P.spin = false; toast('Backspin! It checks and sucks back.', 2000); }
+  if (!f.rolled && !f.putting && !f.holed && at(f.tx, f.ty) === T.PATH) {   // v147: off the cart path: a big, unpredictable kick, mostly forward
+    const a0 = Math.atan2(f.ty - f.fy, f.tx - f.fx) + (Math.random() - .5)*1.4, kd = 1.2 + Math.random()*2.6;
+    f.rollTo = { x:f.tx + Math.cos(a0)*kd, y:f.ty + Math.sin(a0)*kd }; f.kick = true; P.spin = false; toast(pick(['🛞 Off the cart path! Huge kick.', '🛞 Cart path bounce! Where’s it going?', '🛞 Clattered off the path!']), 2400); }
   // it landed: now it rolls out along the ground (unless it came down in the water or out of bounds)
   if (f.rollTo && !f.rolled) { const lt0 = at(f.tx, f.ty);
     if (lt0 >= 0 && lt0 !== T.WATER && lt0 !== T.HOUSE && lt0 !== T.ROCK) {
-      P.lastFl = { ...f, end: performance.now() }; puffAt(f.tx, f.ty, [T.SAND, T.POT, T.GBUNK, T.WASTE].includes(lt0) ? 'sand' : lt0 === T.GREEN ? 'green' : 'turf');
-      const d = Math.hypot(f.rollTo.x - f.tx, f.rollTo.y - f.ty); P.rl = { fx:f.tx, fy:f.ty, tx:f.rollTo.x, ty:f.rollTo.y, t:0, T: .45 + d*.55, f }; return; } }
+      P.lastFl = { ...f, end: performance.now() }; puffAt(f.tx, f.ty, [T.SAND, T.POT, T.GBUNK, T.WASTE].includes(lt0) ? 'sand' : lt0 === T.GREEN ? 'green' : lt0 === T.PATH ? 'dust' : 'turf');
+      const d = Math.hypot(f.rollTo.x - f.tx, f.rollTo.y - f.ty), H = f.kick ? .42 + Math.random()*.15 : bounceH(f, lt0); P.rl = { fx:f.tx, fy:f.ty, tx:f.rollTo.x, ty:f.rollTo.y, t:0, T: .45 + d*.55 + H*1.4, f, H }; return; } }
   if (!f.rolled) P.lastFl = { ...f, end: performance.now() };
   { const lt = at(f.tx, f.ty); if (!f.rolled && !f.holed && !f.putting && lt !== T.WATER && lt >= 0) puffAt(f.tx, f.ty, [T.SAND, T.POT, T.GBUNK, T.WASTE].includes(lt) ? 'sand' : lt === T.GREEN ? 'green' : 'turf'); } const p = pinOf(), h = S.holes[P.hole];
   if (f.holed) { P.bx = p.x; P.by = p.y; return holeOutP(); }
