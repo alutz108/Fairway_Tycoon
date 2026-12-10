@@ -82,6 +82,7 @@ body.playmode .holebar{display:none}
 .undoBox{position:absolute;left:10px;bottom:10px;display:flex;gap:6px}
 .undoBox button{width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.92);color:#17301f;font-size:1.3rem;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .undoBox button:disabled{opacity:.45}
+.undoBox #panBtn{width:auto;padding:0 14px;font-size:.9rem;font-weight:800;white-space:nowrap}.undoBox #panBtn.on{background:var(--g-gold,#f2bd44);color:#17301f}
 .dock{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 .dock.three{grid-template-columns:repeat(3,1fr)}
 .dock.six{grid-template-columns:repeat(6,1fr);gap:5px}.dock.six .dockbtn{font-size:.68rem;padding:6px 1px}
@@ -966,7 +967,7 @@ button.mline{cursor:pointer}
       <div class="group" id="speed" aria-label="Game speed"><button data-s="0" aria-label="Pause"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-pause"/></svg></button><button data-s="1" aria-label="Play"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-play"/></svg></button><button data-s="3" aria-label="Fast, 3 times speed"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-fast"/></svg></button></div>
     </div>
   </header>
-  <main id="stage"><canvas id="gl" aria-hidden="true"></canvas><canvas id="map" aria-label="Golf course map"></canvas><div class="zoom"><button id="qSave" aria-label="Save now"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-save"/></svg></button><button id="zIn" aria-label="Zoom in"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-plus"/></svg></button><button id="zOut" aria-label="Zoom out"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-minus"/></svg></button><button id="rotL" aria-label="Rotate left"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-rotL"/></svg></button><button id="rotR" aria-label="Rotate right"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-rotR"/></svg></button><button id="zFit" class="fit" aria-label="Show whole course"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-fit"/></svg></button></div><div class="undoBox hidden" id="undoBox"><button id="undoBtn" aria-label="Undo, refunds the cost"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-undo"/></svg></button><button id="redoBtn" aria-label="Redo"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-redo"/></svg></button></div><div id="playUI" class="hidden">
+  <main id="stage"><canvas id="gl" aria-hidden="true"></canvas><canvas id="map" aria-label="Golf course map"></canvas><div class="zoom"><button id="qSave" aria-label="Save now"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-save"/></svg></button><button id="zIn" aria-label="Zoom in"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-plus"/></svg></button><button id="zOut" aria-label="Zoom out"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-minus"/></svg></button><button id="rotL" aria-label="Rotate left"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-rotL"/></svg></button><button id="rotR" aria-label="Rotate right"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-rotR"/></svg></button><button id="zFit" class="fit" aria-label="Show whole course"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-fit"/></svg></button></div><div class="undoBox hidden" id="undoBox"><button id="undoBtn" aria-label="Undo, refunds the cost"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-undo"/></svg></button><button id="redoBtn" aria-label="Redo"><svg class="gi" viewBox="0 0 48 48" aria-hidden="true"><use href="#gi-redo"/></svg></button><button id="panBtn" class="hidden">✋ Move map</button></div><div id="playUI" class="hidden">
   <button id="liveScore" class="livescore" aria-label="Open scoreboard"></button>
   <div id="smeter" class="smeter" aria-hidden="true"><div class="sm-pow"><i class="sm-over"></i><i class="sm-full"></i><b id="smFill"></b><i id="smTarget" class="sm-target"></i><i id="smLastPow" class="sm-last hidden"></i></div><span id="smYds" class="sm-yds"></span></div>
   <div id="smAccRow" class="sm-accwrap hidden" aria-hidden="true"><div class="sm-acc"><i id="smGood" class="sm-good"></i><i id="smGreat" class="sm-great"></i><i id="smPerf" class="sm-perf"></i><span id="smNeedle" class="hidden"></span><i id="smLastAcc" class="sm-lastacc hidden"></i></div></div>
@@ -1023,9 +1024,7 @@ button.mline{cursor:pointer}
 </div></div>
 
 <div id="broke" class="overlay hidden"><div class="card">
-  <h2>Out of money</h2>
-  <p>You’re more than $2,000 in the red, so the bank has taken this course. If you own other courses, they’re safe. Try fewer, better holes and watch your upkeep.</p>
-  <div class="btns"><button class="btn" id="brokeRetry">Start this course over</button><button class="btn alt" id="brokeLevels">All courses</button></div>
+  <h2 id="brokeT">The bank</h2><div id="brokeB"></div>
 </div></div>
 
 <div id="holeDone" class="overlay hidden"><div class="card"><h2 id="hdTitle"></h2><p id="hdText"></p><div class="btns" id="hdBtns"></div></div></div>
@@ -1221,10 +1220,11 @@ const TOOLS = {
   lower:   { name:'Lower',   cost:40,  elev:-1, icon:'🔻' },
   smooth:  { name:'Smooth',  cost:20,  elev:'smooth', icon:'〰️' },
   level:   { name:'Level',   cost:30,  elev:'level', icon:'➖' },
-  clear:   { name:'Clear',   cost:10,  paint:T.ROUGH, sw:'#5d9a45' }
+  clear:   { name:'Clear',   cost:10,  paint:T.ROUGH, sw:'#5d9a45' },
+  grass:   { name:'Grass',   cost:10,  paint:T.ROUGH, sw:'#6fb04a' }   // v138: plain grass; fills in water
 };
 const UPKEEP = { [T.FAIR]:1, [T.GREEN]:3, [T.SAND]:.5, [T.TEE]:1, [T.FLOWERS]:1, [T.PATH]:.2, [T.POT]:.8, [T.GBUNK]:.7, [T.WASTE]:.2, [T.FCUT]:.6, [T.DEEP]:.1, [T.SHRUB]:.3 };
-const ALL_TOOLS = ['hole','dogleg','fairway','green','sand','pot','gbunk','waste','fcut','deep','fescue','path','bridge','trees','flowers','water','raise','lower','smooth','level','clear'];
+const ALL_TOOLS = ['hole','dogleg','fairway','green','sand','pot','gbunk','waste','fcut','deep','fescue','path','bridge','trees','flowers','water','raise','lower','smooth','level','clear','grass'];
 const NATIVE_STYLE = {
   desert:    { rim:'#c79f6e', fill:'#dcbb8c', tuft:'#8a7a4a', name:'desert', dots:true },
   sandhills: { rim:'#d3bf8c', fill:'#e8d8aa', tuft:'#9a8f52', name:'waste area' },
@@ -1556,9 +1556,9 @@ for (const k of Object.keys(store.saves)) { try { migrateSave(+k, store.saves[k]
 ensureEmpire();
 function saveStore(fromCloud){ if (!fromCloud) store.savedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(store)); } catch(e){} if (!fromCloud) cloudQueue(); }
 function saveGame(){
-  if (S.visit || S.visitGhost) return;   // never save someone else's course over your own
+  if (S.visit || S.visitGhost || S.repoHold) return;   // v138: never overwrite a course the bank is holding   // never save someone else's course over your own
   store.saves[S.level] = { species:Array.from(TS), grid:Array.from(G), elev:Array.from(E), bridges:Array.from(BR), facilities:S.facilities, holes:S.holes.map(h => ({ tee:h.tee, pin:h.pin, bend:h.bend || null, plays:h.plays, strokes:h.strokes, gshape:h.gshape || null, grot:h.grot ?? null, stadium:!!h.stadium, contour:h.contour || 'flat', island:!!h.island, teeWear:Math.round(h.teeWear || 0), fwWear:Math.round(h.fwWear || 0), ...(h.c === 'B' ? { c:'B' } : {}) })),
-    money:S.money, earned:S.earned, day:S.day, fee:S.fee, feeWE:S.feeWE, feeTW:S.feeTW, turned:S.turned || 0, recent:S.recent, won:S.won,
+    money:S.money, brokeDays:S.brokeDays || 0, earned:S.earned, day:S.day, fee:S.fee, feeWE:S.feeWE, feeTW:S.feeTW, turned:S.turned || 0, recent:S.recent, won:S.won,
     members:S.members, cnames:S.cnames || {}, mid:S.mid, dues:S.dues, prestige:S.prestige, eventLast:S.eventLast, history:S.history, clubName:S.clubName, trophy:S.trophy, clubTheme:S.clubTheme || null, matchLog:S.matchLog, matchId:S.matchId, records:S.records, typeSat:S.typeSat, pro:S.pro, offers:S.offers, event: S.event ? JSON.parse(JSON.stringify(S.event)) : null, offerId:S.offerId, books:S.books, lastBooks:S.lastBooks, coins:S.coins, socialDay:S.socialDay ?? null, regulars:S.regulars || [], lessonsLeft:S.lessonsLeft, staff:S.staff, staffId:S.staffId, cond:S.cond, water:S.water, fert:S.fert, gear:S.gear, houseLv:S.houseLv || 1, daily:S.daily || [], month:S.month || {}, report:S.report || null, conf:S.conf || null, awards:S.awards || [], awardBoost:S.awardBoost || 0, awardHit:S.awardHit || 0, bevLv:S.bevLv || 1, bridgeSpans:S.bridges || [], shopPrices:S.shopPrices || {}, shopSold:S.shopSold || {}, pinDaily:!!S.pinDaily, pinV2:true, house:S.house, fb:S.fb, reviews:S.reviews, cupLast:S.cupLast, parcels:S.parcels || [], land:S.land || null, diff:S.diff || 'standard', news:(S.news || []).slice(0, 40), weather:S.weather, forecast:S.forecast, loan:S.loan, stars:S.course.stars, value:propertyValue() };
   saveStore();
 }
@@ -1713,15 +1713,16 @@ const LV_FX = {
 let facSel = -1;
 function openFacEd(fi){
   const f = S.facilities[fi]; if (!f) return; const F = FACS[f.type];
-  if (F.kind === 'scenery') { if (!canTurn(f)) return toast(`${F.icon} ${F.name}: it turns to face the nearest green by itself.`); facSel = fi; $('facEdTitle').textContent = `${F.icon} ${F.name}`; $('facEdBody').innerHTML = `<p class="small muted">${F.blurb}</p><div class="btns"><button class="btn alt" data-frot="1">↻ Turn it</button></div>`; $('facEd').classList.remove('hidden'); return; }
+  if (F.kind === 'scenery') { facSel = fi; $('facEdTitle').textContent = `${F.icon} ${F.name}`; $('facEdBody').innerHTML = `<p class="small muted">${F.blurb}</p><div class="btns">${canTurn(f) ? '<button class="btn alt" data-frot="1">↻ Turn it</button>' : ''}<button class="btn alt" data-fmove="1">✥ Move it</button></div>`; $('facEd').classList.remove('hidden'); return; }
   facSel = fi; const lv = facLvOf(f), cost = upCost(f);
   $('facEdTitle').textContent = `${F.icon} ${F.name}, level ${lv}`;
-  $('facEdBody').innerHTML = (canTurn(f) ? `<div class="btns" style="margin:0 0 8px"><button class="btn alt sm" data-frot="1">↻ Turn it</button><span class="small muted" style="align-self:center">Golfers use the front door.</span></div>` : '') + `<div class="moods"><div class="spread" style="margin:0"><span>Earnings and effects</span><b>×${FAC_EARN[lv-1]}</b></div><div class="spread" style="margin:0"><span>Upkeep a day</span><b>${fmt(F.upkeep*FAC_UPK[lv-1])}</b></div></div>` +
+  $('facEdBody').innerHTML = `<div class="btns" style="margin:0 0 8px">${canTurn(f) ? '<button class="btn alt sm" data-frot="1">↻ Turn it</button>' : ''}<button class="btn alt sm" data-fmove="1">✥ Move it</button><span class="small muted" style="align-self:center">Moving is free.</span></div>` + `<div class="moods"><div class="spread" style="margin:0"><span>Earnings and effects</span><b>×${FAC_EARN[lv-1]}</b></div><div class="spread" style="margin:0"><span>Upkeep a day</span><b>${fmt(F.upkeep*FAC_UPK[lv-1])}</b></div></div>` +
     (lv < FAC_MAX ? `<h3 class="sec">Level ${lv+1}${lv + 1 >= 4 ? (lv + 1 === 5 ? ' · Signature' : ' · Premium') : ''}</h3><p class="small">${lv + 1 >= 4 ? (lv + 1 === 5 ? 'The best in the region: golden signage, flower beds and VIP service. The biggest earnings boost.' : 'Premium finishes, flags and lighting. Earnings and effects take another big step up.') : LV_FX[f.type] || ''}</p>${UPG_TXT[f.type] ? `<p class="small"><b>New look:</b> ${UPG_TXT[f.type][lv - 1]}</p>` : ''}<p class="small muted">Earnings and effects ×${FAC_EARN[lv]}, upkeep ${fmt(F.upkeep*FAC_UPK[lv])} a day.</p><div class="btns"><button class="btn" data-fu="1" ${S.money < cost ? 'disabled' : ''}>Upgrade for ${fmt(cost)}</button></div>`
       : `<p class="small" style="color:var(--brand);font-weight:700;margin-top:10px">Fully upgraded ✓</p>`) + (f.type === 'proshop' ? shopPricingHtml() : '');
   $('facEd').classList.remove('hidden');
 }
 $('facEdBody').addEventListener('click', e => {
+  if (e.target.closest('[data-fmove]')) { startFacMove(facSel); return; }   // v138
   if (e.target.closest('[data-hu]')) { upgradeHouse(); return; }
   const fr = e.target.closest('[data-frot]'); if (fr) { const f = S.facilities[facSel]; if (f) { f.rot = ((f.rot || 0) + (turnSteps(f) === 2 ? 2 : 1)) % 4; buildProps(); saveGame(); toast(`${FACS[f.type].icon} Turned.`, 1200); } return; }
   const sp = e.target.closest('[data-sp],[data-spfair]');
@@ -1734,6 +1735,40 @@ $('facEdBody').addEventListener('click', e => {
   toast(`${FACS[f.type].icon} ${FACS[f.type].name} upgraded to level ${f.lv}!`, 3000); openFacEd(facSel); updateHUD(); if (S.tray === 'upg') buildTools();
 });
 $('facEdClose').addEventListener('click', () => { $('facEd').classList.add('hidden'); facSel = -1; });
+// v138: move a building. Tap Move it, tap a new spot (green = fits), then Place here. Free; it keeps its level and upgrades.
+let FMOVE = -1, FMOVE_AT = null;
+function fmCheck(f, x0, y0){
+  const F = FACS[f.type];
+  for (let dy=0; dy<F.h; dy++) for (let dx=0; dx<F.w; dx++) {
+    const tx = x0 + dx, ty = y0 + dy, t = tile(tx, ty), mine = tx >= f.x && tx < f.x + F.w && ty >= f.y && ty < f.y + F.h;
+    if (t < 0) return 'It doesn’t fit there.'; if (!ownedAt(tx, ty)) return 'You don’t own that land yet.';
+    if (!mine && (t === T.WATER || t === T.HOUSE || t === T.TEE || t === T.GREEN || t === T.ROCK)) return `The ${F.name} needs a clear ${F.w}×${F.h} spot away from water, tees, greens and buildings.`;
+    if (S.holes.some(h => (h.tee.x === tx && h.tee.y === ty) || (h.pin.x === tx && h.pin.y === ty))) return 'That’s on a tee or a pin.';
+  }
+  return '';
+}
+function startFacMove(fi){
+  if (S.event) return toast('The course is locked while an event is on'); const f = S.facilities[fi]; if (!f) return;
+  $('facEd').classList.add('hidden'); facSel = -1; FMOVE = fi; FMOVE_AT = null; S.tray = null; S.tool = 'move'; buildTools(); updateHoleBar();
+}
+function facMoveTap(x, y){
+  const f = S.facilities[FMOVE]; if (!f) { FMOVE = -1; return updateHoleBar(); }
+  const F = FACS[f.type], x0 = x - Math.floor((F.w - 1)/2), y0 = y - Math.floor((F.h - 1)/2); FMOVE_AT = { x0, y0, err: fmCheck(f, x0, y0) }; updateHoleBar();
+}
+function facMoveDo(){
+  const f = S.facilities[FMOVE], at = FMOVE_AT; if (!f || !at || at.err) return; const F = FACS[f.type];
+  checkpoint(); const nw = new Set(); for (let dy=0; dy<F.h; dy++) for (let dx=0; dx<F.w; dx++) nw.add((at.x0 + dx) + ',' + (at.y0 + dy));
+  for (let dy=0; dy<F.h; dy++) for (let dx=0; dx<F.w; dx++) { const tx = f.x + dx, ty = f.y + dy; if (!nw.has(tx + ',' + ty)) setTile(tx, ty, T.ROUGH); }
+  const tiles = [...nw].map(k => k.split(',').map(Number)), avg = Math.round(tiles.reduce((a, [tx, ty]) => a + E[ty*COLS + tx], 0)/tiles.length);
+  for (const [tx, ty] of tiles) { setTile(tx, ty, T.HOUSE); E[ty*COLS + tx] = avg; BR[ty*COLS + tx] = 0; }
+  f.x = at.x0; f.y = at.y0; f.rot = autoRot(f);
+  for (const g of S.golfers) { if (g.detour && g.detour.f === f) g.detour = { ...facFront(f), f }; if (g.homeF === f) g.home = { ...facFront(f), f }; }
+  FMOVE = -1; FMOVE_AT = null; markBuilt(f); terrainDirty = true; recompute(); saveGame(); updateHoleBar(); updateHint(); toast(`${F.icon} ${F.name} moved.`);
+}
+function rectWorld(x, y, w, h){
+  const pts = [], N = 4; for (let i=0; i<=N*w; i++) pts.push([x + i/N, y]); for (let i=1; i<=N*h; i++) pts.push([x + w, y + i/N]); for (let i=1; i<=N*w; i++) pts.push([x + w - i/N, y + h]); for (let i=1; i<N*h; i++) pts.push([x, y + h - i/N]);
+  ctx.beginPath(); pts.forEach(([px, py], k) => { const p = proj(px, py, heightAt(px, py) + .04); if (k) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); }); ctx.closePath();
+}
 function facTapUpgrade(x, y){ const fi = FO[y*COLS+x]; if (fi >= 0 && S.facilities[fi]) openFacEd(fi); else toast('Tap one of your facilities to upgrade it.'); }
 
 // ---------- hole analysis ----------
@@ -1887,6 +1922,8 @@ function buildMask(){
   // v134: a lone tile (or a thin stroke) blurs below the cut line and vanished; keep a rounded core on every built tile so it always shows
   for (let y = 0; y < MKH; y++) { const iy = y % MSK, ey = iy === 0 || iy === MSK - 1; for (let x = 0; x < MKW; x++) { const k = y*MKW + x, ix = x % MSK, ex = ix === 0 || ix === MSK - 1, core = ex && ey ? .47 : ex || ey ? .64 : .86;
     for (let c = 0; c < 7; c++) if (ORIG[c][k] > 0 && ALLM[c][k] < core) ALLM[c][k] = core; } }
+  // v138: land tiles never sit under the water: cap the blurred water mask inside every non-water tile (a filled-in tile becomes a little island)
+  for (let y = 0; y < MKH; y++) { const iy = y % MSK, ey = iy === 0 || iy === MSK - 1; for (let x = 0; x < MKW; x++) { const k = y*MKW + x; if (ORIG[3][k] > 0) continue; const ix = x % MSK, ex = ix === 0 || ix === MSK - 1, cap = ex && ey ? .62 : ex || ey ? .46 : .3; if (MK_W[k] > cap) MK_W[k] = cap; } }
   for (let k = 0; k < MKW*MKH; k++) { const o = k*4; MASK2_DATA[o] = MK_W[k]*255; MASK2_DATA[o + 1] = MK_P[k]*255; MASK2_DATA[o + 2] = MK_X[k]*255; MASK2_DATA[o + 3] = MK_F[k]*255; }
   mask2Tex.needsUpdate = true;
   for (let k = 0; k < MKW*MKH; k++) { const o = k*4; MASK_DATA[o] = A[k]*255; MASK_DATA[o + 1] = B[k]*255; MASK_DATA[o + 2] = C[k]*255; MASK_DATA[o + 3] = 255; }
@@ -2033,6 +2070,13 @@ function stepPlayLook(){
 }
 // trees sway in the wind
 const SWAY = { time:{ value:0 }, amp:{ value:.06 } }, SWAYM = new Map();
+// v138: a palm frond: a long arched leaf with a folded midrib, drawn on both sides
+GEO.frond = (() => { const N = 10, P = [], I = [];
+  for (let side = 0; side < 2; side++) { const o = P.length/3;
+    for (let i = 0; i <= N; i++) { const t = i/N, y = .32*t - .8*t*t, w = .15*Math.pow(Math.sin(Math.PI*Math.min(1, t*1.04)), .65) + .004, f = w*.5; P.push(t, y - f, -w, t, y, 0, t, y - f, w); }
+    for (let i = 0; i < N; i++) { const L0 = o + i*3, M0 = L0 + 1, R0 = L0 + 2, L1 = L0 + 3, M1 = L0 + 4, R1 = L0 + 5;
+      if (side) I.push(L0, M0, L1, M0, M1, L1, M0, R0, M1, R0, R1, M1); else I.push(L0, L1, M0, M0, L1, M1, M0, M1, R0, R0, M1, R1); } }
+  const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; })();
 function swayMat(c, flat){
   const k = c + (flat ? 'f' : ''); if (SWAYM.has(k)) return SWAYM.get(k);
   const m = new TH.MeshToonMaterial({ color:c, gradientMap:TOON_GRAD });
@@ -2215,29 +2259,47 @@ const FOREST = [
   { birch:.45, pine:.45, round:.1 }             // Heathland Commons
 ];
 function pickStyle(mix, h){ let acc = 0; const keys = Object.keys(mix), tot = keys.reduce((a,k) => a + mix[k], 0); for (const k of keys) { acc += mix[k]/tot; if (h <= acc) return k; } return keys[keys.length-1]; }
-const CROWN = (a, b, c, y = .7, r = .3) => [ { g:'ico1', cols:a, p:[0,y,0], s:[r,r*.9,r] }, { g:'ico1', cols:b, p:[r*.62,y - r*.32,r*.22], s:[r*.64,r*.58,r*.64] },
-  { g:'ico1', cols:c, p:[-r*.38,y + r*.5,-r*.18], s:[r*.6,r*.56,r*.6] }, { g:'ico1', cols:b, p:[-r*.55,y - r*.22,r*.38], s:[r*.56,r*.5,r*.56] } ];   // v128
-const TIERS3 = (cols, w, y0 = .3) => [0, 1, 2, 3].map(i => ({ g:'cone', cols, p:[0, y0 + i*.2, 0], s:[w*(1 - i*.22), .36 - i*.03, w*(1 - i*.22)] }));
+const CROWN = (a, b, c, y = .7, r = .3) => [   // v139: forked branches and an uneven crown of 7 clumps: darker below, lighter on top
+  { g:'trunk', c:'#5a3e2b', p:[r*.24, y - r*.62, 0], s:[.022, r*.95, .022], r:[0, 0, -.7] }, { g:'trunk', c:'#5a3e2b', p:[-r*.2, y - r*.58, r*.12], s:[.02, r*.85, .02], r:[.35, 0, .62] },
+  { g:'ico1', cols:a, p:[0, y + r*.12, 0], s:[r*.92, r*.8, r*.92] },
+  { g:'ico1', cols:b, p:[r*.7, y - r*.22, r*.22], s:[r*.6, r*.52, r*.6] }, { g:'ico1', cols:b, p:[-r*.66, y - r*.16, -r*.28], s:[r*.6, r*.52, r*.6] },
+  { g:'ico1', cols:b, p:[-r*.2, y - r*.38, r*.62], s:[r*.52, r*.44, r*.52] }, { g:'ico1', cols:a, p:[r*.12, y - r*.32, -r*.64], s:[r*.54, r*.46, r*.54] },
+  { g:'ico1', cols:c, p:[-r*.32, y + r*.6, r*.18], s:[r*.56, r*.48, r*.56] }, { g:'ico1', cols:c, p:[r*.36, y + r*.52, -r*.22], s:[r*.5, r*.44, r*.5] } ];
+const TIERS3 = (cols, w, y0 = .3) => [0, 1, 2, 3, 4].map(i => ({ g:'cone8', cols, p:[(i % 2 ? .012 : -.01), y0 + i*.15, (i % 3 - 1)*.01], s:[w*(1.04 - i*.17), .3 - i*.02, w*(1.04 - i*.17)], r:[0, i*.55, 0] }))
+  .concat([{ g:'cone8', cols, p:[0, y0 + .79, 0], s:[w*.14, .2, w*.14] }]);   // v139: 5 staggered layers and a spire
+const PALM = (() => { const P = []; let x = 0, y = 0;   // v138: curved, ringed trunk; arched drooping fronds; coconuts
+  [.04, .09, .15, .22, .28].forEach((a, i) => { const L = .2, dx = Math.sin(a)*L, dy = Math.cos(a)*L, r = .042 - i*.004; P.push({ g:'trunk', c: i % 2 ? '#8f7150' : '#7c5f40', p:[x + dx/2, y + dy/2, 0], s:[r, L*1.06, r], r:[0, 0, -a] }); x += dx; y += dy; });
+  for (let k = 0; k < 10; k++) P.push({ g:'frond', cols:['#2f8a3e', '#3a9a46', '#2a7d38', '#46a64e'], p:[x, y, 0], s:[.46 - (k % 3)*.05, .46, .4], r:[0, k/10*Math.PI*2 + (k % 2)*.25, k % 2 ? -.28 : .12] });
+  P.push({ g:'ico0', c:'#6b4a2f', p:[x + .025, y - .035, .02], s:[.032, .032, .032] }, { g:'ico0', c:'#5e3f27', p:[x - .025, y - .04, -.012], s:[.03, .03, .03] }, { g:'ico0', c:'#7a5634', p:[x, y - .04, -.03], s:[.028, .028, .028] });
+  return P; })();
 const STYLE = {
   round: [ { g:'trunk', c:'#6e4b31', p:[0,.25,0], s:[.055,.5,.055] }, ...CROWN(['#4f9a3a','#58a640','#4a8f37'], ['#437f31','#3d7a2f'], ['#6cb64b','#79c052']) ],
   pine: [ { g:'trunk', c:'#6b4a2f', p:[0,.14,0], s:[.05,.28,.05] }, ...TIERS3(['#24603a','#2a6b40','#21583a'], .36) ],
-  willow: [ { g:'trunk', c:'#6b4a2f', p:[0,.2,0], s:[.06,.4,.06] }, { g:'ico1', cols:['#9cc24c','#8cb443','#a6c95a'], p:[0,.58,0], s:[.36,.32,.36], flat:true }, { g:'cone', c:'#86ad3f', p:[0,.36,0], s:[.42,.42,.42], r:[Math.PI,0,0], flat:true } ],
+  willow: [ { g:'trunk', c:'#5f432d', p:[0,.21,0], s:[.06,.42,.06] }, { g:'trunk', c:'#5f432d', p:[.08,.46,0], s:[.024,.2,.024], r:[0,0,-.8] }, { g:'trunk', c:'#5f432d', p:[-.07,.47,.03], s:[.022,.2,.022], r:[.3,0,.8] },
+    { g:'ico1', cols:['#9cc24c','#a6c95a','#8cb443'], p:[0,.6,0], s:[.3,.2,.3] }, { g:'ico1', cols:['#b2d26a','#a9cc5e'], p:[-.05,.7,.04], s:[.18,.12,.18] },
+    ...[0,1,2,3,4,5,6,7,8].map(k => { const a = k/9*Math.PI*2; return { g:'ico1', cols:k % 2 ? ['#8cb443','#86ad3f'] : ['#9cc24c','#a3c552'], p:[Math.cos(a)*.25, .42 + (k % 3)*.03, Math.sin(a)*.25], s:[.075, .24 - (k % 3)*.03, .075] }; }) ],   // v140: weeping curtain
   blossom: [ { g:'trunk', c:'#6a4a30', p:[0,.22,0], s:[.05,.44,.05] }, ...CROWN(['#f29ac2','#f5b0cf'], ['#e47aab','#de6f9f'], ['#fad2e4','#fbdcea'], .64, .27) ],
   autumn: [ { g:'trunk', c:'#6a4a30', p:[0,.25,0], s:[.055,.5,.055] }, ...CROWN(['#e3a23a','#eab84a','#d98b33'], ['#c9702e','#cf7a35'], ['#f0c95c','#f3d36e']) ],
-  cypress: [ { g:'trunk', c:'#6a4a30', p:[0,.1,0], s:[.045,.2,.045] }, { g:'ico1', cols:['#3e8a44','#367d3e'], p:[0,.36,0], s:[.2,.24,.2] }, { g:'ico1', cols:['#46964a','#3f8a44'], p:[0,.66,0], s:[.17,.26,.17] }, { g:'ico1', cols:['#56a752','#4c9a4b'], p:[0,.94,0], s:[.12,.2,.12] } ],
-  palm: [ { g:'trunk', c:'#8a6a46', p:[0,.45,0], s:[.04,.9,.04], r:[0,0,.12] }, { g:'cone', cols:['#2f8a3e','#36964a'], p:[.06,.88,0], s:[.42,.16,.42], r:[Math.PI,0,0], flat:true }, { g:'ico0', c:'#6b4a2f', p:[.06,.9,0], s:[.06,.06,.06] } ],
-  longleaf: [ { g:'trunk', c:'#7a5636', p:[0,.5,0], s:[.035,1,.035] }, { g:'ico1', c:'#2f6b34', p:[0,1.02,0], s:[.2,.16,.2], flat:true }, { g:'ico0', c:'#3a7d3e', p:[.1,.95,.05], s:[.12,.1,.12], flat:true } ],
-  cactus: [ { g:'cyl', c:'#4f8a4a', p:[0,.3,0], s:[.07,.6,.07] }, { g:'sphere', c:'#4f8a4a', p:[0,.6,0], s:[.07,.07,.07] },
-    { g:'cyl', c:'#4f8a4a', p:[-.13,.38,0], s:[.05,.22,.05] }, { g:'cyl', c:'#4f8a4a', p:[-.07,.28,0], s:[.045,.14,.045], r:[0,0,Math.PI/2] },
-    { g:'cyl', c:'#4f8a4a', p:[.12,.45,0], s:[.05,.18,.05] }, { g:'cyl', c:'#4f8a4a', p:[.06,.37,0], s:[.045,.12,.045], r:[0,0,Math.PI/2] } ],
+  cypress: [ { g:'trunk', c:'#6a4a30', p:[0,.1,0], s:[.045,.2,.045] }, ...[[.3,.2,.25],[.5,.19,.24],[.7,.16,.22],[.88,.12,.2],[1.04,.075,.16]].map(([y, w, h], i) => ({ g:'ico1', cols: i < 2 ? ['#2f7a3a','#357f3e'] : i < 4 ? ['#3e8a44','#46924a'] : ['#52a050','#5aa856'], p:[(i % 2 ? .015 : -.012), y, (i % 2 ? -.01 : .012)], s:[w, h, w*.92] })) ],   // v140: tall flame
+  palm: PALM,
+  longleaf: [ ...[.03, .06, .1, .14].map((a, i) => ({ g:'trunk', c: i % 2 ? '#80593a' : '#73502f', p:[Math.sin(a)*.25*(i + .5), .13 + i*.25, 0], s:[.036 - i*.004, .27, .036 - i*.004], r:[0, 0, -a] })),
+    { g:'trunk', c:'#73502f', p:[.16,.95,0], s:[.014,.18,.014], r:[0,0,-1] }, { g:'trunk', c:'#73502f', p:[.0,.95,.05], s:[.014,.16,.014], r:[.9,0,.6] },
+    { g:'ico1', cols:['#2f6b34','#357a3a'], p:[.1,1.04,0], s:[.15,.1,.15] }, { g:'ico1', cols:['#3a7d3e','#2f6b34'], p:[.24,.98,.03], s:[.1,.08,.1] }, { g:'ico1', cols:['#357a3a','#2a6230'], p:[-.03,1.0,.12], s:[.1,.08,.1] }, { g:'ico1', cols:['#44884a','#3a7d3e'], p:[.12,1.12,-.04], s:[.08,.06,.08] } ],   // v140: tall bare trunk, tufted top
+  cactus: [ { g:'cyl', cols:['#4f8a4a','#558f4e'], p:[0,.32,0], s:[.075,.64,.075] }, { g:'sphere', cols:['#4f8a4a','#558f4e'], p:[0,.64,0], s:[.075,.06,.075] },   // v140: saguaro with bent arms
+    { g:'cyl', c:'#4c8547', p:[-.1,.3,0], s:[.045,.09,.045], r:[0,0,Math.PI/2] }, { g:'cyl', c:'#4c8547', p:[-.15,.42,0], s:[.045,.26,.045] }, { g:'sphere', c:'#4c8547', p:[-.15,.55,0], s:[.045,.04,.045] },
+    { g:'cyl', c:'#4c8547', p:[.1,.42,0], s:[.042,.08,.042], r:[0,0,Math.PI/2] }, { g:'cyl', c:'#4c8547', p:[.14,.5,0], s:[.042,.18,.042] }, { g:'sphere', c:'#4c8547', p:[.14,.59,0], s:[.042,.035,.042] } ],
   fir: [ { g:'trunk', c:'#5a3e28', p:[0,.12,0], s:[.045,.24,.045] }, ...TIERS3(['#1d4d33','#215838','#1a4630'], .3, .28) ],
   maple: [ { g:'trunk', c:'#5e4030', p:[0,.25,0], s:[.055,.5,.055] }, ...CROWN(['#d9472f','#e25a2c','#cf3d30'], ['#b8362c','#c2402e'], ['#ee7d35','#f28c3a']) ],
-  birch: [ { g:'trunk', c:'#ece8e0', p:[0,.36,0], s:[.035,.72,.035] }, ...CROWN(['#9ccf5a','#a8d564'], ['#86bb4a','#8fc350'], ['#b8de74','#c0e27c'], .86, .21) ],
-  swamp: [ { g:'cone', c:'#6a5240', p:[0,.08,0], s:[.12,.16,.12] }, { g:'trunk', c:'#6a5240', p:[0,.4,0], s:[.045,.8,.045] }, { g:'ico1', cols:['#5d7a3a','#4f6d32','#6b8a44'], p:[0,.86,0], s:[.36,.12,.36], flat:true }, { g:'cone', c:'#a9ad9a', p:[.12,.66,.05], s:[.05,.26,.05], r:[Math.PI,0,0] }, { g:'cone', c:'#9ea28f', p:[-.1,.68,-.06], s:[.045,.22,.045], r:[Math.PI,0,0] } ],
+  birch: [ { g:'trunk', c:'#ece8e0', p:[0,.36,0], s:[.035,.72,.035] }, { g:'box', c:'#3a3633', p:[0,.2,.028], s:[.035,.012,.012] }, { g:'box', c:'#3a3633', p:[.02,.38,-.024], s:[.03,.01,.012] }, { g:'box', c:'#3a3633', p:[-.016,.55,.02], s:[.026,.01,.012] }, ...CROWN(['#9ccf5a','#a8d564'], ['#86bb4a','#8fc350'], ['#b8de74','#c0e27c'], .86, .21) ],
+  swamp: [ { g:'cone8', c:'#6a5240', p:[0,.09,0], s:[.15,.18,.15] }, { g:'trunk', c:'#6a5240', p:[0,.42,0], s:[.05,.8,.05] }, { g:'trunk', c:'#6a5240', p:[.1,.74,0], s:[.016,.2,.016], r:[0,0,-1] }, { g:'trunk', c:'#6a5240', p:[-.08,.8,.04], s:[.016,.18,.016], r:[.4,0,1] },   // v140: flared bald cypress, layered flat crown, Spanish moss
+    { g:'ico1', cols:['#5d7a3a','#4f6d32','#6b8a44'], p:[.04,.82,0], s:[.34,.1,.3] }, { g:'ico1', cols:['#6b8a44','#5d7a3a'], p:[-.03,.94,.03], s:[.24,.08,.22] }, { g:'ico1', cols:['#738f4a','#6b8a44'], p:[.02,1.03,-.02], s:[.13,.06,.12] },
+    { g:'cone', c:'#a9ad9a', p:[.16,.66,.05], s:[.04,.24,.04], r:[Math.PI,0,0] }, { g:'cone', c:'#9ea28f', p:[-.14,.7,-.06], s:[.035,.2,.035], r:[Math.PI,0,0] }, { g:'cone', c:'#b3b6a4', p:[.02,.68,.17], s:[.03,.18,.03], r:[Math.PI,0,0] } ],
   jungle: [ { g:'trunk', c:'#5a4632', p:[0,.32,0], s:[.06,.64,.06] }, ...CROWN(['#1f7a3a','#26883f'], ['#196b32','#1c7034'], ['#2f9a48','#35a24d'], .86, .4) ],
-  lavarock: [ { g:'dode', cols:['#2f2b2c','#3a3435','#262223'], p:[0,.07,0], s:[.24,.14,.22], flat:true } ],
-  bush: [ { g:'blob', c:'#4fae3a', p:[0,.09,0], s:[.18,.12,.18] } ],
-  rock: [ { g:'dode', cols:['#8d877d','#7d776d','#9a958c'], p:[0,.08,0], s:[.22,.16,.2], flat:true } ]
+  lavarock: [ { g:'dode', cols:['#2f2b2c','#3a3435','#262223'], p:[0,.07,0], s:[.24,.14,.22], flat:true }, { g:'dode', cols:['#3a3435','#2f2b2c'], p:[.17,.04,.08], s:[.11,.07,.1], r:[.4,.8,0], flat:true } ],
+  bush: [ { g:'ico1', cols:['#4fae3a','#56b23f','#47a035'], p:[0,.08,0], s:[.15,.1,.15] }, { g:'ico1', cols:['#5cbf3a','#64c442'], p:[.07,.11,.03], s:[.08,.07,.08] } ],   // v140: leafy mound
+  rock: [ { g:'dode', cols:['#8d877d','#7d776d','#9a958c'], p:[0,.08,0], s:[.22,.16,.2], r:[.2,0,.1], flat:true }, { g:'dode', cols:['#9a958c','#8d877d'], p:[.16,.04,.09], s:[.1,.07,.09], r:[.5,1,0], flat:true }, { g:'ico0', c:'#a39e95', p:[-.12,.025,.1], s:[.045,.03,.04], flat:true } ],   // v140: a main boulder, a smaller one and a stone
+  shrub: [ { g:'ico1', cols:['#3f8f34','#4a9a3a','#357f2e'], p:[0,.11,0], s:[.19,.15,.19] }, { g:'ico1', cols:['#4fae3a','#5cbf3a','#45a334'], p:[.1,.09,.05], s:[.12,.1,.12] }, { g:'ico1', cols:['#5cbf3a','#6cc444'], p:[-.06,.15,-.04], s:[.1,.08,.1] }, { g:'ico1', cols:['#357f2e','#3f8f34'], p:[-.08,.06,.1], s:[.09,.06,.09] } ],
+  tuft: c => [ { g:'blade', c, p:[0,.11,0], s:[.042,.24,.042], r:[0,0,.18] }, { g:'blade', c, p:[.03,.09,.012], s:[.038,.2,.038], r:[.25,0,-.42] }, { g:'blade', c, p:[-.025,.085,-.025], s:[.036,.19,.036], r:[-.38,1,.15] }, { g:'blade', c, p:[.006,.08,.03], s:[.034,.17,.034], r:[.45,2,0] }, { g:'blade', c, p:[-.03,.08,.02], s:[.032,.16,.032], r:[.2,3,.4] } ],
 };
 let propGroup = new TH.Group(); scene.add(propGroup);
 const _M = new TH.Matrix4(), _L = new TH.Matrix4(), _q = new TH.Quaternion(), _e = new TH.Euler(), _v = new TH.Vector3(), _s = new TH.Vector3(), _c = new TH.Color();
@@ -2375,19 +2437,18 @@ function buildProps(){
   }
   eachTile(T.ROCK, (x,y) => { const n = hash(x*9,y*2) < .5 ? 2 : 1; for (let k=0; k<n; k++) rocks.push({ x: x + .25 + hash(x+k*3,y*7)*.5, y: y + .25 + hash(x*7,y+k*3)*.5, s: .8 + hash(x,y+k)*.7, r: hash(x+k,y*3)*6.28, h: hash(x*5+k,y) }); });
   for (const st in byStyle) for (const part of STYLE[st]) instanced(byStyle[st], part, undefined, true);
-  for (const part of STYLE.bush) instanced(bushes, part);
+  for (const part of STYLE.bush) instanced(bushes, part, undefined, true);
   instanced(blooms, { g:'ico0', p:[0,0,0], s:[1,1,1] });   // tiny blooms: 20 triangles each is plenty
   for (const part of STYLE[LEVELS[S.level].lava ? 'lavarock' : 'rock']) instanced(rocks, part);
   // shrubs: rounded bushes on mulch
-  const shrubsA = [], shrubsB = [];
-  eachTile(T.SHRUB, (x,y) => { for (let k=0; k<3; k++) (hash(x*3+k, y*7) < .5 ? shrubsA : shrubsB).push({ x: x + .2 + hash(x+k*9, y*2)*.6, y: y + .2 + hash(x*2, y+k*5)*.6, s: .75 + hash(x+k, y*3)*.5, r: hash(x, y+k)*6.28, h:0 }); });
-  instanced(shrubsA, { g:'blob', c:'#4fae3a', p:[0,.1,0], s:[.2,.16,.2] });
-  instanced(shrubsB, { g:'blob', c:'#6cc444', p:[0,.09,0], s:[.17,.14,.17] });
+  const shrubs = [];   // v140: clumpy shrubs that sway a little
+  eachTile(T.SHRUB, (x,y) => { for (let k=0; k<3; k++) shrubs.push({ x: x + .2 + hash(x+k*9, y*2)*.6, y: y + .2 + hash(x*2, y+k*5)*.6, s: .7 + hash(x+k, y*3)*.55, r: hash(x, y+k)*6.28, h: hash(x*3+k, y*7) }); });
+  for (const part of STYLE.shrub) instanced(shrubs, part, undefined, true);
   // v116: shaggy grass tufts along the edges of fairways, greens and tees only show when the turf is slipping.
   // A well-kept course (turf 85+) has clean edges; the worse the turf, the more (and browner) the tufts.
   { const tufts = [], cut = t => t === T.FAIR || t === T.GREEN || t === T.TEE, nT = tuftCount();
     if (nT) eachTile(T.ROUGH, (x,y) => { if (!(cut(tile(x+1,y)) || cut(tile(x-1,y)) || cut(tile(x,y+1)) || cut(tile(x,y-1)))) return; for (let k=0; k<nT; k++) tufts.push({ x: x + hash(x*5+k, y*3)*.98, y: y + hash(x*3, y*7+k)*.98, s: .7 + hash(x+k*3, y)*.6, r: hash(x*7, y+k)*6.28, h: hash(x+k, y*11) }); });
-    if (tufts.length) instanced(tufts, { g:'blade', cols: nT >= 4 ? ['#6f8f2e','#8c9a3a','#a39548'] : ['#3f9a33','#4fae36','#5cbf3a'], p:[0,.07,0], s:[.035,.16,.035] }); }
+    if (tufts.length) for (const part of STYLE.tuft()) instanced(tufts, { ...part, c:undefined, cols: nT >= 4 ? ['#6f8f2e','#8c9a3a','#a39548'] : ['#3f9a33','#4fae36','#5cbf3a'] }, undefined, true); }
   // creeks: narrow water gets pebble banks and reeds
   const pebbles = [], reeds = [];
   eachTile(T.WATER, (x,y) => {
@@ -2398,15 +2459,15 @@ function buildProps(){
       if (hash(x*11+dx, y*13+dy) < .5) reeds.push({ x: x + .5 + dx*.42, y: y + .5 + dy*.42, s: .9 + hash(x, y*5)*.4, r: 0, h: 0 }); }
   });
   for (const part of STYLE.rock) instanced(pebbles, part);
-  instanced(reeds, { g:'cone', c:'#557a3a', p:[0,.14,0], s:[.04,.28,.04] });
+  for (const part of [{ g:'cone', c:'#557a3a', p:[0,.21,0], s:[.016,.42,.016] }, { g:'cyl', c:'#6b4a2f', p:[0,.38,0], s:[.022,.09,.022] }, { g:'cone', c:'#4f7a34', p:[.05,.18,.02], s:[.016,.36,.016], r:[0,0,-.25] }, { g:'cone', c:'#5f8a3c', p:[-.045,.16,.03], s:[.015,.32,.015], r:[.2,0,.3] }, { g:'cone', c:'#557a3a', p:[.02,.18,-.05], s:[.015,.36,.015], r:[-.25,0,0] }, { g:'cyl', c:'#6b4a2f', p:[.09,.33,.02], s:[.02,.08,.02], r:[0,0,-.25] }]) instanced(reeds, part, undefined, true);   // v140: cattails
   const tufts = [], TUFT = { [T.FESCUE]:['#e2d27e','#d6c46c','#efe09a'], [T.DEEP]:['#4f8f34','#5c9c3c','#467f2e'], [T.WASTE]:['#9c8d58','#879a4c'] };
   for (const ty of [T.FESCUE, T.DEEP, T.WASTE]) eachTile(ty, (x,y) => {
-    const n = ty === T.FESCUE ? 6 : ty === T.DEEP ? 5 : 2;
+    const n = ty === T.FESCUE ? 5 : ty === T.DEEP ? 4 : 2;
     for (let k=0; k<n; k++) { if (ty === T.WASTE && hash(x*3+k, y) < .5) continue;
       tufts.push({ x: x + .08 + hash(x*5+k*7, y*3+k)*.84, y: y + .08 + hash(x*7+k, y*5+k*3)*.84, s: (ty === T.FESCUE ? 1.35 : ty === T.DEEP ? .85 : .7)*(.8 + hash(x+k, y*2)*.4), r: hash(x*2+k, y)*6.28, col: TUFT[ty][Math.floor(hash(x+k*3, y+k)*TUFT[ty].length) % TUFT[ty].length] }); }
   });
   const byCol = {}; for (const o of tufts) (byCol[o.col] = byCol[o.col] || []).push(o);
-  for (const c in byCol) instanced(byCol[c], { g:'cone', c, p:[0,.1,0], s:[.075,.22,.075] });
+  for (const c in byCol) for (const part of STYLE.tuft(c)) instanced(byCol[c], part, undefined, true);   // v140: grass clumps of 4 blades
   // cart path lamp posts (they light up at night, see drawNight)
   { const lamps = []; for (let y=0; y<ROWS; y++) for (let x=0; x<COLS; x++) if (G[y*COLS+x] === T.PATH && isLampTile(x, y) && lamps.length < 160) lamps.push({ x:x + .14, y:y + .14, s:1, r:0, h:0 });
     instanced(lamps, { g:'cyl', c:'#2a2f35', p:[0,.21,0], s:[.016,.42,.016] }); instanced(lamps, { g:'sphere', c:'#ffe9a0', p:[0,.44,0], s:[.045,.045,.045] }); instanced(lamps, { g:'cone', c:'#2a2f35', p:[0,.49,0], s:[.06,.04,.06] }); }
@@ -3212,6 +3273,9 @@ function draw(now){
   if (S.mode === 'build' && S.landMode) drawLand(now);
   if (S.mode === 'build' && S.tool === 'edit') S.holes.forEach((h, i) => { const sel = i === editSel || (S.editMove && S.editMove.hole === i); if (!sel) return; for (const p of [h.tee, h.pin]) { ringWorld(p.x+.5, p.y+.5, .7); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.stroke(); } });
   if (S.mode === 'build' && S.tool === 'house') { const hs = houseAt(), pulse = (Math.sin(now/220) + 1)/2; ringWorld(hs.x + 1, hs.y + 1, 1.6 + pulse*.3); ctx.strokeStyle = `rgba(255,210,63,${.6 + .4*pulse})`; ctx.lineWidth = 3; ctx.stroke(); }
+  if (S.mode === 'build' && FMOVE >= 0 && S.facilities[FMOVE]) { const f = S.facilities[FMOVE], F = FACS[f.type], pulse = (Math.sin(now/220) + 1)/2, a = FMOVE_AT;   // v138 move preview
+    rectWorld(f.x, f.y, F.w, F.h); ctx.setLineDash([6, 5]); ctx.strokeStyle = `rgba(255,210,63,${.55 + .4*pulse})`; ctx.lineWidth = 3; ctx.stroke(); ctx.setLineDash([]);
+    if (a) { rectWorld(a.x0, a.y0, F.w, F.h); ctx.fillStyle = a.err ? 'rgba(226,72,61,.32)' : 'rgba(63,191,106,.32)'; ctx.fill(); ctx.strokeStyle = a.err ? '#e2483d' : '#3fbf6a'; ctx.lineWidth = 3; ctx.stroke(); } }
   if (S.pendingBridge) { const t = S.pendingBridge, pulse = (Math.sin(now/180) + 1)/2; ringWorld(t.x + .5, t.y + .5, .5); ctx.fillStyle = `rgba(255,214,90,${.35 + .3*pulse})`; ctx.fill(); }
   if (S.pendingTee) {
     const t = S.pendingTee, pulse = (Math.sin(now/180)+1)/2;
@@ -3328,10 +3392,13 @@ function nextInterval(){
   const perDay = (LEVELS[S.level].city ? 1.3 : 1)*diffOf().crowd*n*2.5*(.35 + st/5)*pf*(1 + Math.min(S.prestige, 20)*.04)*WX[wx().k].golf*(isPar3() ? 1.3 : 1)*awardMul()*(houseLv() >= 4 ? 1.15 : 1)*(isWeekend() ? 1.5 : 1)*(isTwilight() ? 1.1 : 1)*rushMul()*(1 + Math.min(.15, (S.regulars || []).filter(r => r.sat >= 55).length*.004));
   return DAY / Math.max(.25, perDay) * (.6 + Math.random()*.8);
 }
+function parkSpot(){ const L = S.facilities.filter(f => f.type === 'parking'); if (!L.length) return null; const f = pick(L), p = facFront(f); return { x:p.x + (Math.random() - .5)*.7, y:p.y + (Math.random() - .5)*.7, f }; }
 function makeGolfer(o){
   const crs = (o && o.crs) || (o && o.ep ? evC() : o && (o.mp || o.practice) ? 'A' : pickCrs(o && o.grp)), i0 = cStart(crs), h = S.holes[i0]; if (!h) return null;   // v123: which 18 they play
   const g = { id:++gid, x:DOOR.x, y:DOOR.y, bx:h.tee.x+.5, by:h.tee.y+.5, hole:i0, crs, strokes:0, state:'walk', toTee:true, leaving:false,
     skill:.25 + Math.random()*.7, color:pick(SHIRTS), pants:pick(PANTS), skin:pick(SKIN), hat:pick(HATS), hatStyle:randHatStyle(), bottoms:randBottoms(), spend:Math.random(), patience:Math.random(), t0:S.clock || 0, ht0:S.clock || 0, sat:55, energy:100, hunger:Math.random()*20, thirst:Math.random()*20, log:[], fl:null, thought:null, quiet:0, ...o };
+  if (!(o && (o.x != null || o.ep || o.mp || o.practice))) { const pk = parkSpot(); if (pk) { g.x = pk.x; g.y = pk.y; g.home = pk; g.homeF = pk.f;   // v138: arrive from the parking lot
+    const c = facCenter(pk.f); g.state = 'chore'; g.chore = { i:0, next:'walk', pts:[{ x:g.x, y:g.y, do:1, t:1.4 + Math.random()*1.4, kind:'trunk', fx:c.x, fy:c.y }] }; } }   // v139: get the bag out of the trunk
   S.golfers.push(g); if (h) { g.teeSet = g.teeSet || pickTeeSet(g); setGolferTee(g, h); } return g;
 }
 // v133: groups out on the course, and groups still waiting to start the first hole of either 18
@@ -3410,7 +3477,7 @@ function startKit(g){
 }
 function stepChore(g, dt){
   const c = g.chore, p = c && c.pts[c.i];
-  if (!p) { g.chore = null; g.state = 'walk'; if (c && c.next === 'tee') { g.toTee = true; g.keepArr = c.arr; } return; }
+  if (!p) { g.chore = null; g.state = 'walk'; if (c && c.next === 'tee') { g.toTee = true; g.keepArr = c.arr; } if (c && c.next === 'done') { g.done = true; finishRound(g); } return; }
   const d = Math.hypot(p.x - g.x, p.y - g.y), st = 2.2*dt;
   if (d > .02) { c.walking = true; if (d <= st) { g.x = p.x; g.y = p.y; } else { g.x += (p.x - g.x)/d*st; g.y += (p.y - g.y)/d*st; } return; }
   c.walking = false;
@@ -3458,7 +3525,7 @@ function stepGolfer(g, dt){
   if (!g.leaving && !g.practice && !S.holes[g.hole]) goHome(g);
   if (g.state === 'practice' && !g.pf) g.state = 'walk';
   if (g.state === 'walk') {
-    const dtr = !g.leaving && g.detour, sp = g.leaving || dtr ? null : g.toTee ? queueSpot(g, teeRank(g, true)) : standSpot(g, 0), tx = g.leaving ? DOOR.x : dtr ? dtr.x : sp[0], ty = g.leaving ? DOOR.y : dtr ? dtr.y : sp[1];
+    const dtr = !g.leaving && g.detour, sp = g.leaving || dtr ? null : g.toTee ? queueSpot(g, teeRank(g, true)) : standSpot(g, 0), tx = g.leaving ? (g.home || DOOR).x : dtr ? dtr.x : sp[0], ty = g.leaving ? (g.home || DOOR).y : dtr ? dtr.y : sp[1];
     // Carts stay on the cart paths. A rider drives the path to the spot nearest their ball, parks there (the cart stays
     // visible), walks to the ball, then walks back to the cart when the next shot or tee is far enough to be worth driving.
     const drv = g.grp && g.slot % 2 === 1 ? S.golfers.find(o => o.grp === g.grp && o.slot === g.slot - 1 && !o.done) : null;
@@ -3520,7 +3587,7 @@ function stepGolfer(g, dt){
     const wp = d > step ? walkVia(g, tx, ty, !!(g.toTee || g.leaving || dtr)) : null;
     if (wp) { if (mv(wp[0], wp[1], step/dt)) g.wr.shift(); return; }
     if (d <= step) { g.x = tx; g.y = ty; g.wr = null;
-      if (g.leaving) { g.done = true; finishRound(g); }
+      if (g.leaving) { if (g.homeF && !g.loaded && S.facilities.includes(g.homeF)) { const c = facCenter(g.homeF); g.loaded = true; g.state = 'chore'; g.chore = { i:0, next:'done', pts:[{ x:g.x, y:g.y, do:1, t:1.2 + Math.random(), kind:'trunk', fx:c.x, fy:c.y }] }; } else { g.done = true; finishRound(g); } }   // v139: bag back in the trunk
       else if (dtr && (g.practice || g.warm)) { g.state = 'practice'; g.t = g.practice ? 7 + Math.random()*6 : 5 + Math.random()*3; g.pf = dtr.f; g.detour = null; const sp = practiceSpot(g, dtr.f); if (sp) { g.x = sp.x; g.y = sp.y; g.pface = sp.face; } else g.pface = null; }
       else if (dtr) { g.detour = null; g.state = 'using'; g.uf = dtr.f; g.t = dtr.f.type === 'bench' ? 4.5 : dtr.f.type === 'restroom' ? 3.5 : 3; if (dtr.f.type === 'bench') { const c = facCenter(dtr.f); g.x = c.x; g.y = c.y + .05; } }
       else { g.state = 'address'; g.t = 1.2; g.atTee = g.toTee; g.toTee = false; if (g.atTee) { g.teeArr = g.keepArr ?? S.clock; g.keepArr = null; } }
@@ -3780,7 +3847,9 @@ function endDay(){
   if (S.pinDaily && !S.event && !S.cup) movePinsDaily();
   S.day++; S.dayFees = 0; S.dayGolfers = 0; S.dayRounds = 0; S.weather = S.forecast || rollWeather(); S.forecast = rollWeather(); planMembers();
   recompute(); checkGoals();
-  if (S.money < diffOf().broke) { S.active = false; delete store.saves[S.level]; if (store.empire.owned.length > 1) store.empire.owned = store.empire.owned.filter(i => i !== S.level); saveStore(); $('broke').classList.remove('hidden'); return; }
+  if (S.money < diffOf().broke) { S.brokeDays = (S.brokeDays || 0) + 1; if (S.brokeDays > BANK_GRACE) { bankTakes(); return; } saveGame(); bankWarn(); return; }   // v138
+  if (S.brokeDays) { S.brokeDays = 0; setTimeout(() => toast('🏦 You’re back above the bank’s limit. The countdown is off.', 3200), 2600); }
+  else if (S.money < 0) setTimeout(() => toast(`⚠️ You’re ${fmt(-S.money)} in the red. Below ${fmt(diffOf().broke)} the bank gives you ${BANK_GRACE} days to fix it.`, 3600), 2600);
   saveGame();
 }
 function sim(dt){
@@ -4350,6 +4419,46 @@ function loanDay(){
   if (S.loan.balance <= 0) { S.loan = null; return 'Loan paid off!'; }
   return '';
 }
+// v138: the bank. Below the limit you get BANK_GRACE days (a warning each morning). After that the bank holds the course:
+// the save stays, marked sv.repo { day, owe }, and you buy it back with another course's money or a bank rescue loan.
+const BANK_GRACE = 3;
+const bankOwe = money => Math.max(0, -money) + 5000;   // clears the debt, leaves $3,000 to run on, plus a $2,000 bank fee
+const clubOf = i => (store.saves[i] && store.saves[i].clubName) || LEVELS[i].name;
+function bankWarn(){
+  const left = BANK_GRACE + 1 - S.brokeDays, need = Math.max(1000, Math.ceil((1000 - S.money)/1000)*1000), others = store.empire.owned.filter(i => i !== S.level && store.saves[i] && (store.saves[i].money || 0) > 0 && !store.saves[i].repo), ml = maxLoan();
+  $('brokeT').textContent = '⚠️ The bank is about to take your course';
+  $('brokeB').innerHTML = `<p>You’re <b>${fmt(-S.money)}</b> in the red. The bank’s limit is ${fmt(diffOf().broke)}. Get back above it or the bank takes <b>${esc(S.clubName || LEVELS[S.level].name)}</b> in <b>${left} day${left === 1 ? '' : 's'}</b>.</p>` +
+    `<p class="small muted">Nothing gets deleted: if the bank takes it, you can buy it back later.</p><div class="btns" style="flex-direction:column;align-items:stretch">` +
+    (ml >= need ? `<button class="btn" data-bk="loan" data-amt="${need}">Take a ${fmt(need)} loan</button>` : '') +
+    others.map(i => { const a = Math.min(need, Math.floor(store.saves[i].money/500)*500); return a >= 500 ? `<button class="btn alt" data-bk="pull" data-from="${i}" data-amt="${a}">Move ${fmt(a)} from ${esc(clubOf(i))}</button>` : ''; }).join('') +
+    `<button class="btn alt" data-bk="close">Keep going</button></div><p class="small muted">Other ways out: raise green fees, sell a building (Clear tool, half price back), or cut staff.</p>`;
+  $('broke').classList.remove('hidden');
+}
+function bankTakes(){
+  saveGame(); const lv = S.level, sv = store.saves[lv]; if (sv) { sv.repo = { day:S.day, owe:bankOwe(S.money) }; sv.brokeDays = 0; }
+  S.active = false; S.repoHold = true; saveStore(); showRepo(lv);
+}
+function showRepo(i){
+  const sv = store.saves[i]; if (!sv || !sv.repo) return showLevels(); const owe = sv.repo.owe;
+  const others = store.empire.owned.filter(j => j !== i && store.saves[j] && !store.saves[j].repo);
+  $('brokeT').textContent = `🏦 The bank took ${clubOf(i)}`;
+  $('brokeB').innerHTML = `<p>Your course is saved just as you left it. Buy it back for <b>${fmt(owe)}</b>: that clears the debt, leaves ${fmt(3000)} in the bank and pays a ${fmt(2000)} fee.</p><div class="btns" style="flex-direction:column;align-items:stretch">` +
+    others.map(j => { const m = store.saves[j].money || 0; return `<button class="btn${m >= owe ? '' : ' alt'}" data-bk="buy" data-lv="${i}" data-from="${j}" ${m >= owe ? '' : 'disabled'}>Pay from ${esc(clubOf(j))} (${fmt(m)})</button>`; }).join('') +
+    `<button class="btn alt" data-bk="rescue" data-lv="${i}">Bank rescue loan: get it back now, repay ${fmt(Math.round(owe*1.25))}</button>` +
+    `<button class="btn alt" data-bk="levels">All courses</button><button class="btn alt" data-bk="fresh" data-lv="${i}">Start this course over</button></div>`;
+  $('broke').classList.remove('hidden');
+}
+function bankClick(e){
+  const b = e.target.closest('[data-bk]'); if (!b) return; const k = b.dataset.bk, lv = +b.dataset.lv, amt = +b.dataset.amt || 0, from = +b.dataset.from;
+  if (k === 'close') { $('broke').classList.add('hidden'); return; }
+  if (k === 'loan') { takeLoan(amt); saveGame(); updateHUD(); bankWarn(); return; }
+  if (k === 'pull') { const src = store.saves[from]; if (!src || (src.money || 0) < amt) return toast('That course doesn’t have that much.'); src.money -= amt; src.books = src.books || {}; src.books.transfer = (src.books.transfer || 0) - amt; S.money += amt; book('transfer', amt); saveGame(); updateHUD(); toast(`Moved ${fmt(amt)} from ${clubOf(from)}.`); if (S.money >= diffOf().broke) { S.brokeDays = 0; saveGame(); $('broke').classList.add('hidden'); toast('🏦 You’re back above the bank’s limit. The countdown is off.', 3200); } else bankWarn(); return; }
+  const sv = store.saves[lv];
+  if (k === 'buy' && sv && sv.repo) { const src = store.saves[from], owe = sv.repo.owe; if (!src || (src.money || 0) < owe) return toast('Not enough money there.'); src.money -= owe; src.books = src.books || {}; src.books.transfer = (src.books.transfer || 0) - owe; sv.money = 3000; delete sv.repo; saveStore(); $('broke').classList.add('hidden'); toast(`🏦 ${clubOf(lv)} is yours again!`, 3200); startLevel(lv, true); return; }
+  if (k === 'rescue' && sv && sv.repo) { const owe = Math.round(sv.repo.owe*1.25); sv.loan = sv.loan ? { balance:sv.loan.balance + owe, daily:Math.ceil((sv.loan.balance + owe)/LOAN_DAYS) } : { balance:owe, daily:Math.ceil(owe/LOAN_DAYS) }; sv.money = 3000; delete sv.repo; saveStore(); $('broke').classList.add('hidden'); toast(`🏦 ${clubOf(lv)} is yours again. You’ll repay ${fmt(owe)} at ${fmt(sv.loan.daily)} a day.`, 4000); startLevel(lv, true); return; }
+  if (k === 'fresh') { if (!confirm(`Start ${LEVELS[lv].name} over? The saved course will be erased.`)) return; delete store.saves[lv]; saveStore(); $('broke').classList.add('hidden'); startLevel(lv, false); return; }
+  if (k === 'levels') { $('broke').classList.add('hidden'); showLevels(); }
+}
 function sendMoney(to, amt){
   const sv = store.saves[to]; if (!sv) return toast('Start that course first, then you can send it money.');
   if (S.money < amt) return toast(`You only have ${fmt(S.money)} here.`);
@@ -4616,7 +4725,7 @@ function facModel(f){
       for (let i=0;i<slots;i++) { const c = i % cols, row = i < cols ? -1 : 1, x = -1.35 + (c + .5)*(2.7/cols), car = new TH.Group();
         const b = new TH.Mesh(GEO.box, mat(CC[(i*3 + f.x) % CC.length])); b.scale.set(.18,.1,.36); b.position.y = .09; b.castShadow = true; car.add(b);
         const t = new TH.Mesh(GEO.box, mat('#cfe4f2')); t.scale.set(.15,.07,.18); t.position.set(0,.17,-.02); car.add(t);
-        car.position.set(x,.03,row*.55); g.add(car); FAC_ANIM.push({ m:car, kind:'car', idx:i, x, y:.03, amp:0, ph:0, dead:0 }); }
+        car.position.set(x,.03,row*.55); g.add(car); FAC_ANIM.push({ m:car, kind:'car', idx:i, x, row, y:.03, amp:0, ph:0, dead:0 }); }
       if (lv >= 3) for (const x of [-1.45,1.45]) { add('cyl','#9aa3ad',[x,.5,0],[.02,1,.02]); add('box','#fff7c2',[x*.95,1.0,0],[.12,.05,.12]); }
       if (lv >= 4) { add('box','#f4f4ef',[1.2,.2,-.95],[.3,.36,.22]); add('pyr','#1f5c35',[1.2,.44,-.95],[.24,.14,.2]); add('box','#f2bd44',[1.2,.25,-.83],[.2,.08,.01]); }
       if (lv >= 5) { add('box','#ffffff',[-.7,.22,-1.05],[1.1,.32,.3]); add('box','#2f6fd6',[-.7,.27,-1.05],[1.12,.06,.31]); add('box','#9fd3f0',[-.7,.3,-.89],[.9,.1,.01]); }
@@ -4846,7 +4955,7 @@ function paintAt(tx, ty){
     if (S.tool !== 'clear' && S.tool !== 'tee' && tool.paint !== T.TEE && S.holes.some(h => h.tee.x === x && h.tee.y === y)) { if (!warnedCash) { toast('Tee boxes stay flat, mowed grass. Paint around them.'); warnedCash = true; } continue; }   // v122
     if (S.tool === 'clear' && BR[y*COLS+x]) { if (S.money >= 10) { S.money -= 10; book('build', -10); spend(10); BR[y*COLS+x] = 0; changed = true; } continue; }
     if (cur === tool.paint && !(tool.species && TS[y*COLS+x] !== SPEC.indexOf(tool.species))) continue;
-    const cost = S.tool === 'clear' ? (cur === T.WATER ? 40 : cur === T.ROCK ? 80 : 10) : tool.cost;
+    const cost = S.tool === 'clear' || S.tool === 'grass' ? (cur === T.WATER ? 40 : cur === T.ROCK ? 80 : 10) : tool.cost;
     if (S.money < cost) { if (!warnedCash) { toast('Not enough cash for that'); warnedCash = true; } continue; }
     S.money -= cost; book('build', -cost); spend(cost); setTile(x, y, tool.paint); TS[y*COLS+x] = tool.species ? SPEC.indexOf(tool.species) : 0; if (tool.paint === T.WATER) E[y*COLS+x] = 0; else BR[y*COLS+x] = 0; changed = true;
   }
@@ -7672,6 +7781,9 @@ $('gpDone').addEventListener('click', () => { $('greenPick').classList.add('hidd
 let NEW_HOLE = -1;
 function updateHoleBar(){
   const bar = $('holeBar'); if (!bar) return; const h = S.holes[NEW_HOLE];
+  if (FMOVE >= 0 && S.facilities[FMOVE] && S.mode === 'build') { const F = FACS[S.facilities[FMOVE].type], a = FMOVE_AT;   // v138
+    bar.innerHTML = `<span class="hbtxt"><b>${F.icon} Moving the ${esc(F.name)}</b><small>${a ? (a.err ? esc(a.err) : 'It fits. Tap Place here, or tap another spot.') : 'Tap where it should go. Drag to look around.'}</small></span>${a && !a.err ? '<button class="btn sm" id="fmGo">Place here</button>' : ''}<button class="btn alt sm" id="fmX">Cancel</button>`;
+    bar.classList.remove('hidden'); return; }
   if (!h || S.mode !== 'build' || S.event || S.visit) { bar.classList.add('hidden'); if (!h) NEW_HOLE = -1; return; }
   bar.innerHTML = `<span class="hbtxt"><b>⛳ Building hole ${holeLabel(NEW_HOLE)}</b> · par ${h.info.par}, ${h.info.yards} yd · <span class="gchip ${gradeCls(holeGrade(h.info.q))}">${holeGrade(h.info.q)}</span><small>${h.info.notes.length ? esc(h.info.notes[0]) : 'Looking good.'}</small></span><button class="btn sm" id="hbDone">✅ Hole done</button><button class="hbx" id="hbX" aria-label="Hide">✕</button>`;
   bar.classList.remove('hidden');
@@ -7688,6 +7800,7 @@ function holeTestDone(i, strokes){
     [['again:' + i, '🔁 Play it again'], ['edit:' + i, '✏️ Edit this hole', true], ['back', 'Back to building', true]]);
 }
 $('holeBar').addEventListener('click', e => {
+  if (e.target.closest('#fmGo')) { facMoveDo(); return; } if (e.target.closest('#fmX')) { FMOVE = -1; FMOVE_AT = null; updateHoleBar(); return; }   // v138
   if (e.target.closest('#hbDone')) { const i = NEW_HOLE; NEW_HOLE = -1; updateHoleBar(); holeReady(i); }
   else if (e.target.closest('#hbX')) { NEW_HOLE = -1; updateHoleBar(); }
 });
@@ -8213,7 +8326,12 @@ function stepFacAnim(now){
   for (let i = FAC_ANIM.length - 1; i >= 0; i--) {
     const a = FAC_ANIM[i]; if (!a.m.parent || !a.m.parent.parent) { if (a.dead++ > 3) FAC_ANIM.splice(i, 1); continue; }
     if (a.kind === 'spray') { const u = (t*.85 + a.ph) % 1; a.m.position.set(Math.cos(a.ang)*u*.19, .64 + Math.sin(u*Math.PI)*.16 - u*.14, Math.sin(a.ang)*u*.19); continue; }
-    if (a.kind === 'car') { a.m.visible = a.idx < occ; continue; }
+    if (a.kind === 'car') {   // v138: cars drive in along the aisle and turn into their space, and back out and drive off when golfers go home
+      const want = a.idx < occ ? 1 : 0, dtc = Math.min(.1, Math.max(0, t - (a.lt ?? t))); a.lt = t;
+      if (a.u == null) a.u = want; else if (a.u !== want) a.u = clamp(a.u + (want ? 1 : -1)*dtc/(2.2 + (a.idx % 3)*.4), 0, 1);
+      const u = a.u; a.m.visible = u > .02;
+      if (a.m.visible) { if (u < .6) { const k = u/.6; a.m.position.set(lerp(-1.9, a.x, k), a.y, 0); a.m.rotation.y = Math.PI/2; } else { const k = (u - .6)/.4; a.m.position.set(a.x, a.y, a.row*.55*k); a.m.rotation.y = Math.PI/2*(1 - Math.min(1, k*1.8)); } }
+      continue; }
     if (a.kind === 'sit') continue;
     if (a.kind === 'evelamp') { a.m.visible = eve > .2; continue; }
     if (a.kind === 'eve') { a.m.position.y = a.y + Math.abs(Math.sin(t*2.6 + a.ph))*.008; continue; }   // diners chatting at the patio tables
@@ -9355,9 +9473,10 @@ function endPtr(e, cancel){
   if (cancel) { P.drag = null; pend = null; return; }
   if (S.mode === 'play') { P.drag = null; return; }
   if (!pend) return;
+  if (FMOVE >= 0 && pend.start && !pend.active && (pend.moved || 0) < 8) { const lt = tileAtScreen(pend.start); pend = null; facMoveTap(lt.x, lt.y); return; }   // v138
   if (S.landMode && pend.start && !pend.active && (pend.moved || 0) < 8) { const lt = tileAtScreen(pend.start); landTap(lt.x, lt.y); pend = null; return; }
   if (pend.start && !pend.active && (pend.moved || 0) < 8) { const g = golferAt(pend.start); if (g) { pend = null; openScores(g.id); return; }
-    if (S.tool === 'move' && S.mode === 'build') { const tt = tileAtScreen(pend.start), fi = tt.x >= 0 && tt.y >= 0 && tt.x < COLS && tt.y < ROWS ? FO[tt.y*COLS + tt.x] : -1; if (fi >= 0 && S.facilities[fi] && (FACS[S.facilities[fi].type].kind !== 'scenery' || canTurn(S.facilities[fi]))) { pend = null; openFacEd(fi); return; }
+    if (S.tool === 'move' && S.mode === 'build') { const tt = tileAtScreen(pend.start), fi = tt.x >= 0 && tt.y >= 0 && tt.x < COLS && tt.y < ROWS ? FO[tt.y*COLS + tt.x] : -1; if (fi >= 0 && S.facilities[fi] && S.facilities[fi]) { pend = null; openFacEd(fi); return; }
       const hs = houseAt(); if (tt.x >= hs.x && tt.x < hs.x + 2 && tt.y >= hs.y && tt.y < hs.y + 2) { pend = null; openHouseEd(); return; } } }
   if (pend.kind === 'tap') { if (S.tool === 'bridge') bridgeTap(pend.t.x, pend.t.y); else if (TOOLS[S.tool].gshape) stampGreen(pend.t.x, pend.t.y, TOOLS[S.tool].gshape); else if (S.tool === 'house') houseTap(pend.t.x, pend.t.y); else if (S.tool === 'upgrade') facTapUpgrade(pend.t.x, pend.t.y); else if (S.tool === 'edit') { const fi = FO[pend.t.y*COLS + pend.t.x]; if (fi >= 0 && S.facilities[fi] && !S.editMove) openFacEd(fi); else editTap(pend.t.x, pend.t.y); } else if (S.tool === 'dogleg') doglegTap(pend.t.x, pend.t.y); else if (TOOLS[S.tool].fac) facTap(pend.t.x, pend.t.y); else holeTap(pend.t.x, pend.t.y); }
   else if (pend.kind === 'paint' && !pend.active) { checkpoint(); paintAt(pend.t.x, pend.t.y); }
@@ -9544,7 +9663,7 @@ const TRAYS = {
   fac:     { icon:'🏛️', name:'Facilities', parent:'build', sub:'Shops, range', tools:['f_parking','f_snack','f_drinks','f_halfway','f_bench','f_restroom','f_proshop','f_putting','f_range','f_carts','f_restaurant'] },
   club:    { icon:'🎾', name:'Country club', parent:'build', sub:'Tennis, pool, spa, weddings', tools:['f_tennis','f_pickle','f_pool','f_shortgame','f_fitness','f_eventlawn'] },
   upg:     { icon:'⬆️', name:'Upgrades', parent:'build', sub:'Facilities, gear', tools:[] },
-  land:    { icon:'🌳', name:'Landscape', cats:['rough','trees','plants','waterT','terrain','marks'], tools:['clear'] },
+  land:    { icon:'🌳', name:'Landscape', cats:['rough','trees','plants','waterT','terrain','marks'], tools:['grass','clear'] },
   rough:   { icon:'🌾', name:'Rough', parent:'land', sub:'First cut, fescue', tools:['fcut','deep','fescue'] },
   trees:   { icon:'🌲', name:'Trees', parent:'land', sub:'Pick a kind', tools:['trees','tree_round','tree_pine','tree_autumn','tree_blossom','tree_willow','tree_palm','tree_cypress'] },
   plants:  { icon:'🌸', name:'Plants', parent:'land', sub:'Shrubs, flowers', tools:['shrubs','flowers'] },
@@ -9618,7 +9737,14 @@ $('coins').addEventListener('click', () => { if (S.active && S.mode === 'build')
 $('money').addEventListener('click', () => { if (S.active) openClub('club'); });
 $('feeDown').addEventListener('click', () => { ensureFees(); const k = feeKey(); S[k] = Math.max(5, (S[k] || S.fee) - 5); updateHUD(); });
 $('feeUp').addEventListener('click', () => { ensureFees(); const k = feeKey(); S[k] = Math.min(300, (S[k] || S.fee) + 5); updateHUD(); });
-function updateUndo(){ const u = $('undoBtn'), r = $('redoBtn'); if (u) u.disabled = !hist.length; if (r) r.disabled = !future.length; }
+function updateUndo(){ const u = $('undoBtn'), r = $('redoBtn'); if (u) u.disabled = !hist.length; if (r) r.disabled = !future.length; updatePanBtn(); }
+// v139: one button to stop building and drag the map, then go straight back to the same tool
+function updatePanBtn(){
+  const b = $('panBtn'); if (!b) return; if (S.panHold && S.tool !== 'move') S.panHold = null;
+  const show = S.mode === 'build' && !!S.tray && (!!S.panHold || (S.tool && S.tool !== 'move'));
+  b.classList.toggle('hidden', !show); b.classList.toggle('on', !!S.panHold); b.textContent = S.panHold ? '✏️ Back to building' : '✋ Move map';
+}
+$('panBtn').addEventListener('click', () => { if (S.panHold) { S.tool = S.panHold; S.panHold = null; } else if (S.tool && S.tool !== 'move') { S.panHold = S.tool; S.tool = 'move'; toast('Drag to move the map. Tap Back to building when you’re ready.', 2200); } buildTools(); updatePanBtn(); });
 function updateHUD(){
   updateUndo();
   const cp = $('clubPr'); if (cp) { const na = S.active ? clubAttention().length : 0; cp.textContent = na; cp.classList.toggle('hidden', !na); }
@@ -9667,8 +9793,7 @@ $('helpOk').addEventListener('click', () => { if (S.active && !S.holes.length &&
 $('toLevels').addEventListener('click', () => { saveGame(); $('goals').classList.add('hidden'); showLevels(); });
 $('doneStay').addEventListener('click', () => $('done').classList.add('hidden'));
 $('doneNext').addEventListener('click', () => { $('done').classList.add('hidden'); saveGame(); showLevels(); });
-$('brokeRetry').addEventListener('click', () => { $('broke').classList.add('hidden'); if (owns(S.level)) startLevel(S.level, false); else showLevels(); });
-$('brokeLevels').addEventListener('click', () => { $('broke').classList.add('hidden'); showLevels(); });
+$('brokeB').addEventListener('click', e => bankClick(e));   // v138
 
 function preview(L, grid){
   const c = document.createElement('canvas'); c.width = COLS*4; c.height = ROWS*4; c.className = 'pv'; c.setAttribute('aria-hidden', 'true');
@@ -9698,6 +9823,7 @@ function showLevels(){
         `<div class="cl-st">${gi('cash')}<b class="${(sv.money || 0) < 0 ? 'neg' : ''}">${fmt(sv.money || 0)}</b><span>Cash</span></div>` +
         `<div class="cl-st">${gi('gem')}<b>${fmt(sv.value ?? savedValue(i))}</b><span>Worth${sv.loan ? ` · owes ${fmt(sv.loan.balance)}` : ''}</span></div></div>`; }
     else h += `<p class="muted small" style="margin:4px 0">${L.blurb}</p>`;
+    if (own && sv && sv.repo) h += `<p class="small" style="margin:4px 0;color:var(--flag)">🏦 The bank holds this course. Buy it back for ${fmt(sv.repo.owe)}.</p>`;   // v138
     if (own && !sv) h += `<p class="small" style="margin:4px 0">Ready to build with a <b>${fmt(L.cash)}</b> budget.</p><ul class="reqs"><li class="ok">${L.goals.holes} holes</li><li class="ok">${L.goals.stars} stars</li><li class="ok">${fmt(L.goals.earned)} in fees</li></ul>`;
     if (!own) { const locked = false;
       h += `<p class="cl-price">${gi('cash')}<b>${fmt(priceOf(i))}</b><span>includes a ${fmt(L.cash)} build budget</span></p>`;
@@ -9705,7 +9831,7 @@ function showLevels(){
     info.innerHTML = h;
     const btns = document.createElement('div'); btns.className = 'btns';
     if (own) {
-      if (sv) { const c = document.createElement('button'); c.className = 'btn'; c.textContent = 'Continue'; c.onclick = () => startLevel(i, true); btns.appendChild(c); }
+      if (sv) { const c = document.createElement('button'); c.className = 'btn'; c.textContent = sv.repo ? '🏦 Buy it back' : 'Continue'; c.onclick = () => startLevel(i, true); btns.appendChild(c); }
       const s2 = document.createElement('button'); s2.className = sv ? 'btn alt' : 'btn'; s2.textContent = sv ? 'Start over' : 'Build here';
       s2.onclick = () => { if (sv && !confirm(`Start ${L.name} over? Your saved course will be erased.`)) return; startLevel(i, false); };
       btns.appendChild(s2);
@@ -9782,6 +9908,8 @@ function applyTheme(i){
   const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.setAttribute('content', t.hud);
 }
 function startLevel(i, cont){
+  if (cont && store.saves[i] && store.saves[i].repo && !S.visit) { showRepo(i); return; }   // v138: held by the bank
+  S.brokeDays = 0; S.repoHold = false;
   if (cont && store.saves[i] && store.saves[i].grid && store.saves[i].grid.length !== COLS*ROWS) {
     try { migrateSave(i, store.saves[i]); } catch (e) { console.error('Could not convert save', i, e); }
     if (store.saves[i].grid.length !== COLS*ROWS) { toast('This course’s save couldn’t be converted to the new map, so it wasn’t opened (nothing was changed). Tell Claude!', 6000); return; }
@@ -9790,7 +9918,7 @@ function startLevel(i, cont){
   const L = LEVELS[i]; S.level = i; S.visitGhost = false; const sv = cont && store.saves[i]; applyTheme(i);
   if (sv) {
     TS = sv.species && sv.species.length === COLS*ROWS ? Uint8Array.from(sv.species) : new Uint8Array(COLS*ROWS); G = Uint8Array.from(sv.grid); E = sv.elev ? Int8Array.from(sv.elev) : new Int8Array(COLS*ROWS); const spansOld = Array.isArray(sv.bridges) && sv.bridges.length && typeof sv.bridges[0] === 'object'; BR = sv.bridges && !spansOld && sv.bridges.length === COLS*ROWS ? Uint8Array.from(sv.bridges) : new Uint8Array(COLS*ROWS); S.facilities = (sv.facilities || []).filter(f => FACS[f.type]); S.holes = sv.holes.map(h => ({ tee:h.tee, pin:h.pin, bend:h.bend || null, plays:h.plays||0, strokes:h.strokes||0, gshape:h.gshape || null, grot:h.grot ?? null, stadium:!!h.stadium, contour:h.contour || 'flat', island:!!h.island, teeWear:h.teeWear || 0, fwWear:h.fwWear || 0, c:h.c === 'B' ? 'B' : 'A' })); if (S.holes.some((h, i) => i && isBh(S.holes[i - 1]) && !isBh(h))) S.holes = S.holes.filter(h => !isBh(h)).concat(S.holes.filter(isBh));
-    S.money = sv.money; S.earned = sv.earned; S.day = sv.day; S.fee = sv.fee; S.feeWE = sv.feeWE || 0; S.feeTW = sv.feeTW || 0; S.turned = sv.turned || 0; S.recent = sv.recent || []; S.won = !!sv.won;
+    S.money = sv.money; S.brokeDays = sv.brokeDays || 0; S.earned = sv.earned; S.day = sv.day; S.fee = sv.fee; S.feeWE = sv.feeWE || 0; S.feeTW = sv.feeTW || 0; S.turned = sv.turned || 0; S.recent = sv.recent || []; S.won = !!sv.won;
     S.clubName = sv.clubName || L.name + ' Golf Club'; S.trophy = sv.trophy || 'Founders Cup'; S.clubTheme = sv.clubTheme && THEMES[sv.clubTheme] ? sv.clubTheme : null;
     S.members = (sv.members || []).map(fixMember); S.cnames = sv.cnames || {}; S.mid = sv.mid || 0; S.matchLog = sv.matchLog || []; S.records = sv.records || { rounds:{}, holes:[], aces:[] }; S.matchId = sv.matchId || 0; S.typeSat = sv.typeSat || {}; S.pro = fixPro(sv.pro); S.offers = sv.offers || []; S.offerId = sv.offerId || 0; S.books = sv.books || {}; S.lastBooks = sv.lastBooks || {}; S.coins = sv.coins || 0; S.regulars = sv.regulars || []; S.socialDay = sv.socialDay ?? null; S.staffId = sv.staffId || 0; S.cond = sv.cond || { turf:85, greens:85, bunkers:85, equip:100 }; S.water = sv.water || 'normal'; S.fert = !!sv.fert; S.loan = sv.loan || null; S.gear = sv.gear || {}; S.houseLv = sv.houseLv || 1; S.daily = sv.daily || []; S.month = sv.month || {}; S.report = sv.report || null; S.conf = sv.conf || null; S.awards = sv.awards || []; S.awardBoost = sv.awardBoost || 0; S.awardHit = sv.awardHit || 0; S.bevLv = sv.bevLv || 1; S.bridges = Array.isArray(sv.bridgeSpans) ? sv.bridgeSpans : (Array.isArray(sv.bridges) && sv.bridges.length && typeof sv.bridges[0] === 'object') ? sv.bridges : []; for (const b of S.bridges) for (const [bx, by] of bridgeTiles(b)) if (G[by*COLS + bx] === T.WATER) BR[by*COLS + bx] = 1; S.shopPrices = sv.shopPrices || {}; S.shopSold = sv.shopSold || {}; S.pinDaily = sv.pinV2 ? !!sv.pinDaily : true; S.house = sv.house || { x:CHX, y:CHY }; S.fb = sv.fb || {}; S.reviews = sv.reviews || []; S.cupLast = sv.cupLast || {}; S.parcels = sv.parcels || []; S.land = sv.land || null; S.diff = sv.diff || 'standard'; S.news = sv.news || []; S.weather = sv.weather || null; S.forecast = sv.forecast || null; S.staff = sv.staff || []; if (!sv.staff) { hireStaff('grounds'); hireStaff('greens'); } S.lessonsLeft = sv.lessonsLeft ?? LESSONS_PER_DAY; S.lessonSetup = null; if (!sv.offers) S.offers.push(makeOffer('amateur')); S.dues = sv.dues || 50; S.prestige = sv.prestige || 0; S.eventLast = sv.eventLast || {}; S.history = sv.history || [];
   } else {
