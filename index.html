@@ -3069,13 +3069,17 @@ function swingCurve(k){
   if (k < .78) { const d = (k - .66)/.12; return lerp(-2.1, .4, d*d); }
   return lerp(.4, 1.7, 1 - Math.pow(1 - (k - .78)/.22, 3));
 }
-const SW_AXIS = new TH.Vector3(0, -.4, -.9).normalize(), SW_X = new TH.Vector3(1, 0, 0), _sq = new TH.Quaternion(), _sq2 = new TH.Quaternion();
+const SW_AXIS = new TH.Vector3(0, -.4, -.9).normalize(), SW_X = new TH.Vector3(1, 0, 0), SW_Y = new TH.Vector3(0, 1, 0), _sq = new TH.Quaternion(), _sq2 = new TH.Quaternion();
 function poseSwing(rec, opt){
-  const rk = opt.react, on = !!(opt.swing || opt.cheer || rk); rec.arms.visible = !on; rec.gripPv.visible = on; rec.club.visible = !rk;
+  const rk = opt.react, on = !!(opt.swing || opt.cheer || rk); rec.arms.visible = !on; rec.gripPv.visible = on; rec.club.visible = !rk || rk === 'twirl' || rk === 'slam';
   if (!on) { rec.upper.rotation.y = 0; return; }
   if (rk) {   // v148: reactions. pump = a fist pump, clap = clapping for a partner, hands = hands up on the head
-    const t = performance.now()/1000 + (rec.seed || 0), a = rk === 'pump' ? -1.85 + .75*Math.pow(Math.max(0, Math.sin(t*11)), 3) : rk === 'clap' ? -1.15 + Math.abs(Math.sin(t*15))*.16 : -2.62;
-    rec.gripPv.quaternion.setFromAxisAngle(SW_X, a); rec.upper.rotation.y = 0; return; }
+    // v149: tip = touch the cap after a par, twirl = spin the club after a stuck approach, slam = pound the club after a bad break
+    const t = performance.now()/1000 + (rec.seed || 0), a = rk === 'pump' ? -1.85 + .75*Math.pow(Math.max(0, Math.sin(t*11)), 3) : rk === 'clap' ? -1.15 + Math.abs(Math.sin(t*15))*.16
+      : rk === 'tip' ? -2.32 : rk === 'twirl' ? -.95 : rk === 'slam' ? -.25 - 1.45*Math.abs(Math.sin(t*5.5)) : -2.62;
+    rec.gripPv.quaternion.setFromAxisAngle(SW_X, a); rec.upper.rotation.y = 0;
+    if (rk === 'twirl') { _sq.setFromAxisAngle(SW_Y, t*16); rec.club.quaternion.copy(rec.clubQ0).multiply(_sq); } else rec.club.quaternion.copy(rec.clubQ0);
+    return; }
   if (opt.cheer) { rec.gripPv.quaternion.setFromAxisAngle(SW_X, -2.55 + Math.sin(performance.now()/90)*.25); rec.club.quaternion.copy(rec.clubQ0); rec.upper.rotation.y = 0; return; }
   const a = -(opt.swingA || 0)*(opt.putt ? .22 : 1), back = Math.max(0, a), thru = Math.min(0, a);
   rec.gripPv.quaternion.setFromAxisAngle(SW_AXIS, a);
@@ -3095,6 +3099,8 @@ function placePerson(rec, x, y, opt){
     if (opt.swing && !opt.walking && !opt.cart) { rec.legL.rotation.x = rec.legR.rotation.x = -.12; } }
   poseSwing(rec, opt);
   bodyMotion(rec, opt);
+  if (opt.read && rec.shinL) {   // v149: crouched behind the ball, reading the putt
+    rec.legL.rotation.x = -1.25; rec.legR.rotation.x = -.95; rec.shinL.rotation.x = 2.05; rec.shinR.rotation.x = 1.75; rec.walker.position.y = -.058; rec.upper.rotation.x = .38; }
   rec.root.visible = true;
 }
 // Small life-like motions on top of the pose: a bob, hip twist and forward lean while walking; breathing and
@@ -3102,7 +3108,8 @@ function placePerson(rec, x, y, opt){
 function bodyMotion(rec, opt){
   const t = performance.now()/1000 + (rec.seed ?? (rec.seed = Math.random()*20)), up = rec.upper, swinging = opt.swing || opt.cheer;
   rec.walker.position.y = 0; up.rotation.x = 0; up.scale.y = 1;
-  if (opt.react) { if (opt.react === 'hands') { up.rotation.x = -.1; up.rotation.y = Math.sin(t*2)*.08; } else if (opt.react === 'pump') rec.walker.position.y = Math.pow(Math.max(0, Math.sin(t*11)), 3)*.02; return; }
+  if (opt.react) { if (opt.react === 'hands') { up.rotation.x = -.1; up.rotation.y = Math.sin(t*2)*.08; } else if (opt.react === 'pump') rec.walker.position.y = Math.pow(Math.max(0, Math.sin(t*11)), 3)*.02;
+    else if (opt.react === 'tip') up.rotation.x = .1 + .08*Math.max(0, Math.sin(t*6)); else if (opt.react === 'slam') up.rotation.x = .18 + .1*Math.abs(Math.sin(t*5.5)); else if (opt.react === 'twirl') up.rotation.y = Math.sin(t*3)*.12; return; }
   if (opt.cart || swinging) return;
   if (opt.walking) { rec.walker.position.y = Math.abs(Math.sin(rec.phase))*.012; up.rotation.y = -Math.sin(rec.phase)*.14; up.rotation.x = .06; return; }
   if (opt.sad > 0) { up.rotation.x = .38; up.rotation.y = opt.sad > .8 ? Math.sin(t*9)*.22 : 0; return; }
@@ -3181,8 +3188,10 @@ function syncGolfers(){
     const hitting = ((g.state === 'address' && (g.up || g.up === undefined)) || follow) && h, putt = hitting && at(g.bx, g.by) === T.GREEN;
     let px = g.x, py = g.y, fc = follow ? rec.head : face;
     if (hitting) { const ux = h.pin.x + .5 - g.bx, uy = h.pin.y + .5 - g.by, d = Math.hypot(ux, uy) || 1, fx = -uy/d, fy = ux/d; px = g.bx - fx*.17; py = g.by - fy*.17; fc = Math.atan2(fx, fy); }
-    const rk = g.react && !hitting && !follow && g.state !== 'walk' ? g.react.k : null;   // v148
-    placePerson(rec, px, py, { cart: g.cart && g.state === 'walk', walking: g.state === 'walk' || !!g.qWalk, swing: (g.state === 'address' && g.up !== false) || follow || (g.state === 'practice' && swingA !== 0), swingA, putt, cheer: g.cel > 0, sad: g.sad, react: rk, face: fc });
+    const rk = g.react && !hitting && !follow && (g.state !== 'walk' || g.react.hold) ? g.react.k : null;   // v148
+    const read = putt && h && g.state === 'address' && g.up && g.t > .65 && !rk;   // v149: read the putt from behind the ball first
+    if (read) { const ux = h.pin.x + .5 - g.bx, uy = h.pin.y + .5 - g.by, d = Math.hypot(ux, uy) || 1; px = g.bx - ux/d*.34; py = g.by - uy/d*.34; fc = Math.atan2(ux, uy); }
+    placePerson(rec, px, py, { cart: !rk && g.cart && g.state === 'walk', walking: !rk && (g.state === 'walk' || !!g.qWalk), read, swing: !read && ((g.state === 'address' && g.up !== false) || follow || (g.state === 'practice' && swingA !== 0)), swingA, putt, cheer: g.cel > 0, sad: g.sad, react: rk, face: fc });
     if (g.cel > 0) { rec.root.position.y += Math.abs(Math.sin(g.cel*11))*.2; rec.legL.rotation.x = -.5; rec.legR.rotation.x = .5; if (rec.shinL) rec.shinL.rotation.x = rec.shinR.rotation.x = .5; }
     if (g.fl) { const f = g.fl, t = clamp(f.t/f.T, 0, 1); placeBall(rec, true, lerp(f.fx, f.tx, t), lerp(f.fy, f.ty, t), f.apex*4*t*(1-t)*.42); }
     else placeBall(rec, !g.leaving && !g.toTee, g.bx, g.by, 0);
@@ -3197,7 +3206,7 @@ function syncGolfers(){
     const pf = P.fl && P.fl.t < .45 && P.fl.apex > 0, m = P.meter, back = m.phase === 'power' ? -2.1*Math.min(1, m.v) : m.phase === 'acc' ? -2.1 : 0;
     const sx = fx + Math.cos(P.aim - Math.PI/2)*.17, sy = fy + Math.sin(P.aim - Math.PI/2)*.17;
     const pump = P.cel > 0 && P.celK === 'pump';
-    placePerson(pr, sx, sy, { swing: !P.busy || pf, swingA: pf ? 1.7 : back, putt: onGreenP(), cheer: P.cel > 0 && !pump, react: pump ? 'pump' : null, face: Math.atan2(-Math.sin(P.aim), Math.cos(P.aim)) });
+    placePerson(pr, sx, sy, { swing: !P.busy || pf, swingA: pf ? 1.7 : back, putt: onGreenP(), cheer: P.cel > 0 && !pump, react: pump ? 'pump' : P.react && m.phase !== 'power' && m.phase !== 'acc' ? P.react.k : null, face: Math.atan2(-Math.sin(P.aim), Math.cos(P.aim)) });
     if (P.cel > 0 && !pump) { pr.root.position.y += Math.abs(Math.sin(P.cel*11))*.2; }
     if (P.fl && P.fl.sink != null) { const b = cupBall(P.fl); placeBall(pr, b.show, b.x, b.y, b.z); }   // v137: dropping into the cup
     else if (P.fl) { const f = P.fl, t = clamp(f.t/f.T, 0, 1), q = flPos(f, t); placeBall(pr, true, q.x, q.y, f.apex*4*t*(1-t)*.42); }
@@ -3733,6 +3742,7 @@ function stepGolfer(g, dt){
   if (g.cel > 0) g.cel -= dt;
   if (g.sad > 0) g.sad -= dt;
   if (g.react && (g.react.t -= dt) <= 0) g.react = null;
+  if (g.react && g.react.hold && g.state === 'walk') return;   // v149: stop and react before walking on
   if (g.state !== 'walk') g.inCart = null;
   if (g.pendingSay) { g.pendingSay.t -= dt; if (g.pendingSay.t <= 0) { say(g, g.pendingSay.text, true); g.pendingSay = null; } }
   if (!g.leaving && !g.practice && !S.holes[g.hole]) goHome(g);
@@ -3803,7 +3813,7 @@ function stepGolfer(g, dt){
       if (g.leaving) { if (g.homeF && !g.loaded && S.facilities.includes(g.homeF)) { const c = facCenter(g.homeF); g.loaded = true; g.state = 'chore'; g.chore = { i:0, next:'done', pts:[{ x:g.x, y:g.y, do:1, t:1.2 + Math.random(), kind:'trunk', fx:c.x, fy:c.y }] }; } else { g.done = true; finishRound(g); } }   // v139: bag back in the trunk
       else if (dtr && (g.practice || g.warm)) { g.state = 'practice'; g.t = g.practice ? 7 + Math.random()*6 : 5 + Math.random()*3; g.pf = dtr.f; g.detour = null; const sp = practiceSpot(g, dtr.f); if (sp) { g.x = sp.x; g.y = sp.y; g.pface = sp.face; } else g.pface = null; }
       else if (dtr) { g.detour = null; g.state = 'using'; g.uf = dtr.f; g.t = dtr.f.type === 'bench' ? 4.5 : dtr.f.type === 'restroom' ? 3.5 : 3; if (dtr.f.type === 'bench') { const c = facCenter(dtr.f); g.x = c.x; g.y = c.y + .05; } }
-      else { g.state = 'address'; g.t = 1.2; g.atTee = g.toTee; g.toTee = false; if (g.atTee) { g.teeArr = g.keepArr ?? S.clock; g.keepArr = null; } }
+      else { g.state = 'address'; g.t = at(g.bx, g.by) === T.GREEN ? 1.8 : 1.2; g.atTee = g.toTee; g.toTee = false; if (g.atTee) { g.teeArr = g.keepArr ?? S.clock; g.keepArr = null; } }
     } else { g.x += dx/d*step; g.y += dy/d*step; }
   } else if (g.state === 'practice') {
     g.t -= dt; if (g.t <= 0) { if (g.practice) practiceUse(g, g.pf); const list = g.practice || g.warm || [], nx = list.shift(); g.pf = null;
@@ -3996,17 +4006,18 @@ function land(g){
     if (Math.random() < (lf - 25)/100*.35) { g.strokes++; g.sat -= 3; say(g, 'Can’t find my ball in all these leaves!'); } else if (Math.random() < .08) { g.sat -= 1; say(g, Math.random() < .5 ? 'Leaves all over the fairway.' : 'Who’s raking these leaves?'); } }
   if (t === T.FAIR && !g.ep) { h.fwWear = Math.min(100, (h.fwWear || 0) + .25*(1 - (h.fwWear || 0)/100)); if (Math.random() < h.fwWear/100*.18) { say(g, 'Landed in a divot. Fill these in!'); g.sat -= 1; } }
   if (t < 0 || t === T.HOUSE || t === T.ROCK) {
-    g.strokes++; g.sat -= 3; say(g, 'Out of bounds!', true); x = f.fx; y = f.fy;
+    g.strokes++; g.sat -= 3; say(g, 'Out of bounds!', true); x = f.fx; y = f.fy; g.react = { k:'slam', t:1.2, hold:true };
   } else if (t === T.WATER) {
-    splashAt(x, y); g.sad = .6; g.react = { k:'hands', t:1.5 }; g.pens = (g.pens || 0) + 1; g.strokes++; g.sat -= g.type === 'casual' ? 4 : 2; say(g, animals.some(a => a.kind === 'gator' && Math.hypot(a.x - x, a.y - y) < 3.5) ? 'Not going in after that one. Gator!' : 'Splash…', true);
+    splashAt(x, y); g.sad = .6; g.react = { k:'hands', t:1.5, hold:true }; g.pens = (g.pens || 0) + 1; g.strokes++; g.sat -= g.type === 'casual' ? 4 : 2; say(g, animals.some(a => a.kind === 'gator' && Math.hypot(a.x - x, a.y - y) < 3.5) ? 'Not going in after that one. Gator!' : 'Splash…', true);
     [x, y] = dropFromWater(x, y, f.fx, f.fy);   // v145
   } else if (t === T.POT && Math.random() < .7) say(g, 'A pot bunker. Ugh.');
   else if ((t === T.SAND || t === T.GBUNK) && Math.random() < .5) say(g, 'Beach again?');
   else if (t === T.FESCUE && Math.random() < .6) say(g, 'Lost in the fescue…');
   else if (t === T.DEEP && Math.random() < .5) say(g, 'Buried in the deep stuff.');
-  else if (t === T.TREES && Math.random() < .6) say(g, 'Into the trees…');
+  else if (t === T.TREES && Math.random() < .6) { say(g, 'Into the trees…'); if (Math.random() < .5) g.react = { k:'slam', t:1.1, hold:true }; }
   else if (!r.putt && Math.hypot(px-x, py-y)*75 < 3 && Math.random() < .35) { g.bx = px; g.by = py; return holeOut(g); }
   g.bx = x; g.by = y;
+  if (!r.putt && t === T.GREEN && Math.hypot(px - x, py - y) < 1.4 && !g.react && Math.random() < .7) { g.react = { k:'twirl', t:1.4, hold:true }; if (Math.random() < .4) say(g, pick(['Stuck it!', 'Get in the hole… close enough!', 'Dart!'])); }   // v149
   if (g.strokes >= h.info.par + (staffN('marshal') ? 3 : 4)) { say(g, 'I’ll pick this one up.', true); return holeOut(g); }
   g.state = 'walk'; startRake(g);
 }
@@ -4026,8 +4037,9 @@ function holeOut(g){
   let text = sc === 1 ? pick(LINES.ace) : diff <= -2 ? pick(LINES.eagle) : diff === -1 ? pick(LINES.birdie) :
     diff === 0 ? (h.info.q >= 7.5 ? pick(LINES.parGreat) : Math.random() < .45 ? pick(LINES.par) : null) : diff === 1 ? (Math.random() < .45 ? pick(LINES.bogey) : null) : diff === 2 ? pick(LINES.double) : pick(LINES.worse);
   if (diff >= 0 && h.info.q < 4 && Math.random() < .5) text = pick(LINES.boring);
-  if (diff <= -1) { if (sc === 1 || diff <= -2) g.cel = sc === 1 ? 2 : 1.6; else g.react = { k:'pump', t:1.4 }; if (Math.random() < .55) mateSay(g, true);   // v148: fist pump for a birdie, the jump for eagles and aces
+  if (diff <= -1) { if (sc === 1 || diff <= -2) g.cel = sc === 1 ? 2 : 1.6; else g.react = { k:'pump', t:1.4, hold:true }; if (Math.random() < .55) mateSay(g, true);   // v148: fist pump for a birdie, the jump for eagles and aces
     if (g.grp) for (const o of S.golfers) if (o !== g && o.grp === g.grp && !o.leaving && !o.done && o.state !== 'address' && o.state !== 'flight' && Math.hypot(o.x - g.x, o.y - g.y) < 5) o.react = { k:'clap', t:1.3 + Math.random()*.4 }; }
+  else if (diff === 0 && Math.random() < .45) g.react = { k:'tip', t:1.1, hold:true };   // v149
   else if (diff === 1 && Math.random() < .5) g.sad = .9;
   else if (diff >= 2) { g.sad = 1.6; if (Math.random() < .3) mateSay(g, false); }   // shoulders drop and a head shake after a double bogey or worse; a partner may say something
   const w = wx();
@@ -5674,11 +5686,12 @@ function landP(){
   { const lt = at(f.tx, f.ty); if (!f.rolled && !f.holed && !f.putting && lt !== T.WATER && lt >= 0) puffAt(f.tx, f.ty, [T.SAND, T.POT, T.GBUNK, T.WASTE].includes(lt) ? 'sand' : lt === T.GREEN ? 'green' : 'turf'); } const p = pinOf(), h = S.holes[P.hole];
   if (f.holed) { P.bx = p.x; P.by = p.y; return holeOutP(); }
   let x = f.tx, y = f.ty; const t = at(x,y);
-  if (t < 0 || t === T.HOUSE || t === T.ROCK) { P.strokes++; toast('Out of bounds. Penalty stroke, hitting again from the same spot.'); x = f.ox ?? f.fx; y = f.oy ?? f.fy; }
+  if (t < 0 || t === T.HOUSE || t === T.ROCK) { P.strokes++; P.react = { k:'slam', t:1.4 }; toast('Out of bounds. Penalty stroke, hitting again from the same spot.'); x = f.ox ?? f.fx; y = f.oy ?? f.fy; }
   else if (t === T.WATER) {
-    splashAt(x, y); P.strokes++; toast('💦 Splash! Penalty stroke: dropped where it went in.', 2800);
+    splashAt(x, y); P.strokes++; P.react = { k:'hands', t:1.6 }; toast('💦 Splash! Penalty stroke: dropped where it went in.', 2800);
     [x, y] = dropFromWater(x, y, f.ox ?? f.fx, f.oy ?? f.fy);   // v145
   } else if (!f.putting && Math.hypot(p.x-x, p.y-y)*75 < 1.5) { P.bx = p.x; P.by = p.y; return holeOutP(); }
+  if (!f.putting && t !== T.WATER && at(x, y) === T.GREEN && Math.hypot(p.x - x, p.y - y) < 1.4) P.react = { k:'twirl', t:1.6 };   // v149
   if (!f.putting && at(x, y) === T.FAIR && Math.random() < (h.fwWear || 0)/100*.3) { P.divot = true; toast('Bad break: your ball is sitting in a divot.', 2200); }
   P.bx = x; P.by = y; P.busy = false;
   if (P.strokes >= h.info.par + 5) { toast('That’s the max for this hole. Picking up.'); return holeOutP(); }
@@ -5700,7 +5713,7 @@ function autoPutt(){
 }
 function holeOutP(){
   const h = S.holes[P.hole], diff = P.strokes - h.info.par; P.scores.push(P.strokes); P.busy = true;
-  if (diff <= -1 || P.strokes === 1) { P.cel = 1.6; P.celK = diff === -1 && P.strokes !== 1 ? 'pump' : 'jump'; }
+  if (diff <= -1 || P.strokes === 1) { P.cel = 1.6; P.celK = diff === -1 && P.strokes !== 1 ? 'pump' : 'jump'; } else if (diff === 0) P.react = { k:'tip', t:1.3 };
   if (P.single == null) recordHole(P.hole, P.strokes, S.pro.name, 'Your club pro');
   { const pr = S.pro, d = todayKey(); if (!S.visit && !S.visitGhost) { if (!pr.act || pr.act.d !== d) pr.act = { d, holes:0 }; pr.act.holes++; } }
   proXp('cm', diff <= -1 ? 5 : diff === 0 ? 3 : diff === 1 ? 2 : 1);
@@ -8109,6 +8122,16 @@ function vehGeo(kind){
     b(CY, '#c98a3a', [.15, .72, -.7], [.025, .8, .025], [Math.PI/2, 0, 0]); b(BX, '#8a8d92', [.15, .72, -.28], [.3, .04, .04]);
     b(CY, '#e8e8e2', [-.28, 1.05, -.9], [.015, .9, .015]); b(BX, '#e2483d', [-.2, 1.42, -.9], [.16, .1, .01]);
     for (const s of [-1, 1]) b(CY, '#d8d8d2', [s*.4, 1.2, -.3], [.02, .9, .02]); b(BX, '#f4f4ef', [0, 1.66, -.1], [.95, .04, 1.1]);
+  } else if (kind === 'spray') {   // v149: fairway sprayer: cab, big tank, folding boom with nozzles
+    b(BX, '#f2f2ec', [0, .45, .45], [.9, .3, .5]); b(SP, '#f2f2ec', [0, .5, .7], [.45, .2, .2]); for (const s of [-1, 1]) b(SP, '#fff7c2', [s*.25, .52, .88], [.06, .045, .03]);
+    b(CY, '#22262b', [0, .75, .26], [.03, .3, .03], [-.6, 0, 0]); b(new TH.TorusGeometry(.13, .02, 8, 18), '#22262b', [0, .88, .34], [1, 1, 1], [-1, 0, 0]);
+    b(BX, '#3a3d44', [0, .62, -.08], [.84, .1, .36]); b(BX, '#3a3d44', [0, .82, -.26], [.84, .3, .06]);
+    b(BX, '#3a3d44', [0, .52, -.72], [.92, .08, .8]); b(SP, '#f4f4ef', [0, .86, -.72], [.4, .3, .44]); b(CY, '#f2bd44', [0, 1.16, -.72], [.1, .06, .1]);
+    b(BX, '#3a3d44', [0, .42, -1.12], [2.5, .04, .05]); for (let k = -6; k <= 6; k++) b(BX, '#2a2a2a', [k*.2, .36, -1.12], [.03, .08, .03]); for (const s of [-1, 1]) b(CY, '#3a3d44', [s*.42, .62, -1.1], [.02, .42, .02]);
+  } else if (kind === 'sandpro') {   // v149: bunker rake machine: low three-wheeler with a rake bar and drag mat
+    b(BX, '#e2483d', [0, .3, .05], [.72, .2, .85]); b(SP, '#e2483d', [0, .33, .48], [.3, .16, .16]); b(BX, '#2a2f35', [0, .48, -.2], [.5, .14, .3]);
+    b(BX, '#1e1e1e', [0, .46, .02], [.5, .08, .32]); b(BX, '#1e1e1e', [0, .64, -.12], [.5, .28, .06]); b(CY, '#22262b', [0, .6, .32], [.03, .36, .03], [-.4, 0, 0]); b(new TH.TorusGeometry(.12, .02, 8, 18), '#22262b', [0, .76, .4], [1, 1, 1], [-1.1, 0, 0]);
+    b(BX, '#8a8d92', [0, .14, -.62], [1.1, .05, .06]); for (let k = -5; k <= 5; k++) b(BX, '#6a6d72', [k*.1, .07, -.64], [.02, .12, .02]); b(BX, '#b9a77a', [0, .02, -.85], [1.05, .01, .3]); for (const s of [-1, 1]) b(CY, '#8a8d92', [s*.3, .22, -.42], [.02, .36, .02], [1.1, 0, 0]);
   } else if (kind === 'reel') {   // walk-behind greens mower: grass basket up front, reel, engine, handle
     b(BX, '#2f6b3a', [0, .22, .1], [.5, .14, .3]); b(CY, '#8a8d92', [0, .14, .1], [.11, .54, .11], [0, 0, Math.PI/2]); b(BX, '#f2bd44', [0, .33, .06], [.22, .14, .18]);
     b(BX, '#e8eef0', [0, .2, .42], [.5, .16, .24]); b(BX, '#5aa846', [0, .27, .42], [.44, .03, .2]);
@@ -8125,10 +8148,10 @@ function crewMesh(role){
   const K = makeRig(crewLook(role)), root = new TH.Group(), vm = geo => { const m = new TH.Mesh(geo, GV2_MAT); m.castShadow = true; return m; };
   root.add(K.walker);
   const ride = new TH.Group(); ride.scale.setScalar(K.sc); root.add(ride); ride.visible = false; const wheels = [];
-  const veh = new TH.Group(); ride.add(veh); veh.add(vm(vehGeo(role === 'mower' ? 'mower' : 'util')));
-  for (const [x, z, r] of role === 'mower' ? [[-.52, -.35, .27], [.52, -.35, .27], [-.42, .7, .17], [.42, .7, .17]] : [[-.45, -.75, .2], [.45, -.75, .2], [-.45, .5, .2], [.45, .5, .2]]) { const w = vm(vehGeo('wheel')); w.scale.set(.24, r, r); w.position.set(x, r, z); ride.add(w); wheels.push(w); }
+  const veh = new TH.Group(); ride.add(veh); veh.add(vm(vehGeo(['mower', 'spray', 'sandpro'].includes(role) ? role : 'util')));
+  for (const [x, z, r] of role === 'mower' ? [[-.52, -.35, .27], [.52, -.35, .27], [-.42, .7, .17], [.42, .7, .17]] : role === 'sandpro' ? [[0, .45, .15], [-.42, -.3, .19], [.42, -.3, .19]] : role === 'spray' ? [[-.47, -.72, .24], [.47, -.72, .24], [-.45, .5, .2], [.45, .5, .2]] : [[-.45, -.75, .2], [.45, -.75, .2], [-.45, .5, .2], [.45, .5, .2]]) { const w = vm(vehGeo('wheel')); w.scale.set(.24, r, r); w.position.set(x, r, z); ride.add(w); wheels.push(w); }
   // the driver: the same person, seated with hands on the wheel
-  const D = makeRig(crewLook(role)); ride.add(D.inner); D.inner.scale.setScalar(1); D.inner.position.set(0, role === 'mower' ? .13 : 0, role === 'mower' ? -.3 : -.15);
+  const D = makeRig(crewLook(role)); ride.add(D.inner); D.inner.scale.setScalar(1); D.inner.position.set(0, role === 'mower' ? .13 : role === 'sandpro' ? -.18 : 0, role === 'mower' ? -.3 : role === 'sandpro' ? .02 : -.15);
   D.legL.rotation.x = D.legR.rotation.x = -1.45; D.shinL.rotation.x = D.shinR.rotation.x = 1.45; D.arms.visible = false; D.gripPv.visible = true; D.club.visible = false; D.gripPv.quaternion.setFromAxisAngle(SW_X, -.95);
   // walking tools
   const tool = new TH.Group(); tool.scale.setScalar(K.sc); root.add(tool);
@@ -8148,43 +8171,51 @@ function crewPlan(c){
   }
   c.hi = (c.hi + 1) % holes.length; const h = holes[c.hi], r = routeOf(h), a = r[0], b = r[r.length - 1];
   const ang = Math.atan2(b.y - a.y, b.x - a.x), nx = -Math.sin(ang), ny = Math.cos(ang), pts = [];
-  if (c.role === 'mower') {
-    [-1.5, -.5, .5, 1.5].forEach((o, i) => { const s = i % 2 ? .85 : .15, e2 = i % 2 ? .15 : .85; for (const f of [s, e2]) pts.push({ x: lerp(a.x, b.x, f) + nx*o, y: lerp(a.y, b.y, f) + ny*o }); });
+  if (c.role === 'sandpro') {   // v149: drive the bunkers of the next hole that has some
+    for (let k = 0; k < holes.length; k++) { const hh = holes[(c.hi + 1 + k) % holes.length], seen = new Set(), bp = [];
+      for (const q of routeOf(hh).concat([{ x:hh.pin.x + .5, y:hh.pin.y + .5 }])) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const tx = Math.floor(q.x) + dx, ty = Math.floor(q.y) + dy, kk = ty*COLS + tx;
+        if (!seen.has(kk) && [T.SAND, T.GBUNK].includes(tile(tx, ty))) { seen.add(kk); bp.push({ x:tx + .5, y:ty + .5 }); } }
+      if (bp.length) { c.hi = (c.hi + 1 + k) % holes.length; c.pts = bp.slice(0, 10); c.hole = hh; c.leg = null; c.waited = 0; return; } }
+    c.pts = []; c.hole = null; return;
+  }
+  if (c.role === 'mower' || c.role === 'spray') {
+    (c.role === 'spray' ? [-1, 0, 1] : [-1.5, -.5, .5, 1.5]).forEach((o, i) => { const s = i % 2 ? .85 : .15, e2 = i % 2 ? .15 : .85; for (const f of [s, e2]) pts.push({ x: lerp(a.x, b.x, f) + nx*o, y: lerp(a.y, b.y, f) + ny*o }); });
   } else {
     const p = { x:h.pin.x + .5, y:h.pin.y + .5 }; [-1.2, -.4, .4, 1.2].forEach((o, i) => { const s = i % 2 ? 1.6 : -1.6; pts.push({ x:p.x + Math.cos(ang)*s + nx*o, y:p.y + Math.sin(ang)*s + ny*o }, { x:p.x - Math.cos(ang)*s + nx*o, y:p.y - Math.sin(ang)*s + ny*o }); });
     for (let dy=-3; dy<=3; dy++) for (let dx=-3; dx<=3; dx++) { const t = tile(h.pin.x + dx, h.pin.y + dy); if ([T.SAND, T.POT, T.GBUNK].includes(t)) { pts.push({ x:h.pin.x + dx + .5, y:h.pin.y + dy + .5, rake:true }); dy = 9; break; } }
   }
-  const walker = c.role !== 'mower';
+  const walker = c.role !== 'mower' && c.role !== 'spray';
   c.pts = pts.filter(p => p.rake || drivable(Math.floor(p.x), Math.floor(p.y), walker) || (walker && at(p.x, p.y) === T.GREEN)); c.hole = h; c.leg = null; c.waited = 0;
 }
 function stepCrew(dt){
   const nM = S.holes.length && !S.event ? Math.min(4, staffN('grounds')) : 0, nG = S.holes.length && !S.event ? Math.min(3, staffN('greens')) : 0;
   const nB = S.holes.length && !S.event && staffN('grounds') && S.holes.some(h => (h.leaf || 0) >= 5) ? (leafAvg() > 40 && staffN('grounds') >= 3 ? 2 : 1) : 0;   // v142: leaf blowers
-  for (const [role, n] of [['mower', nM], ['green', nG], ['blower', nB]]) {
+  const nS = S.holes.length && !S.event && staffN('grounds') >= 2 ? 1 : 0, nP = S.holes.length && !S.event && staffN('greens') >= 2 ? 1 : 0;   // v149: sprayer, bunker rake machine
+  for (const [role, n] of [['mower', nM], ['green', nG], ['blower', nB], ['spray', nS], ['sandpro', nP]]) {
     const mine = crew.filter(c => c.role === role);
-    const home = nearestDrivable(DOOR.x, DOOR.y, role !== 'mower') || [DOOR.x - .5, DOOR.y - .5];
+    const home = nearestDrivable(DOOR.x, DOOR.y, role !== 'mower' && role !== 'spray') || [DOOR.x - .5, DOOR.y - .5];
     while (mine.length < n) { const c = { role, x:home[0] + .5, y:home[1] + .5, hi: Math.floor(Math.random()*9) + mine.length*3, pts:[], wait:0, head:0, mesh:crewMesh(role) }; crew.push(c); mine.push(c); }
     while (mine.length > n) { const c = mine.pop(); dropCrew(c); crew.splice(crew.indexOf(c), 1); }
   }
   for (const c of crew) {
     if (c.wait > 0) { c.wait -= dt; continue; }
-    if (!c.pts.length) { if (c.hole) { if (c.role === 'blower') { c.hole.leaf = Math.max(0, (c.hole.leaf || 0) - 30); S.leafKey = ''; buildLeaves(); c.hole = null; } else if (c.role === 'mower') c.hole.mowDay = S.day; else c.hole.greenDay = S.day; } crewPlan(c); if (!c.pts.length) { c.wait = 3; continue; } }
+    if (!c.pts.length) { if (c.hole) { if (c.role === 'blower') { c.hole.leaf = Math.max(0, (c.hole.leaf || 0) - 30); S.leafKey = ''; buildLeaves(); c.hole = null; } else if (c.role === 'mower') c.hole.mowDay = S.day; else if (c.role === 'spray') S.cond.turf = Math.min(100, (S.cond.turf || 80) + .15); else if (c.role === 'sandpro') S.cond.bunkers = Math.min(100, (S.cond.bunkers || 80) + .3); else c.hole.greenDay = S.day; } crewPlan(c); if (!c.pts.length) { c.wait = 3; continue; } }
     // give way to golfers
-    if (S.golfers.some(g => !g.leaving && Math.hypot(g.x - c.x, g.y - c.y) < (c.role === 'mower' ? 3 : 2.2) && g.state !== 'flight')) {
+    if (S.golfers.some(g => !g.leaving && Math.hypot(g.x - c.x, g.y - c.y) < (c.role === 'mower' || c.role === 'spray' ? 3 : 2.2) && g.state !== 'flight')) {
       c.waited = (c.waited || 0) + 1.5; if (c.waited < 10) { c.wait = 1.5; continue; }
       c.pts.shift(); c.leg = null; c.waited = 0; continue;   // waited long enough: move on to the next lane
     }
-    const p = c.pts[0], walker = c.role !== 'mower';
-    if (!c.leg) { c.leg = drivePath(c.x, c.y, p.x, p.y, walker || at(p.x, p.y) === T.GREEN); if (!c.leg) { c.pts.shift(); continue; } c.ride = walker && Math.hypot(p.x - c.x, p.y - c.y) > 6; }   // v148: long trips in the utility cart
-    const w = c.leg[0] || [p.x, p.y], d = Math.hypot(w[0] - c.x, w[1] - c.y), sp = (c.role === 'mower' ? 1.5 : c.ride ? 1.7 : .7)*dt;
+    const p = c.pts[0], walker = c.role !== 'mower' && c.role !== 'spray';
+    if (!c.leg) { c.leg = drivePath(c.x, c.y, p.x, p.y, walker || at(p.x, p.y) === T.GREEN); if (!c.leg) { c.pts.shift(); continue; } c.ride = walker && c.role !== 'sandpro' && Math.hypot(p.x - c.x, p.y - c.y) > 6; }   // v148: long trips in the utility cart
+    const w = c.leg[0] || [p.x, p.y], d = Math.hypot(w[0] - c.x, w[1] - c.y), sp = (c.role === 'mower' ? 1.5 : c.role === 'spray' ? 1.2 : c.role === 'sandpro' ? .9 : c.ride ? 1.7 : .7)*dt;
     if (d > .02) c.head = Math.atan2(w[0] - c.x, w[1] - c.y);
-    if (d <= sp) { c.x = w[0]; c.y = w[1]; c.leg.shift(); if (!c.leg.length) { c.leg = null; c.pts.shift(); c.waited = 0; if (p.rake) c.wait = 4; } }
+    if (d <= sp) { c.x = w[0]; c.y = w[1]; c.leg.shift(); if (!c.leg.length) { c.leg = null; c.pts.shift(); c.waited = 0; if (p.rake) c.wait = 4; if (c.role === 'sandpro') c.wait = .6; } }
     else { c.x += (w[0] - c.x)/d*sp; c.y += (w[1] - c.y)/d*sp; }
   }
 }
 function syncCrew(){
   const t = performance.now()/1000;
-  for (const c of crew) { const M = c.mesh, K = M.K, moving = !(c.wait > 0) && !!c.leg, ride = c.role === 'mower' || (c.ride && moving);
+  for (const c of crew) { const M = c.mesh, K = M.K, moving = !(c.wait > 0) && !!c.leg, ride = ['mower', 'spray', 'sandpro'].includes(c.role) || (c.ride && moving);
     let d = 0; if (M.px != null) d = Math.hypot(c.x - M.px, c.y - M.py); M.px = c.x; M.py = c.y;
     M.root.position.set(W2(c.x), heightAt(c.x, c.y), Z2(c.y)); M.root.rotation.y = c.head;
     M.ride.visible = ride; K.walker.visible = !ride; M.tool.visible = !ride && c.role === 'green';
@@ -8202,7 +8233,12 @@ function clearCrew(){ for (const c of crew) dropCrew(c); crew = []; }
 // v142: leaves swirling in front of a working leaf blower
 function drawBlowers(now){
   if (S.mode !== 'build') return; const sc = clamp(cam.z/cam.fit, .6, 2.5);
-  for (const c of crew) { if (c.role !== 'blower' || !c.leg || c.wait > 0) continue;
+  for (const c of crew) { if ((c.role === 'spray' || c.role === 'sandpro') && c.leg && !(c.wait > 0)) {   // v149: spray mist behind the boom, sand dust behind the rake
+      const sp = c.role === 'spray', bx = c.x - Math.sin(c.head)*(sp ? .3 : .25), by = c.y - Math.cos(c.head)*(sp ? .3 : .25), n = sp ? 14 : 6;
+      for (let i = 0; i < n; i++) { const u = (i/(n - 1) - .5)*(sp ? .66 : .3), t = (i*.37 + now/(sp ? 500 : 650)) % 1, x = bx + Math.cos(c.head)*u, y = by - Math.sin(c.head)*u, p = proj(x, y, heightAt(x, y) + .03);
+        ctx.fillStyle = sp ? `rgba(220,240,255,${(1 - t)*.45})` : `rgba(214,192,140,${(1 - t)*.55})`; ctx.beginPath(); ctx.arc(p.x, p.y - t*5*sc, (sp ? 1.1 : 1.6)*sc*(1 + t), 0, 6.283); ctx.fill(); }
+      continue; }
+    if (c.role !== 'blower' || !c.leg || c.wait > 0) continue;
     const fx = c.x + Math.sin(c.head)*.35, fy = c.y + Math.cos(c.head)*.35, p = proj(fx, fy, heightAt(fx, fy) + .04);
     for (let i = 0; i < 9; i++) { const t = (i/9 + now/700) % 1, a = c.head + Math.sin(i*2.1 + now/300)*1.2, d = t*18*sc; ctx.fillStyle = ['#d9542e','#e3a23a','#c9702e'][i % 3] + Math.round((1 - t)*200 + 30).toString(16).padStart(2, '0');
       ctx.fillRect(p.x + Math.sin(a)*d, p.y - Math.sin(t*Math.PI)*7*sc + Math.cos(a)*d*.4, 2.4*sc, 1.6*sc); } }
@@ -11404,7 +11440,7 @@ function frame(now){
   const atRange = typeof RG3 !== 'undefined' && RG3 && RG3.open;
   if (S.active && S.speed > 0 && S.mode === 'build' && !atRange) for (let i=0; i<S.speed && S.active; i++) sim(dt);
   if (S.active && S.mode === 'play' && P.rl) { P.rl.t += dtp; if (P.rl.t >= P.rl.T) { const r = P.rl; P.rl = null; P.fl = { ...r.f, tx:r.tx, ty:r.ty, rollTo:null, rolled:true, bow:null }; landP(); } }
-  if (S.active && S.mode === 'play') { if (P.cel > 0) P.cel -= dtp; stepMeter(dtp); if (P.fl) { const f = P.fl; f.t += dtp; if (f.t >= f.T) { if (f.ent && (f.sink == null || f.sink < CUP_T)) f.sink = f.sink == null ? 0 : f.sink + dtp; else landP(); } } }
+  if (S.active && S.mode === 'play') { if (P.cel > 0) P.cel -= dtp; if (P.react && (P.react.t -= dtp) <= 0) P.react = null; stepMeter(dtp); if (P.fl) { const f = P.fl; f.t += dtp; if (f.t >= f.T) { if (f.ent && (f.sink == null || f.sink < CUP_T)) f.sink = f.sink == null ? 0 : f.sink + dtp; else landP(); } } }
   if (S.follow) {
     const g = S.golfers.find(g => g.id === S.follow);
     if (!g || S.mode !== 'build') S.follow = null;
