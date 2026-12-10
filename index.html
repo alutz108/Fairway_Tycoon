@@ -9384,6 +9384,7 @@ function renderClub(){
     { const fw = G.reduce((a, t) => a + (t === T.FAIR ? 1 : 0), 0);   // v144
       h += `<details class="fold"><summary>${gi('turf')}Fairway grass & mowing <span class="small muted" style="font-weight:500">· ${turfK().name}</span></summary><p class="small muted">${esc(turfK().blurb)}</p><div class="chips">${Object.entries(TURFS).map(([k, t]) => `<button class="chip${(S.turf || 'bent') === k ? ' on' : ''}" data-turf="${k}">${t.name}</button>`).join('')}</div><p class="small muted">Changing grass re-sods every fairway: ${fmt(8*fw)} (${fw} tiles).</p><h3 class="sec">Mowing pattern</h3><div class="chips">${MOWS.map((m, k) => `<button class="chip${(S.mowDef ?? 0) === k ? ' on' : ''}" data-mowdef="${k}">${m}</button>`).join('')}</div><p class="small muted">Stripes follow each hole. Set a different pattern on any hole in its hole editor.</p></details>`; }
     h += `<details class="fold"><summary>${gi('flag')}Difficulty <span class="small muted" style="font-weight:500">· ${(DIFF[S.diff] || {}).name || S.diff}</span></summary>` + diffChips('data-cdiff') + `</details>`;
+    h += `<details class="fold"><summary>${gi('flag')}Keep playing when away <span class="small muted" style="font-weight:500">· ${bgOn() ? 'On' : 'Off'}</span></summary><p class="small muted">When this tab or app is hidden, your course keeps running at the current speed. It pauses itself after ${BG_DAYS} days or if money drops below $0. Pause the game first if you want it to wait for you.</p><div class="row" style="gap:6px;flex-wrap:wrap">` + [['on', 'On'], ['off', 'Off']].map(([v, n]) => `<button class="chip${(bgOn() ? 'on' : 'off') === v ? ' on' : ''}" data-cbg="${v}">${n}</button>`).join('') + `</div></details>`;
     h += `<details class="fold"><summary>${gi('club')}Club name &amp; trophy</summary>`;
     const champs = S.history.filter(r => r.name === S.trophy).length;
     h += `<label class="small muted" for="fClub">Club name</label><div class="mrow" style="border:0"><input id="fClub" data-field="clubName" value="${esc(S.clubName)}" maxlength="40"></div>`;
@@ -9539,6 +9540,7 @@ $('clubBody').addEventListener('click', e => {   // v144: fairway grass and mowi
   const k = tb.dataset.turf; if (k === (S.turf || 'bent')) return; const fw = G.reduce((a, t) => a + (t === T.FAIR ? 1 : 0), 0), c = 8*fw;
   if (S.money < c) return toast(`Re-sodding costs ${fmt(c)}.`); if (!confirm(`Switch every fairway to ${TURFS[k].name} for ${fmt(c)}?`)) return;
   S.money -= c; book('build', -c); S.turf = k; terrainDirty = true; recompute(); saveGame(); updateHUD(); toast(`🌱 Fairways re-sodded with ${TURFS[k].name}.`, 2600); renderClub(); });
+$('clubBody').addEventListener('click', e => { const bb = e.target.closest('[data-cbg]'); if (!bb) return; store.opts = store.opts || {}; store.opts.bg = bb.dataset.cbg; saveStore(); toast(bgOn() ? 'Your course keeps playing while you’re away.' : 'Your course now waits for you when you leave.'); const card = $('club').querySelector('.card'), st = card ? card.scrollTop : 0; renderClub(); if (card) card.scrollTop = st; });   // v150
 $('clubBody').addEventListener('click', e => { const db = e.target.closest('[data-cdiff]'); if (!db) return; S.diff = db.dataset.cdiff; saveGame(); toast(`${diffOf().icon} ${diffOf().name} difficulty.`); const card = $('club').querySelector('.card'), st = card ? card.scrollTop : 0; renderClub(); if (card) card.scrollTop = st; });
 $('clubBody').addEventListener('click', e => { const fb = e.target.closest('[data-feeadj]'); if (!fb) return; const k = fb.dataset.feeadj; ensureFees(); S[k] = clamp((S[k] || S.fee) + +fb.dataset.d, 5, 300); updateHUD(); const card = $('club').querySelector('.card'), st = card ? card.scrollTop : 0; renderClub(); if (card) card.scrollTop = st; });
 $('clubBody').addEventListener('click', e => { const ch = e.target.closest('[data-challenge]'); if (ch) { challengeMember(+ch.dataset.challenge); } });
@@ -11434,10 +11436,41 @@ let lastInteract = 0, idleN = 0;
 for (const ev of ['pointerdown','pointermove','wheel','keydown','touchstart']) window.addEventListener(ev, () => { lastInteract = performance.now(); }, { passive:true });
 document.addEventListener('gesturestart', e => e.preventDefault());
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+// ---------- background play (v150) ----------
+// Browsers stop drawing a hidden tab or a minimised window, so the course would freeze. While hidden, a 1-second timer
+// (browsers slow it down, but don't stop it) runs the simulation for the time that passed, without drawing. Anything it
+// couldn't get to (a sleeping laptop, an iPhone app in the background) is caught up a little each frame when you come back.
+// It pauses itself after BG_DAYS days away, or if money drops below $0, so the bank can't take the course while you're gone.
+const BG_DAYS = 14;
+let bgDebt = 0, bgLast = 0, bgAway = null;
+const bgOn = () => ((store.opts || {}).bg || 'on') !== 'off';
+function bgCan(){ return S.active && S.mode === 'build' && S.speed > 0 && !S.visit && !S.repoHold && !(typeof RG3 !== 'undefined' && RG3 && RG3.open); }
+function bgDrain(ms){
+  if (bgDebt <= 0) return; if (!bgCan()) { bgDebt = 0; return; }
+  if (!bgAway) bgAway = { day:S.day, money:S.money };
+  const t0 = performance.now();
+  while (bgDebt > 0 && performance.now() - t0 < ms) {
+    for (let k = 0; k < 20 && bgDebt > 0; k++) { bgDebt -= .05; for (let i = 0; i < S.speed && S.active; i++) sim(.05); }
+    if (S.money < 0 || S.day - bgAway.day >= BG_DAYS) { bgAway.stop = S.money < 0 ? 'money' : 'days'; S.speed = 0; bgDebt = 0; break; }
+  }
+}
+function bgDone(){
+  if (!bgAway || bgDebt > 0 || document.hidden) return;
+  const d = S.day - bgAway.day, m = Math.round(S.money - bgAway.money), stop = bgAway.stop; bgAway = null;
+  if (d < 1 && !stop) return;
+  toast(`While you were away: ${d} day${d === 1 ? '' : 's'} played, ${m >= 0 ? '+' : '−'}${fmt(Math.abs(m))}.` + (stop === 'money' ? ' Paused: money went below $0.' : stop === 'days' ? ` Paused after ${BG_DAYS} days away.` : ''), 5200);
+  saveGame(); updateHUD();
+}
+setInterval(() => { if (!document.hidden || !bgOn()) return; const now = performance.now(); if (bgLast) bgDebt += (now - bgLast)/1000; bgLast = now; bgDrain(400); }, 1000);
+document.addEventListener('visibilitychange', () => { const now = performance.now();
+  if (document.hidden) { bgLast = bgOn() && bgCan() ? now : 0; return; }
+  if (bgLast && bgOn()) bgDebt += (now - bgLast)/1000; bgLast = 0; });
+
 let last = performance.now(), hudT = 0;
 function frame(now){
   const dtRaw = (now - last)/1000, dt = Math.min(.05, dtRaw), dtp = Math.min(.1, dtRaw); last = now; lastDtp = dtp; stepFps(dtRaw); stepScenery(now);
   const atRange = typeof RG3 !== 'undefined' && RG3 && RG3.open;
+  if (bgDebt > 0) bgDrain(22); else if (bgAway) bgDone();   // v150: catch up time spent away, a bit each frame
   if (S.active && S.speed > 0 && S.mode === 'build' && !atRange) for (let i=0; i<S.speed && S.active; i++) sim(dt);
   if (S.active && S.mode === 'play' && P.rl) { P.rl.t += dtp; if (P.rl.t >= P.rl.T) { const r = P.rl; P.rl = null; P.fl = { ...r.f, tx:r.tx, ty:r.ty, rollTo:null, rolled:true, bow:null }; landP(); } }
   if (S.active && S.mode === 'play') { if (P.cel > 0) P.cel -= dtp; if (P.react && (P.react.t -= dtp) <= 0) P.react = null; stepMeter(dtp); if (P.fl) { const f = P.fl; f.t += dtp; if (f.t >= f.T) { if (f.ent && (f.sink == null || f.sink < CUP_T)) f.sink = f.sink == null ? 0 : f.sink + dtp; else landP(); } } }
