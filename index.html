@@ -1223,7 +1223,7 @@ const TOOLS = {
   water:   { name:'Pond',    cost:60,  paint:T.WATER, sw:'#3f86c8' },
   dogleg:  { name:'Dogleg',  cost:100, icon:'↪️' },
   bridge:  { name:'Bridge',  cost:80,  icon:'🌉', tap:true },
-  ...Object.fromEntries(Object.entries({ snack:'🌭', drinks:'🥤', bench:'🪑', restroom:'🚻', proshop:'🛍️', range:'🎯', putting:'⛳', carts:'🚗', restaurant:'🍽️', tennis:'🎾', pickle:'🏓', pool:'🏊', parking:'🅿️', shortgame:'⛳', halfway:'🏡', fitness:'💪', eventlawn:'💒', windmill:1, lighthouse:1, gazebo:1, fountain:1, statue:1, scoreboard:1, grandstand:1 }).map(([k]) => ['f_' + k, { fac:k }])),
+  ...Object.fromEntries(Object.entries({ snack:'🌭', drinks:'🥤', bench:'🪑', restroom:'🚻', proshop:'🛍️', range:'🎯', putting:'⛳', carts:'🚗', caddie:'🎒', restaurant:'🍽️', tennis:'🎾', pickle:'🏓', pool:'🏊', parking:'🅿️', shortgame:'⛳', halfway:'🏡', fitness:'💪', eventlawn:'💒', windmill:1, lighthouse:1, gazebo:1, fountain:1, statue:1, scoreboard:1, grandstand:1 }).map(([k]) => ['f_' + k, { fac:k }])),
   raise:   { name:'Raise',   cost:40,  elev:1,  icon:'⛰️' },
   lower:   { name:'Lower',   cost:40,  elev:-1, icon:'🔻' },
   smooth:  { name:'Smooth',  cost:20,  elev:'smooth', icon:'〰️' },
@@ -1465,6 +1465,7 @@ const GI = {
   drinks:`<path d="M12 15h24l-3 27H15z" fill="#e2483d" ${giS()}/><path d="M14 22h20l-1 8H15z" fill="#fff"/><rect x="10" y="11" width="28" height="6" rx="2" fill="#f4f4ef" ${giS()}/><path d="M27 11l5-8h5" fill="none" stroke="#2f6fd6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`,
   halfway:`<path d="M8 24h32v18H8z" fill="#f3ead6" ${giS()}/><path d="M4 26 24 9l20 17z" fill="#c2492f" ${giS()}/><rect x="30" y="8" width="5" height="10" fill="#8d877d" ${giS('stroke-width="2"')}/><rect x="13" y="29" width="10" height="7" rx="1" fill="#9fd3f0" ${giS('stroke-width="2"')}/><rect x="27" y="30" width="7" height="12" rx="1" fill="#8a5a34" ${giS('stroke-width="2"')}/><path d="M10 37h16" stroke="#e85d9a" stroke-width="3" stroke-linecap="round"/>`,
   bench:`<rect x="6" y="14" width="36" height="7" rx="2" fill="#c98a4f" ${giS()}/><rect x="6" y="24" width="36" height="7" rx="2" fill="#c98a4f" ${giS()}/><path d="M10 31v11M38 31v11M10 21v3M38 21v3" stroke="${GI_O}" stroke-width="3.5" stroke-linecap="round"/>`,
+  caddie:`<rect x="5" y="5" width="38" height="38" rx="9" fill="#2f6b3a" ${giS('stroke-width="3"')}/><path d="M20 16l-3-9M24 16V6M28 16l3-9" stroke="#f4f4ef" stroke-width="3" stroke-linecap="round"/><rect x="17" y="15" width="14" height="26" rx="5" fill="#f4f4ef" ${giS()}/><path d="M17 22h14" stroke="#e2483d" stroke-width="3"/>`,
   restroom:`<rect x="5" y="5" width="38" height="38" rx="9" fill="#2f8fb0" ${giS('stroke-width="3"')}/><circle cx="16" cy="13" r="3.6" fill="#fff"/><path d="M12 19h8l1 11h-2v9h-6v-9h-2z" fill="#fff"/><circle cx="32" cy="13" r="3.6" fill="#fff"/><path d="M28 19h8l3 13h-4v7h-6v-7h-4z" fill="#fff"/><path d="M24 10v30" stroke="#fff" stroke-width="2" opacity=".6"/>`,
   proshop:`<path d="M9 17h30l-2 26H11z" fill="#2fa84f" ${giS()}/><path d="M17 17v-4a7 7 0 0 1 14 0v4" fill="none" ${giS('stroke-width="3"')}/><circle cx="24" cy="30" r="5" fill="#fff" ${giS('stroke-width="2"')}/><path d="M13 21h22" stroke="#fff" stroke-width="2" opacity=".5"/>`,
   range:`<circle cx="24" cy="24" r="19" fill="#fff" ${giS('stroke-width="3"')}/><circle cx="24" cy="24" r="13" fill="#e2483d"/><circle cx="24" cy="24" r="8" fill="#fff"/><circle cx="24" cy="24" r="3.5" fill="#e2483d"/><circle cx="35" cy="13" r="5" fill="#fff" ${giS('stroke-width="2.2"')}/>`,
@@ -1715,11 +1716,12 @@ const LV_FX = {
   drinks:'More coolers. More sales, and golfers walk over from farther away.',
   putting:'A bigger practice green. Golfers putt and chip better.',
   carts:'A bigger fleet. More rentals at a better price.',
+  caddie:'More caddies on the roster (2 more each level), better green reads, and a higher caddie fee.',
   bench:'A shaded bench. Golfers get more of their energy back.',
   restroom:'Nicer restrooms. Golfers leave in a better mood.'
 };
 let facSel = -1;
-function openFacEd(fi){
+function openFacEd(fi){ if (visitLock()) return;
   const f = S.facilities[fi]; if (!f) return; const F = FACS[f.type];
   if (F.kind === 'scenery') { facSel = fi; $('facEdTitle').textContent = `${F.icon} ${F.name}`; $('facEdBody').innerHTML = `<p class="small muted">${F.blurb}</p><div class="btns">${canTurn(f) ? '<button class="btn alt" data-frot="1">↻ Turn it</button>' : ''}<button class="btn alt" data-fmove="1">✥ Move it</button></div>`; $('facEd').classList.remove('hidden'); return; }
   facSel = fi; const lv = facLvOf(f), cost = upCost(f);
@@ -1755,7 +1757,7 @@ function fmCheck(f, x0, y0){
   }
   return '';
 }
-function startFacMove(fi){
+function startFacMove(fi){ if (visitLock()) return;
   if (S.event) return toast('The course is locked while an event is on'); const f = S.facilities[fi]; if (!f) return;
   $('facEd').classList.add('hidden'); facSel = -1; FMOVE = fi; FMOVE_AT = null; S.tray = null; S.tool = 'move'; buildTools(); updateHoleBar();
 }
@@ -3169,17 +3171,38 @@ function syncStaging(show){
   stageMeshes.forEach((m, i) => { const s2 = sl[i]; m.visible = !!s2; if (!s2) return;
     m.position.set(W2(s2.x), heightAt(s2.x, s2.y), Z2(s2.y)); m.rotation.y = s2.f - Math.PI/2; m.userData.cart.visible = i < idle; });
 }
-function dropPerson(id){ const r = people.get(id); if (!r) return; if (r.rake) scene.remove(r.rake); scene.remove(r.root); scene.remove(r.ball); if (r.parked) scene.remove(r.parked); people.delete(id); for (const g of r.geos || []) g.dispose(); }
+function dropPerson(id){ const r = people.get(id); if (!r) return; if (r.cad) { scene.remove(r.cad.root); for (const q of r.cad.K.geos) q.dispose(); } if (r.rake) scene.remove(r.rake); scene.remove(r.root); scene.remove(r.ball); if (r.parked) scene.remove(r.parked); people.delete(id); for (const g of r.geos || []) g.dispose(); }
+// v153: caddies. Same jointed person as the golfers, in a white bib, carrying the golfer's own bag
+function makeCaddie(g, gl){
+  const L = resolveLook(autoLook('caddie' + g.id), null), k = (g.id || 0)*7 + 3, pk = a => a[k % a.length];
+  Object.assign(L, { shirt:'vest', shirtH:pk(['#2e3b55', '#1f5c35', '#7f8c8d', '#5b6b4e']), shirt2H:'#f4f4ef', pants:'pants', pantsH:'#d8cfb0', shoes:'sneaker', shoesH:'#f4f4ef', hat:pk(['cap', 'bucket', 'cap']), hatH:'#1f5c35', glasses:'none',
+    bag: gl.bag && gl.bag !== 'none' ? gl.bag : 'stand', bagH:gl.bagH, bag2H:gl.bag2H, covers:gl.covers, logoBag:gl.logoBag, logoCap:false, logoShirt:false, work:false });
+  const K = makeRig(L), root = new TH.Group(); root.add(K.walker); root.scale.setScalar(1.3); root.visible = false; scene.add(root);
+  return { root, K, x:null, y:null, phase:0, head:0, t:performance.now() };
+}
+function placeCaddie(rec, vis, tx, ty, face){
+  const c = rec.cad; if (!c) return; c.root.visible = !!vis; if (!vis) return;
+  const now = performance.now(), dt = Math.min(.1, (now - c.t)/1000)*Math.max(1, S.speed || 1); c.t = now;
+  if (c.x == null || Math.hypot(tx - c.x, ty - c.y) > 4) { c.x = tx; c.y = ty; }
+  const dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy), moving = d > .05, step = Math.min(d, dt*(d > 1.2 ? 3.2 : 1.7));
+  if (moving) { c.x += dx/d*step; c.y += dy/d*step; c.head = Math.atan2(dx, dy); c.phase += step*18; } else if (face != null) c.head = face;
+  const K = c.K, ph = c.phase + .4; K.legL.rotation.x = moving ? Math.sin(c.phase)*.5 : 0; K.legR.rotation.x = -K.legL.rotation.x;
+  K.shinL.rotation.x = moving ? .06 + .75*Math.max(0, -Math.cos(ph)) : 0; K.shinR.rotation.x = moving ? .06 + .75*Math.max(0, Math.cos(ph)) : 0;
+  K.walker.position.y = moving ? Math.abs(Math.sin(c.phase))*.012 : 0; K.upper.rotation.x = moving ? .05 : 0;
+  c.root.position.set(W2(c.x), heightAt(c.x, c.y), Z2(c.y)); c.root.rotation.y = c.head;
+}
 function syncGolfers(){
   const seen = new Set(), show = S.mode !== 'play';
   for (const g of S.golfers) {
     seen.add(g.id);
-    let rec = people.get(g.id); if (!rec) { rec = makePerson(golferLook(g)); people.set(g.id, rec); }
+    if (g.caddie == null && g.ep && S.event && !S.event.open) g.caddie = 'ev';   // v153: pro tournament players have caddies
+    let rec = people.get(g.id); if (!rec) { const gl = golferLook(g); rec = makePerson(g.caddie ? { ...gl, bag:'none' } : gl); if (g.caddie) rec.cad = makeCaddie(g, gl); people.set(g.id, rec); }
     // the golfer's parked cart (stays on the path while they walk to their ball)
     { const pk = show && g.cartOn && !g.driving && g.cartAt && !g.done;
       if (pk && !rec.parked) { rec.parked = new TH.Mesh(cartGeo(), GV2_MAT); rec.parked.castShadow = true; rec.parked.scale.setScalar(1.3); scene.add(rec.parked); }
       if (rec.parked) { rec.parked.visible = !!pk; if (pk) { const c = g.cartAt; rec.parked.position.set(W2(c.x), heightAt(c.x, c.y), Z2(c.y)); rec.parked.rotation.y = c.f || 0; } } }
-    if (!show) { rec.root.visible = false; rec.ball.visible = false; continue; }
+    if (!show) { rec.root.visible = false; rec.ball.visible = false; placeCaddie(rec, false); continue; }
+    if (g.inCart || (g.state === 'chore' && g.chore) || (g.state === 'using' && g.uf)) placeCaddie(rec, !g.inCart, g.x + .45, g.y + .2, null);
     if (g.inCart) { rec.root.visible = false; placeBall(rec, !g.leaving && !g.toTee, g.bx, g.by, 0); continue; }
     setPassenger(rec, g.cart && g.passenger && g.passenger.inCart === g ? g.passenger : null);
     if (g.state === 'chore' && g.chore) {   // v136
@@ -3205,6 +3228,10 @@ function syncGolfers(){
     const read = putt && h && g.state === 'address' && g.up && g.t > .65 && !rk;   // v149: read the putt from behind the ball first
     if (read) { const ux = h.pin.x + .5 - g.bx, uy = h.pin.y + .5 - g.by, d = Math.hypot(ux, uy) || 1; px = g.bx - ux/d*.34; py = g.by - uy/d*.34; fc = Math.atan2(ux, uy); }
     placePerson(rec, px, py, { cart: !rk && g.cart && g.state === 'walk', walking: !rk && (g.state === 'walk' || !!g.qWalk), read, swing: !read && ((g.state === 'address' && g.up !== false) || follow || (g.state === 'practice' && swingA !== 0)), swingA, putt, cheer: g.cel > 0, sad: g.sad, react: rk, face: fc });
+    if (rec.cad) { const hd = rec.head || 0, rx = Math.cos(hd), ry = -Math.sin(hd), mvg = g.state === 'walk' || !!g.qWalk;   // v153: the caddie walks a step behind, stands back for the shot
+      if ((hitting || read) && h) { const ux = h.pin.x + .5 - g.bx, uy = h.pin.y + .5 - g.by, d = Math.hypot(ux, uy) || 1, tx = g.bx - ux/d*.75 + uy/d*.32, ty = g.by - uy/d*.75 - ux/d*.32; placeCaddie(rec, true, tx, ty, Math.atan2(g.bx - tx, g.by - ty)); }
+      else if (mvg) placeCaddie(rec, true, px - Math.sin(hd)*.34 + rx*.24, py - Math.cos(hd)*.34 + ry*.24, null);
+      else placeCaddie(rec, true, px + rx*.42, py + ry*.42, hd); }
     if (g.cel > 0) { rec.root.position.y += Math.abs(Math.sin(g.cel*11))*.2; rec.legL.rotation.x = -.5; rec.legR.rotation.x = .5; if (rec.shinL) rec.shinL.rotation.x = rec.shinR.rotation.x = .5; }
     if (g.fl) { const f = g.fl, t = clamp(f.t/f.T, 0, 1); placeBall(rec, true, lerp(f.fx, f.tx, t), lerp(f.fy, f.ty, t), f.apex*4*t*(1-t)*.42); }
     else placeBall(rec, !g.leaving && !g.toTee, g.bx, g.by, 0);
@@ -3766,7 +3793,7 @@ function stepGolfer(g, dt){
     // visible), walks to the ball, then walks back to the cart when the next shot or tee is far enough to be worth driving.
     const drv = g.grp && g.slot % 2 === 1 ? S.golfers.find(o => o.grp === g.grp && o.slot === g.slot - 1 && !o.done) : null;
     g.inCart = null;
-    const rider = !!((g.mid || g.rented) && !g.ep && cartsAvail()), mv = (x, y, sp) => { const d = Math.hypot(x - g.x, y - g.y), st = sp*dt; if (d <= st) { g.x = x; g.y = y; return true; } g.x += (x - g.x)/d*st; g.y += (y - g.y)/d*st; return false; };
+    const rider = !!((g.mid || g.rented) && !g.ep && !g.caddie && cartsAvail()), mv = (x, y, sp) => { const d = Math.hypot(x - g.x, y - g.y), st = sp*dt; if (d <= st) { g.x = x; g.y = y; return true; } g.x += (x - g.x)/d*st; g.y += (y - g.y)/d*st; return false; };
     const walkTo = (x, y, sp) => { const wp = Math.hypot(x - g.x, y - g.y) > sp*dt ? walkVia(g, x, y, true) : null; if (wp) { if (mv(wp[0], wp[1], sp)) g.wr.shift(); return false; } return mv(x, y, sp); };   // v115: walking to a cart goes around water and rocks too
     const pace = (staffN('marshal') ? 1.12 : 1)*(wx().k === 'rain' ? .85 : 1);
     let riding = false;
@@ -4078,7 +4105,7 @@ function holeOut(g){
     const n = S.holes[g.hole];
     const far = Math.hypot(n.tee.x - prev.pin.x, n.tee.y - prev.pin.y) > 9, cart = !!(nearestPath(prev.pin.x+.5, prev.pin.y+.5) || nearestPath(n.tee.x+.5, n.tee.y+.5) || cartRoute(prev.pin.x+.5, prev.pin.y+.5, n.tee.x+.5, n.tee.y+.5));
     if ((g.mid || g.rented) && !g.ep) { if (cart) g.sat += 1.5; else if (far && !cartsAvail()) { g.sat -= 4; if (!text && Math.random() < .6) text = 'No cart path out here?'; } }
-    else if (far) { g.sat -= 3; if (!text && Math.random() < .6) text = 'Long walk to the next tee.'; }
+    else if (far) { g.sat -= g.caddie ? 1 : 3; if (!text && Math.random() < (g.caddie ? .2 : .6)) text = g.caddie ? 'Long walk, but my caddie keeps it fun.' : 'Long walk to the next tee.'; }
     setGolferTee(g, n); g.toTee = true; g.state = 'walk'; planDetour(g, prev, n);
   } else { goHome(g); if (!text) text = g.sat > 60 ? pick(LINES.goodEnd) : g.sat < 40 ? pick(LINES.badEnd) : null; }
   if (g.ep && S.event) { if (diff < 0) crowdCheer = Math.max(crowdCheer, sc === 1 ? 4 : 2.2); else crowdClap = Math.max(crowdClap, 1.6); if (crowdQuiet && crowdQuiet.g === g && diff <= 0) crowdCheer = Math.max(crowdCheer, 1.2); }
@@ -4750,6 +4777,7 @@ const FACS = {
   proshop:    { name:'Pro Shop',      icon:'🛍️', w:2, h:2, cost:6000, upkeep:60, unique:true, kind:'arrive', blurb:'Golfers browse before their round. Big spenders buy more.' },
   range:      { name:'Driving Range', icon:'🎯', w:2, h:5, cost:8000, upkeep:50, unique:true, kind:'arrive', blurb:'Golfers pay to warm up and play a little better.' },
   putting:    { name:'Putting Green', icon:'⛳', w:2, h:2, cost:3000, upkeep:30, unique:true, kind:'arrive', blurb:'Free practice green. Golfers chip and putt a bit better.' },
+  caddie:     { name:'Caddie Shack',  icon:'🎒', w:1, h:1, cost:3500, upkeep:25, unique:true, kind:'arrive', blurb:'Caddies for golfers who walk. They carry the bag, read the greens and make long walks easier. Pro tournament players bring their own caddies.' },
   carts:      { name:'Cart Barn',     icon:'🚗', w:2, h:2, cost:5000, upkeep:40, unique:true, kind:'arrive', blurb:'Rents carts to visitors, seniors especially. Carts drive the fairways and rough (never greens, tees or bunkers) and use your cart paths when they can.' },
   tennis:     { name:'Tennis Court',   icon:'🎾', w:2, h:3, cost:7000, upkeep:35, kind:'club', blurb:'A tennis court for your members. Happier members, more people want to join, and court fees every day.' },
   pickle:     { name:'Pickleball Courts', icon:'🏓', w:2, h:2, cost:5000, upkeep:25, kind:'club', blurb:'Pickleball courts: hugely popular. Happier members, more applications, and court fees every day.' },
@@ -4769,11 +4797,11 @@ const FACS = {
   statue:     { name:'Founder statue', icon:'🗿', w:1, h:1, cost:1200, upkeep:2, kind:'scenery', blurb:'A bronze statue of your club’s founder.' }
 };
 const landmarksNear = h => S.facilities.filter(f => FACS[f.type].kind === 'scenery' && !FACS[f.type].stand).filter(f => { const c = facCenter(f); return Math.hypot(c.x - h.pin.x - .5, c.y - h.pin.y - .5) < 6 || Math.hypot(c.x - h.tee.x - .5, c.y - h.tee.y - .5) < 6; }).length;
-for (const [k,v] of Object.entries({ putting:1, proshop:1.5, carts:2, range:2.5, restaurant:3 })) FACS[k].req = v;
+for (const [k,v] of Object.entries({ putting:1, proshop:1.5, carts:2, caddie:2, range:2.5, restaurant:3 })) FACS[k].req = v;
 const facCenter = f => { const F = FACS[f.type]; return { x: f.x + F.w/2, y: f.y + F.h/2 }; };
 const hasFac = t => S.facilities.some(f => f.type === t);
 function earnFac(cat, amt, g){ amt = Math.round(amt*(cat === 'shop' && staffN('clerk') ? 1.4 : cat === 'food' && staffN('chef') ? 1.35 : 1)); S.money += amt; book(cat, amt); if (g) g.spent = (g.spent || 0) + amt; }
-function facTap(x, y){
+function facTap(x, y){ if (visitLock()) return;
   if (S.event) return toast('The course is locked while an event is on');
   const ft = TOOLS[S.tool].fac, F = FACS[ft];
   if (isPar3() && !PAR3_FAC.includes(ft) && F.kind !== 'scenery') return toast(`A par 3 course doesn’t have room for a ${F.name}.`);
@@ -4800,6 +4828,7 @@ function removeFacility(fi){
   S.facilities.splice(fi, 1); S.money += refund; book('build', refund); spend(-refund);
   toast(`${F.name} removed. Sold for ${fmt(refund)}.`);
 }
+const cadFree = () => 2 + 2*typeLv('caddie') - S.golfers.filter(o => o.caddie === true && !o.done).length;   // v153
 function arriveExtras(g){ if (!g) return;
   if (!g || g.ep) return;
   if (hasFac('parking')) g.sat += .4*typeLv('parking');
@@ -4807,6 +4836,9 @@ function arriveExtras(g){ if (!g) return;
   const pairDrv = g.grp && g.slot % 2 === 1 ? S.golfers.find(o => o.grp === g.grp && o.slot === g.slot - 1) : null;
   if (pairDrv) { if (pairDrv.rented) g.rented = true; }
   else if (hasFac('carts') && !g.mid && Math.random() < (g.type === 'senior' ? .85 : .2 + .35*sp + (staffN('cartie') ? .15 : 0) + .1*(typeLv('carts') - 1))) { g.rented = true; earnFac('carts', Math.round(15*earnMul('carts')), g); }
+  if (hasFac('caddie') && !g.rented && !g.mp && cadFree() > 0 && Math.random() < .22 + .35*sp + .08*(typeLv('caddie') - 1) + (g.mid ? .1 : 0)) {   // v153: walkers can take a caddie
+    const lv = typeLv('caddie'), b = g.bonus || {}; g.caddie = true; earnFac('caddie', Math.round(25*earnMul('caddie')), g); g.sat += 2 + lv; g.bonus = { ...b, pt:(b.pt || 0) + .015*lv, ac:(b.ac || 0) + .01*lv };
+    if (Math.random() < .3) say(g, pick(['Got a caddie today. Feels like a tour pro!', 'My caddie says it breaks left.', 'Nice to have someone carry the bag.'])); }
   const warm = [];
   if (hasFac('range') && Math.random() < .3 + .35*sp + .1*(typeLv('range') - 1)) { const lv = typeLv('range'); earnFac('range', Math.round(8*earnMul('range')), g); g.bonus = { ...(g.bonus || {}), dr:.02*lv, ac:.03*lv }; g.sat += 1 + lv + (specOf('range') === 'grass' ? 2 : 0); warm.push(S.facilities.find(f => f.type === 'range')); }
   if (hasFac('putting') && Math.random() < .5 + .1*(typeLv('putting') - 1)) { const lv = typeLv('putting'); g.bonus = { ...(g.bonus || {}), pt:.04*lv, ch:.02*lv }; g.sat += lv; if (Math.random() < .5) warm.push(S.facilities.find(f => f.type === 'putting')); }
@@ -5068,6 +5100,16 @@ function facModel(f){
     case 'snack': shell(0, 0, .55, .39, .5, null, 0); fwin(.276, .28, 0, .32, .14, 'x'); add('box', '#a5713f', [.31, .17, 0], [.07, .03, .4]); add('box', lv >= 5 ? UPG_NAVY : lv >= 4 ? UPG_CLUB : '#e2483d', [0,.5,0], [.7,.05,.66]); for (const z of [-.22,0,.22]) add('box', lv >= 5 ? UPG_GOLD : '#ffffff', [0,.53,z], [.7,.02,.08]); add('box','#a5713f',[.3,.2,0],[.06,.06,.5]); break;
     case 'drinks': add('box','#2f6fd6',[0,.18,0],[.42,.26,.3]); add('box', C.trim, [0,.32,0],[.46,.03,.34]); add('box', C.trim, [0,.07,0],[.44,.03,.32]); add('box','#ffffff',[0,.2,.152],[.3,.12,.01]); add('box','#e2483d',[0,.2,.156],[.26,.03,.01]); add('cyl','#d8d8d2',[0,.45,0],[.012,.55,.012]); if (lv < 5) add('cone', lv >= 4 ? UPG_CLUB : '#f2bd44', [0,.7,0], [.42,.14,.42]); for (const x of [-.12,.12]) add('cyl','#222222',[x,.05,.17],[.05,.02,.05],[Math.PI/2,0,0]); break;
     case 'bench': for (const z of [-.05,0,.05]) add('box','#9a6a3e',[0,.16,z],[.52,.02,.04]); for (const y of [.24,.31]) add('box','#9a6a3e',[0,y,-.08],[.52,.045,.015],[-.12,0,0]); for (const x of [-.24,.24]) { add('box','#24463a',[x,.08,0],[.025,.16,.15]); add('box','#24463a',[x,.25,-.08],[.025,.2,.02]); add('box','#24463a',[x,.22,0],[.025,.015,.15]); } break;
+    case 'caddie': {   // v153: caddie shack with a bag rack out front
+      shell(-.05, 0, .52, .36, .5, lv >= 5 ? UPG_GOLD : lv >= 4 ? UPG_CLUB : C.roof, .22); fdoor(.211, -.1, .14, .27, '#6b4a2e', 'x'); fwin(.211, .26, .12, .13, .1, 'x');
+      add('box', '#6b4a2e', [.36, .13, 0], [.04, .02, .62]); add('box', '#6b4a2e', [.36, .05, -.3], [.04, .1, .03]); add('box', '#6b4a2e', [.36, .05, .3], [.04, .1, .03]);
+      ['#f4f4ef', '#2e3b55', '#e2483d', '#1f5c35'].slice(0, Math.min(4, 2 + lv)).forEach((c, i) => { const z = -.22 + i*.15; add('cyl', c, [.4, .17, z], [.045, .26, .045], [0, 0, -.18]); add('cyl', '#3a3f46', [.43, .33, z], [.012, .08, .012], [0, 0, -.18]); add('cyl', '#3a3f46', [.44, .33, z + .025], [.012, .08, .012], [0, 0, -.25]); });
+      sign('CADDIES', '#2f6b3a', [.22, .5, 0]);
+      if (lv >= 2) add('box', '#8a6a4a', [.42, .08, .44], [.1, .04, .26]);
+      if (lv >= 3) { add('box', C.trim, [.3, .44, 0], [.22, .02, .62]); for (const z of [-.28, .28]) add('cyl', C.trim, [.4, .22, z], [.015, .44, .015]); }
+      if (lv >= 4) { add('box', UPG_PAVE, [.1, .012, 0], [.95, .02, .9]); upgLamp(add, .46, -.4, .55); }
+      if (lv >= 5) { upgPlanter(add, .44, .42); upgLights(add, .32, -.32, .32, .32, .52, 5); }
+      break; }
     case 'restroom': shell(0, 0, .6, .42, .5, lv >= 5 ? '#b87333' : lv >= 3 ? '#2e6b3e' : C.roof, .24); fdoor(.301, -.13, .13, .28, '#2f6fd6', 'x'); fdoor(.301, .13, .13, .28, '#c2577a', 'x'); fwin(0, .36, .251, .16, .06, 'z'); break;
     case 'proshop': shell(0, 0, 1.5, .59, 1.4, lv >= 5 ? UPG_NAVY : lv >= 4 ? UPG_CLUB : C.roof, .42); for (const z of [-.42,.42]) fwin(.752, .36, z, .36, .26, 'x'); for (const x of [-.4,.3]) fwin(x, .38, .702, .3, .2, 'z'); if (lv < 2) add('box', C.roof, [.82,.56,0],[.14,.03,1.25]); fdoor(.752, 0, .26, .44, C.door, 'x'); sign('PRO SHOP', lv >= 5 ? UPG_NAVY : '#1f5c35', [.775,.74,0]); break;
     case 'restaurant': shell(-.15, 0, 1.2, .55, 1.5, lv >= 5 ? '#2f3a46' : C.roof, .42, C.kind === 'flat' ? C.wall : '#c98a5e'); add('box','#b98b5c',[.7,.04,0],[.5,.06,1.5]);
@@ -5150,7 +5192,7 @@ const sideOpenFor = c => c === 'B' ? nA() >= 9 : bOpen();
 const sideOpen = () => !!S.event && !S.event.open && sideOpenFor(evC());
 const reqHoles = t => ((t && t.reqs || []).find(r => r[0] === 'holes') || [0, 1])[1];
 const crsOkFor = (t, c) => c !== 'B' || (bOpen() && cLen('B') >= reqHoles(t));
-function removeHole(i){
+function removeHole(i){ if (visitLock()) return;
   const lbl = holeLabel(i); S.holes.splice(i, 1); S.records.holes.splice(i, 1);
   for (const g of S.golfers) {
     if (g.leaving) continue;
@@ -5167,7 +5209,10 @@ let warnedCash = false;
 // Smooth: move a tile one level toward the average of its dry neighbors. Level: match the height where the stroke began.
 let levelTo = null;
 function smoothE(src, x, y){ let s = 0, n = 0; for (let dy=-1; dy<=1; dy++) for (let dx=-1; dx<=1; dx++) { const t = tile(x+dx, y+dy); if (t < 0 || t === T.WATER) continue; s += src[(y+dy)*COLS + x+dx]; n++; } const i = y*COLS + x, avg = Math.round(s/Math.max(1, n)); return clamp(src[i] + Math.sign(avg - src[i]), 0, EMAX); }
-function paintAt(tx, ty){
+// v153: a friend's course can be played, never changed
+let visitLockT = 0;
+function visitLock(){ if (!S.visit) return false; const n = performance.now(); if (n - visitLockT > 2500) { visitLockT = n; toast('This is your friend’s course. You can play it, but only they can change it.'); } return true; }
+function paintAt(tx, ty){ if (visitLock()) return;
   if (S.event) { if (!warnedCash) { toast('The course is locked while an event is on'); warnedCash = true; } return; }
   const tool = TOOLS[S.tool], cells = [];
   const r = !tool.thin ? Math.floor(((S.brush || 1) - 1)/2) : 0;   // v122: brushes 1×1, 3×3, 5×5, 7×7
@@ -5265,7 +5310,7 @@ function redo(){
   restore(a.s); if (a.cost) { S.money -= a.cost; book('build', -a.cost); }
   toast('Redone.');
 }
-function holeTap(x, y){
+function holeTap(x, y){ if (visitLock()) return;
   if (S.event) return toast('The course is locked while an event is on');
   const t = tile(x,y); if (t < 0) return;
   if (!ownedAt(x, y)) return notOwned();
@@ -8304,7 +8349,7 @@ function houseExtras(add, lv){
 }
 
 // ---------- monthly report ----------
-const REPORT_CATS = [['fees','Green fees'],['dues','Member dues'],['food','Food & drink'],['shop','Pro shop'],['range','Range fees'],['carts','Cart rentals'],['events','Events'],['banquet','Banquet & lodge'],['club','Country club'],['prize','Pro winnings'],['lessons','Lesson fees'],['build','Building'],['upkeep','Upkeep'],['staff','Staff'],['land','Land']];
+const REPORT_CATS = [['fees','Green fees'],['dues','Member dues'],['food','Food & drink'],['shop','Pro shop'],['range','Range fees'],['carts','Cart rentals'],['caddie','Caddie fees'],['events','Events'],['banquet','Banquet & lodge'],['club','Country club'],['prize','Pro winnings'],['lessons','Lesson fees'],['build','Building'],['upkeep','Upkeep'],['staff','Staff'],['land','Land']];
 function trackMoney(cat, amt){ if (!S.active) return; S.month = S.month || {}; S.month[cat] = (S.month[cat] || 0) + amt; if (amt > 0) S.dayInc = (S.dayInc || 0) + amt; else S.dayExp = (S.dayExp || 0) - amt; }
 function logDay(){ S.daily = S.daily || []; S.daily.push({ d:S.day, inc:Math.round(S.dayInc || 0), exp:Math.round(S.dayExp || 0), g:S.dayGolfers || 0, st:+S.course.stars.toFixed(2) }); if (S.daily.length > 56) S.daily.shift(); S.dayInc = 0; S.dayExp = 0; }
 function makeReport(){
@@ -8634,6 +8679,7 @@ const UPG_TXT = {
   restroom:['flower boxes by the door','a green roof, wash basin and lamp','a brick patio, hedges and a skylight','a copper roof with gold trim'],
   proshop:['an awning and sale displays out front','a second floor','a paved entrance, topiaries and a flag','navy roof, gold sign, lamps and flower bed'],
   putting:['two more cups','benches on both sides','a fringe collar, bunker, ball station and lights','a leaderboard and flower border'],
+  caddie:['a bag rack and a bench','a covered porch and a caddie board','a paved apron, lamp and flag','a gold sign, flower boxes and string lights'],
   carts:['two more carts','a carport over the cart line','solar panels and a paved apron','charging posts, gold sign and a flag'],
   restaurant:['two more patio tables','a second-floor dining room','a hedge row and a canvas patio awning','red carpet, gold rope, gold sign and lamps']
 };
@@ -9435,7 +9481,7 @@ function renderClub(){
   } else if (clubTab === 'finance') {
     h += `<h3 class="sec">Green fees</h3><p class="small muted">Set what public golfers pay for each tee time. Members play free.</p>` + feeRowsHtml('data-feeadj') +
       `<div class="chips" style="margin-top:6px"><button class="chip" data-act="feeFair">Set all to fair</button></div>`;
-    const CATS = [['loanIn','Loans received'],['fees','Green fees'],['dues','Member dues'],['food','Food & drink'],['shop','Pro shop'],['range','Range fees'],['carts','Cart rentals'],['events','Events'],['banquet','Banquet & lodge'],['club','Country club'],['prize','Pro winnings'],['build','Building'],['upkeep','Upkeep'],['lessons','Lesson fees'],['salaries','Staff salaries'],['water','Water'],['fert','Fertilizer'],['power','Electricity'],['repairs','Repairs'],['loan','Loan payments'],['transfer','Sent to other courses'],['land','Land purchases']];
+    const CATS = [['loanIn','Loans received'],['fees','Green fees'],['dues','Member dues'],['food','Food & drink'],['shop','Pro shop'],['range','Range fees'],['carts','Cart rentals'],['caddie','Caddie fees'],['events','Events'],['banquet','Banquet & lodge'],['club','Country club'],['prize','Pro winnings'],['build','Building'],['upkeep','Upkeep'],['lessons','Lesson fees'],['salaries','Staff salaries'],['water','Water'],['fert','Fertilizer'],['power','Electricity'],['repairs','Repairs'],['loan','Loan payments'],['transfer','Sent to other courses'],['land','Land purchases']];
     const tw = S.books, lw = S.lastBooks || {}, sum = o => Object.values(o).reduce((a,b) => a+b, 0);
     const rows = CATS.filter(([k]) => tw[k] || lw[k]).map(([k,l]) => `<tr><td>${l}</td><td class="${(tw[k] || 0) < 0 ? 'neg' : ''}">${tw[k] ? fmt(tw[k]) : '–'}</td><td class="${(lw[k] || 0) < 0 ? 'neg' : ''}">${lw[k] ? fmt(lw[k]) : '–'}</td></tr>`).join('');
     h += `<h3 class="sec">Finances</h3>` + (rows ? `<table><thead><tr><th>Money</th><th>This week</th><th>Last week</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td><b>Net</b></td><td><b>${fmt(sum(tw))}</b></td><td><b>${fmt(sum(lw))}</b></td></tr></tfoot></table>` : '') +
@@ -9933,7 +9979,7 @@ function editTap(x, y){
   if (best < 0) return toast('Tap a tee box or a pin to edit that hole.');
   editSel = best; openHoleEd();
 }
-function openHoleEd(){
+function openHoleEd(){ if (visitLock()) return;
   const h = S.holes[editSel]; if (!h) { $('holeEd').classList.add('hidden'); editSel = -1; return; }
   const n = S.holes.length;
   $('holeEdTitle').textContent = `Hole ${holeLabel(editSel)}: par ${h.info.par}, ${h.info.yards} yards`;
@@ -10055,7 +10101,7 @@ const TRAYS = {
   turf:    { icon:'🟩', name:'Grass & paths', parent:'build', sub:'Fairway, green, paths', tools:['fairway','green','path','path_asphalt','path_shell','path_brick','path_board','bridge'] },
   bunkers: { icon:'🏖️', name:'Bunkers', parent:'build', sub:'4 styles', tools:['sand','pot','gbunk','waste'] },
   greens:  { icon:'🟢', name:'Green shapes', parent:'build', sub:'Kidney, oval…', tools:['gs_oval','gs_round','gs_kidney','gs_peanut','gs_star','gs_heart','gs_lshape'] },
-  fac:     { icon:'🏛️', name:'Facilities', parent:'build', sub:'Shops, range', tools:['f_parking','f_snack','f_drinks','f_halfway','f_bench','f_restroom','f_proshop','f_putting','f_range','f_carts','f_restaurant'] },
+  fac:     { icon:'🏛️', name:'Facilities', parent:'build', sub:'Shops, range', tools:['f_parking','f_snack','f_drinks','f_halfway','f_bench','f_restroom','f_proshop','f_putting','f_range','f_carts','f_caddie','f_restaurant'] },
   club:    { icon:'🎾', name:'Country club', parent:'build', sub:'Tennis, pool, spa, weddings', tools:['f_tennis','f_pickle','f_pool','f_shortgame','f_fitness','f_eventlawn'] },
   upg:     { icon:'⬆️', name:'Upgrades', parent:'build', sub:'Facilities, gear', tools:[] },
   land:    { icon:'🌳', name:'Landscape', cats:['rough','trees','plants','waterT','terrain','marks'], tools:['grass','clear'] },
@@ -10067,7 +10113,7 @@ const TRAYS = {
   marks:   { icon:'🗼', name:'Landmarks', parent:'land', sub:'Windmill, more', tools:['f_grandstand','f_scoreboard','f_windmill','f_lighthouse','f_gazebo','f_fountain','f_statue'] }
 };
 const trayRoot = id => id && TRAYS[id] ? (TRAYS[id].parent || id) : null;
-function openTray(id){
+function openTray(id){ if (visitLock()) return;
   S.trayAnim = true;
   if (S.tray === id) return closeTray();
   S.pendingBridge = null; S.tray = id; if (TRAYS[id].cats) S.tool = 'move'; else if (!TRAYS[id].tools.includes(S.tool)) S.tool = TRAYS[id].tools[0] || 'move';
@@ -10586,7 +10632,7 @@ async function removeFriend(uid){
   await setFriends(ON.me.friends.filter(f => f !== uid)); const ref = RQ().doc(cloud.user.uid + '_' + uid);
   await ref.delete().catch(() => {}); await ref.set({ from:cloud.user.uid, to:uid, fromName:ON.me.name, status:'removed', at:Date.now() });
 }
-const stripSnap = sv => ({ ...sv, money:0, earned:0, members:[], history:[], matchLog:[], offers:[], books:{}, lastBooks:{}, coins:0, pro:null, loan:null });
+const stripSnap = sv => ({ ...sv, event:null, setup:null, money:0, earned:0, members:[], history:[], matchLog:[], offers:[], books:{}, lastBooks:{}, coins:0, pro:null, loan:null });
 async function shareCourse(lvl, vis){
   const o = onStore(), ref = CDB().doc(cloud.user.uid + '_' + lvl);
   if (vis === 'private') { await ref.delete().catch(() => {}); o.vis[lvl] = 'private'; saveStore(); return; }   // a missing doc can't be read under the rules, so just try the delete
@@ -10639,6 +10685,7 @@ async function visitCourse(id, chal, pre){
     if (answer) { const asL = c.toClub && store.saves[c.toClub.lvl] ? c.toClub.lvl : null;
       chal = { ...chal, from:c.from, fromName:c.fromName, format:c.format, card:c.fromCard, kind:c.kind || null, fromCup:c.fromCup || null, fromTeam:c.fromTeam || null, fromLineup:c.fromLineup || null, fromClub:c.fromClub || null, toClub:c.toClub || null, asLvl:asL }; id = c.courseId; c.owner = c.courseOwner; }
     const sv = JSON.parse(await docJson(c)), wasActive = S.active && !S.visit, home = homeLevel(), proLvl = chal && chal.asLvl != null && store.saves[chal.asLvl] ? chal.asLvl : home;
+    sv.event = null; sv.setup = null; sv.offers = [];   // v153: your round is your own: the owner's tournament (if any) stays on their course
     if (wasActive) saveGame();
     const myPro = proLvl != null && store.saves[proLvl] ? store.saves[proLvl].pro : null; sv.pro = myPro ? JSON.parse(JSON.stringify(myPro)) : null;   // the pro of the club you play as
     const keep = store.saves[c.level]; store.saves[c.level] = sv;
