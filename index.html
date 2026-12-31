@@ -2199,7 +2199,7 @@ function stepPlayLook(){
   playFog.near = k === 'rain' ? 32 : 46; playFog.far = k === 'rain' ? 125 : 175;
   skyDome.position.copy(camera.position); skyU.uT.value = performance.now()/1000; skyU.cov.value = k === 'sunny' ? .42 : k === 'windy' ? .5 : k === 'cloudy' ? .72 : .86;
   { const L = LEVELS[S.level] || {}; skyU.hill.value = L.coast || L.coast2 || L.alt || L.city ? 0 : 1; }
-  const bx = P.fl ? lerp(P.fl.fx, P.fl.tx, clamp(P.fl.t/P.fl.T, 0, 1)) : P.bx, by = P.fl ? lerp(P.fl.fy, P.fl.ty, clamp(P.fl.t/P.fl.T, 0, 1)) : P.by;
+  const _u = P.fl ? clamp(P.fl.t/P.fl.T, 0, 1) : 0, _e = P.fl && P.fl.p3 && !P.fl.hop ? clamp((_u - .3)/.3, 0, 1) : 1, bx = P.fl ? lerp(P.fl.fx, lerp(P.fl.fx, P.fl.tx, _u), _e) : P.rl ? P.rl.tx : P.bx, by = P.fl ? lerp(P.fl.fy, lerp(P.fl.fy, P.fl.ty, _u), _e) : P.rl ? P.rl.ty : P.by;
   const putt = !!(CLUBS[P.club] && CLUBS[P.club].putter) && !P.fl, ext = putt ? 4.5 : 15, sh = putt || P.fl || P.rl ? 0 : 8, sx = W2(bx) + Math.cos(P.aim || 0)*sh, sz = Z2(by) + Math.sin(P.aim || 0)*sh;   // v158
   if (sun.shadow.camera.right !== ext) { Object.assign(sun.shadow.camera, { left:-ext, right:ext, top:ext, bottom:-ext }); sun.shadow.camera.updateProjectionMatrix(); }
   sun.target.position.set(sx, 0, sz); sun.position.set(sx - 14, 26, sz - 6);
@@ -2266,19 +2266,66 @@ function stepFps(dtRaw){
   if (fpsVal > 56 && dprCap < DPR_MAX) { if (++highN >= 4) { dprCap = Math.min(DPR_MAX, dprCap + .25); highN = 0; layout(); } } else highN = 0;
 }
 // shot effects: tracer and landing puffs
+// v159: a TV-style tracer. A glowing ribbon follows the ball; its colour is how well you hit it.
+const TRACE_C = { perf:[255,205,60], great:[110,235,150], good:[255,255,255], miss:[255,130,110] };
+function projC(x, y, h){ _pv.set(W2(x), h, Z2(y)).applyMatrix4(camera.matrixWorldInverse); const d = -_pv.z; if (d < camera.near + .15) return null; _pv.applyMatrix4(camera.projectionMatrix); return { x:(_pv.x + 1)/2*SW, y:(1 - _pv.y)/2*SH, d }; }
 function drawTracer(now){
   if (S.mode !== 'play') return;
-  const f = P.fl && !P.fl.putting ? P.fl : (P.lastFl && !P.lastFl.putting && now - P.lastFl.end < 1400 ? P.lastFl : null); if (!f) return;
-  const fade = f === P.fl ? 1 : 1 - (now - f.end)/1400, tEnd = f === P.fl ? clamp(f.t/f.T, 0, 1) : 1, N = 28;
-  ctx.lineCap = 'round';
-  for (let i=1; i<=N; i++) {
-    const t0 = tEnd*(i - 1)/N, t1 = tEnd*i/N, a = (x, t) => x;
-    const q0 = flPos(f, t0), q1 = flPos(f, t1);
-    const p0 = proj(q0.x, q0.y, heightAt(q0.x, q0.y) + .03 + f.apex*4*t0*(1 - t0)*.42);
-    const p1 = proj(q1.x, q1.y, heightAt(q1.x, q1.y) + .03 + f.apex*4*t1*(1 - t1)*.42);
-    ctx.strokeStyle = `rgba(255,255,255,${(.15 + .7*i/N)*fade})`; ctx.lineWidth = 1.5 + 2.5*i/N; ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
-  }
-  ctx.lineCap = 'butt';
+  const live = P.fl && P.fl.p3 && !P.fl.hop, f = live ? P.fl : P.lastFl && P.lastFl.p3 && now - P.lastFl.end < 1500 ? P.lastFl : null; if (!f || f.t < 0) return;
+  const fade = live ? 1 : clamp(1 - (now - f.end)/1500, 0, 1), tE = live ? clamp(f.t/f.T, 0, 1) : 1, n = f.p3.length - 1, N = Math.max(6, Math.round(64*tE)), px = SH/(2*Math.tan(camera.fov/2*Math.PI/180)), C = TRACE_C[f.tier] || TRACE_C.good;
+  let runs = [], cur = null;
+  for (let i = 0; i <= N; i++) { const u = tE*i/N, q = p3At(f, u), p = projC(q.x, q.y, Math.max(q.h, heightAt(q.x, q.y)) + .03); if (!p) { cur = null; continue; } p.k = i/N; p.w = clamp(.016*px/p.d, 1.1, 5)*(.45 + .55*p.k); if (!cur) runs.push(cur = []); cur.push(p); }
+  for (const r of runs) { if (r.length < 2) continue; const a = r[0], b = r[r.length - 1];
+    const strip = m => { ctx.beginPath(); const L = [], R = []; for (let i = 0; i < r.length; i++) { const p = r[i], q0 = r[Math.max(0, i - 1)], q1 = r[Math.min(r.length - 1, i + 1)], dx = q1.x - q0.x, dy = q1.y - q0.y, d = Math.hypot(dx, dy) || 1, w = p.w*m; L.push([p.x - dy/d*w, p.y + dx/d*w]); R.push([p.x + dy/d*w, p.y - dx/d*w]); }
+      L.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); for (let i = R.length - 1; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]); ctx.closePath(); };
+    const paint = (m, c, o) => { const d = Math.hypot(b.x - a.x, b.y - a.y), g = d > 4 ? ctx.createLinearGradient(a.x, a.y, b.x, b.y) : null, col = k => `rgba(${c[0]},${c[1]},${c[2]},${(o*k*fade).toFixed(3)})`; if (g) { g.addColorStop(0, col(.3 + .7*a.k)); g.addColorStop(1, col(1)); } ctx.fillStyle = g || col(1); strip(m); ctx.fill(); };
+    paint(2.6, C, .16); paint(1.5, C, .3); paint(.8, C, .95); paint(.32, [255,255,255], .9); }
+  const q = p3At(f, tE), p = projC(q.x, q.y, q.h + .03); if (!p) return;
+  if (live) { const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 13); g.addColorStop(0, `rgba(${C[0]},${C[1]},${C[2]},.35)`); g.addColorStop(1, `rgba(${C[0]},${C[1]},${C[2]},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, 13, 0, 6.283); ctx.fill(); }
+  if (f.yd > 20 && f.t > .15) { const yd = Math.round(Math.hypot(q.x - f.fx, q.y - f.fy)*YD), txt = live ? `${yd} yds` : f.tree ? '' : `Carry ${yd}`; if (!txt) return;
+    ctx.globalAlpha = fade; ctx.font = '700 13px Rubik, system-ui, sans-serif'; const w = ctx.measureText(txt).width + 16, x = clamp(p.x + 14, 6, SW - w - 6), y = clamp(p.y - 30, 90, SH - 150); rr(ctx, x, y, w, 22, 11); ctx.fillStyle = 'rgba(14,34,22,.78)'; ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x + 8, y + 11.5); ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic'; }
+}
+// v159: bits that fly off the ground: turf, grass blades, sand, leaves and water, as small lit 3D pieces, plus soft dust
+const BIT_N = 240, BITS = []; let BITM = null, DUSTS = null, SCARS = null, scarK = 0; const _bm = new TH.Matrix4(), _bq = new TH.Quaternion(), _bv = new TH.Vector3(), _bs = new TH.Vector3(), _bc = new TH.Color(), _be = new TH.Euler();
+function bitInit(){
+  BITM = new TH.InstancedMesh(new TH.IcosahedronGeometry(1, 1), new TH.MeshBasicMaterial({}), BIT_N); BITM.instanceColor = new TH.InstancedBufferAttribute(new Float32Array(BIT_N*3).fill(1), 3); BITM.frustumCulled = false; BITM.castShadow = false; BITM.count = 0; scene.add(BITM);
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); for (let i = 0; i < 9; i++) { const a = i*2.4, r = i ? 26 : 0, g = x.createRadialGradient(64 + Math.cos(a)*r, 64 + Math.sin(a)*r, 0, 64 + Math.cos(a)*r, 64 + Math.sin(a)*r, 34); g.addColorStop(0, 'rgba(255,255,255,.42)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
+  const tx = new TH.CanvasTexture(c); DUSTS = Array.from({ length:12 }, () => { const m = new TH.Sprite(new TH.SpriteMaterial({ map:tx, transparent:true, depthWrite:false, opacity:0 })); m.visible = false; m.userData.l = 0; scene.add(m); return m; });
+  SCARS = new TH.InstancedMesh(new TH.CircleGeometry(1, 20), new TH.MeshLambertMaterial({ color:0x5a432a, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 }), 8); SCARS.count = 0; SCARS.frustumCulled = false; SCARS.receiveShadow = true; scene.add(SCARS);
+}
+const BIT_C = { grass:['#6fb544','#8ccc55','#5a9c3a','#a3dc68'], soil:['#7d5735','#946b43','#674628'], sand:['#f1e0b0','#e4cf98','#fbf0cf','#d6bd84'], leaf:['#4b9440','#6aae4c','#387a34','#8fbf55'], water:['#e8f6ff','#bfe3f7','#ffffff','#d4eefb'], dust:['#d2bf9a','#b8a27a','#e6d8b8'] };
+function bit(x, y, h, kind, vx, vz, vy, sx, sy, sz, life){ if (BITS.length >= BIT_N) BITS.shift(); const c = BIT_C[kind]; BITS.push({ x, y, h, vx, vz, vy, sx, sy, sz, t:0, life, c:c[Math.floor(Math.random()*c.length)], a:Math.random()*6, b:Math.random()*6, w:(Math.random() - .5)*22, air:kind === 'leaf' ? 2.6 : kind === 'grass' ? 1.5 : .3, lit:kind === 'water' }); }
+function dustAt(x, y, h, col, size, vx, vy, life){ const d = DUSTS.find(q => !q.visible) || DUSTS[0]; d.visible = true; d.material.color.set(col); d.material.rotation = Math.random()*6; d.userData = { t:0, life, size, vx, vy, vz:.12 + Math.random()*.12 }; d.position.set(W2(x), h, Z2(y)); }
+function burst(x, y, kind, k = 1, dir = null, h0 = null){
+  if (!BITM) bitInit(); const R = Math.random, g = heightAt(x, y) + .012, D = dir == null ? 0 : 1, c = Math.cos(dir || 0), s2 = Math.sin(dir || 0);
+  const spray = (n, kd, sp, up, sz, len, life, spread = 1) => { for (let i = 0; i < n; i++) { const a = R()*6.283, q = sp*(.25 + R()*.75), f = D*sp*(.5 + R()*1.1), z = sz*(.65 + R()*.7); bit(x + (R() - .5)*.05, y + (R() - .5)*.05, (h0 ?? g) + R()*.02, kd, Math.cos(a)*q*spread + c*f, Math.sin(a)*q*spread + s2*f, up*(.35 + R()*.8), z*len, z, z, life*(.7 + R()*.6)); } };
+  if (kind === 'divot') { bit(x, y, g + .01, 'soil', c*1.25, s2*1.25, 1.15, .04, .007, .024, 1.3); bit(x, y, g + .018, 'grass', c*1.25, s2*1.25, 1.15, .041, .006, .025, 1.3); BITS[BITS.length - 1].w = BITS[BITS.length - 2].w = 9; BITS[BITS.length - 1].a = BITS[BITS.length - 2].a = 0; BITS[BITS.length - 1].b = BITS[BITS.length - 2].b = 0; spray(20*k, 'grass', .5, 1.05, .0042, 3.6, .9, .5); spray(12*k, 'soil', .5, .9, .006, 1.2, .9, .5); }
+  else if (kind === 'brush') spray(14*k, 'grass', .45, .8, .004, 3.6, .8, .5);
+  else if (kind === 'tee') { spray(9*k, 'grass', .4, .7, .004, 3.4, .8, .5); bit(x, y, g + .02, 'sand', c*.35, s2*.35, .95, .0045, .02, .0045, 1); }
+  else if (kind === 'blast') { spray(80*k, 'sand', .62, 1.25, .0062, 1, 1, .42); for (let i = 0; i < 5; i++) dustAt(x + c*.06*i, y + s2*.06*i, g + .05 + R()*.08, '#f0dfb2', .22 + R()*.2, c*.4 + (R() - .5)*.3, s2*.4 + (R() - .5)*.3, .8 + R()*.4); }
+  else if (kind === 'sand') { spray(34*k, 'sand', .42, .8, .006, 1, .8); for (let i = 0; i < 2; i++) dustAt(x, y, g + .04, '#f0dfb2', .22, (R() - .5)*.3, (R() - .5)*.3, .7); }
+  else if (kind === 'turf') { spray(14*k, 'grass', .34, .68, .0046, 3.4, .75); spray(7*k, 'soil', .3, .6, .0058, 1.1, .75); }
+  else if (kind === 'green') spray(8*k, 'grass', .2, .42, .0036, 3, .6);
+  else if (kind === 'dust') { spray(12*k, 'dust', .35, .6, .0055, 1, .7); dustAt(x, y, g + .05, '#d9caa8', .2, 0, 0, .6); }
+  else if (kind === 'leaf') spray(34, 'leaf', .55, .5, .011, 1.7, 1.5);
+  else if (kind === 'splash') { spray(54, 'water', .36, 1.5, .0078, 1.2, .95); dustAt(x, y, .06, '#ffffff', .3, 0, 0, .5); }
+  else if (kind === 'cup') spray(5, 'grass', .06, .3, .003, 2, .4);
+  else return false;
+  return true;
+}
+function strikeFx(f){   // the moment of impact
+  if (S.mode !== 'play') return; burst(f.fx, f.fy, f.hit, .5 + .5*f.pow, f.dir);
+  if (f.hit === 'divot') { if (!SCARS) bitInit(); const x = f.fx + Math.cos(f.dir)*.06, y = f.fy + Math.sin(f.dir)*.06, e = .06, n = _bv.set(-(heightAt(x + e, y) - heightAt(x - e, y))/(2*e), 1, -(heightAt(x, y + e) - heightAt(x, y - e))/(2*e)).normalize();
+    const b = new TH.Vector3(Math.cos(f.dir), 0, Math.sin(f.dir)), z = n.clone(), X = b.addScaledVector(z, -b.dot(z)).normalize(), Y = z.clone().cross(X); _bm.makeBasis(X.multiplyScalar(.046), Y.multiplyScalar(.016), z).setPosition(W2(x), heightAt(x, y) + .004, Z2(y)); SCARS.setMatrixAt(scarK % 8, _bm); scarK++; SCARS.count = Math.min(8, scarK); SCARS.instanceMatrix.needsUpdate = true; }
+}
+function stepBits(){
+  if (!BITM) return; const on = S.mode === 'play', dt = Math.min(.05, lastDtp); BITM.visible = on; SCARS.visible = on; if (!on) { BITS.length = 0; scarK = SCARS.count = 0; }
+  for (let i = BITS.length - 1; i >= 0; i--) { const b = BITS[i]; b.t += dt; if (b.t > b.life) { BITS.splice(i, 1); continue; }
+    const dr = Math.exp(-b.air*dt); b.vy = (b.vy - (b.air > 2 ? 1.6 : 3.4)*dt)*dr; b.vx *= dr; b.vz *= dr; b.x += b.vx*dt; b.y += b.vz*dt; b.h += b.vy*dt; b.a += b.w*dt; b.b += b.w*.4*dt; const g = (b.lit ? -.09 : heightAt(b.x, b.y)) + b.sy*.6; if (b.h < g) { b.h = g; b.vx *= .4; b.vz *= .4; b.vy = 0; b.w *= .3; if (b.lit) b.t = b.life; } }
+  BITM.count = BITS.length;
+  for (let i = 0; i < BITS.length; i++) { const b = BITS[i], q = Math.min(1, (b.life - b.t)/(b.life*.3)); _bq.setFromEuler(_be.set(b.a*.7, b.b, b.a)); _bm.compose(_bv.set(W2(b.x), b.h, Z2(b.y)), _bq, _bs.set(b.sx*q, b.sy*q, b.sz*q)); BITM.setMatrixAt(i, _bm); BITM.setColorAt(i, _bc.set(b.c)); }
+  if (BITS.length) { BITM.instanceMatrix.needsUpdate = true; BITM.instanceColor.needsUpdate = true; }
+  for (const d of DUSTS) { if (!d.visible) continue; const u = d.userData; u.t += dt; const k = u.t/u.life; if (k >= 1 || !on) { d.visible = false; continue; } d.position.x += u.vx*dt*(1 - k); d.position.z += u.vy*dt*(1 - k); d.position.y += u.vz*dt; d.scale.setScalar(u.size*(.5 + 1.5*Math.sqrt(k))); d.material.opacity = .6*(1 - k)*Math.min(1, k*8); }
 }
 // v145: a ball flying low through trees can clip one: it drops near the trunk or kicks away (back or sideways)
 function treeHit(x0, y0, x1, y1, apexW){
@@ -2291,6 +2338,17 @@ function treeHit(x0, y0, x1, y1, apexW){
   }
   return null;
 }
+const TREE_TOP = 1.02;   // v159: how tall trees stand for the ball; a high shot clears them
+function treeHit3(p3){   /* Play mode: the real path (simulated golfers use treeHit) */
+  const n = p3.length - 1, A = p3[0], Z = p3[n]; if (Math.hypot(Z.x - A.x, Z.y - A.y) < .6) return null; let tk = -1;
+  for (let i = 1; i < n; i++) { const { x, y, h } = p3[i]; if (Math.hypot(x - A.x, y - A.y) < .35 || at(x, y) !== T.TREES) continue; const k = Math.floor(y)*COLS + Math.floor(x); if (k === tk) continue;
+    const up = h - heightAt(x, y); if (up > TREE_TOP) continue; tk = k; if (Math.random() < .5) continue;   // flew through a gap
+    const drop = Math.random() < .55, back = Math.atan2(p3[i - 1].y - y, p3[i - 1].x - x) + (Math.random() - .5)*2.4, r = drop ? .15 + Math.random()*.3 : .6 + Math.random()*1.6;
+    let fx = x + Math.cos(back)*r, fy = y + Math.sin(back)*r; const t = at(fx, fy); if (t < 0 || t === T.HOUSE || t === T.ROCK || t === T.WATER) { fx = x; fy = y; }
+    return { i, hx:x, hy:y, h, fx, fy, drop };
+  }
+  return null;
+}
 // v145: drop where the ball went in, back along its line, far enough from the edge that you aren't standing in the water
 function dropFromWater(x, y, fx, fy){
   let k = 0; while (at(x, y) === T.WATER && k < 80) { x = lerp(x, fx, .06); y = lerp(y, fy, .06); k++; }
@@ -2299,7 +2357,7 @@ function dropFromWater(x, y, fx, fy){
   for (k = 0; k < 25 && wet(x, y); k++) { const nx = lerp(x, fx, .06), ny = lerp(y, fy, .06); if (at(nx, ny) === T.WATER) break; x = nx; y = ny; }
   return [x, y];
 }
-function puffAt(x, y, kind){ if (fx.length < 40) fx.push({ x, y, t0: performance.now(), s: Math.random()*6, kind }); }
+function puffAt(x, y, kind, k){ if (S.mode === 'play' && burst(x, y, kind, k, null, kind === 'leaf' && P.fl == null && P.leafH != null ? P.leafH : null)) return; if (fx.length < 40) fx.push({ x, y, t0: performance.now(), s: Math.random()*6, kind }); }
 
 const TH_H = { [T.ROUGH]:.04, [T.FAIR]:.02, [T.GREEN]:.06, [T.TEE]:.03, [T.SAND]:-.06, [T.WATER]:-.42, [T.TREES]:.05, [T.HOUSE]:.02, [T.FLOWERS]:.08, [T.ROCK]:.32, [T.NATIVE]:.09, [T.PATH]:.03, [T.POT]:-.075, [T.GBUNK]:-.07, [T.WASTE]:-.01, [T.FCUT]:.03, [T.DEEP]:.06, [T.FESCUE]:.1, [T.SHRUB]:.07 };
 function heightAt(x, y){
@@ -2835,7 +2893,7 @@ let spinners = [];
 let holeGroup = new TH.Group(), holeSig = '', flags = []; scene.add(holeGroup);
 const flagGeo = new TH.PlaneGeometry(.32, .19, 12, 3); flagGeo.translate(.16, 0, 0);
 // flags ripple in the wind: a small vertex wave, stronger toward the free end, with a phase from each flag's position
-const FLAG_U = { uT:{ value:0 } }, FLAG_MAT = new TH.MeshLambertMaterial({ color:0xe2483d, side:TH.DoubleSide });
+const FLAG_U = { uT:{ value:0 } }, FLAG_MAT = new TH.MeshLambertMaterial({ color:0xe2483d, emissive:0xe2483d, emissiveIntensity:.45, side:TH.DoubleSide });   // v159: cloth glows a little when the sun is behind it
 FLAG_MAT.onBeforeCompile = sh => { sh.uniforms.uT = FLAG_U.uT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   float fk = clamp(position.x/0.32, 0.0, 1.0), ph = modelMatrix[3].x*1.7 + modelMatrix[3].z*1.3;
   transformed.z += (sin(position.x*22.0 - uT*7.0 + ph)*0.03 + sin(position.x*9.0 - uT*3.1 + ph)*0.015)*fk;
@@ -3400,13 +3458,13 @@ function syncGolfers(){
   if (S.mode === 'play' && S.holes[P.hole]) {
     if (!pr) { pr = makePerson(resolveLook(lookOf(S.pro), wantUni ? teamUni(teamOf()) : null)); pr.uniT = wantUni; people.set('P', pr); }
     const fx = P.fl ? P.fl.fx : P.bx, fy = P.fl ? P.fl.fy : P.by, pin = pinOf();
-    const pf = P.fl && P.fl.t < .45 && P.fl.apex > 0, m = P.meter, back = m.phase === 'power' ? -2.1*Math.min(1, m.v) : m.phase === 'acc' ? -2.1 : 0;
+    const pf = P.fl && P.fl.hit && P.fl.t < Math.max(.8, P.fl.T*.7), sw9 = pf ? (P.fl.t < 0 ? lerp(-2.1*Math.max(.35, P.fl.pow), 0, 1 - (P.fl.t/.13)**2) : lerp(0, .7 + P.fl.pow, 1 - (1 - clamp(P.fl.t/.3, 0, 1))**2)) : 0, m = P.meter, back = m.phase === 'power' ? -2.1*Math.min(1, m.v) : m.phase === 'acc' ? -2.1 : 0;
     const sx = fx + Math.cos(P.aim - Math.PI/2)*.17, sy = fy + Math.sin(P.aim - Math.PI/2)*.17;
     const pump = P.cel > 0 && P.celK === 'pump';
-    placePerson(pr, sx, sy, { swing: !P.busy || pf, swingA: pf ? 1.7 : back, putt: onGreenP(), cheer: P.cel > 0 && !pump, react: pump ? 'pump' : P.react && m.phase !== 'power' && m.phase !== 'acc' ? P.react.k : null, face: Math.atan2(-Math.sin(P.aim), Math.cos(P.aim)) });
+    placePerson(pr, sx, sy, { swing: !P.busy || pf, swingA: pf ? sw9 : back, putt: onGreenP() && !pf, cheer: P.cel > 0 && !pump, react: pump ? 'pump' : P.react && m.phase !== 'power' && m.phase !== 'acc' ? P.react.k : null, face: Math.atan2(-Math.sin(P.aim), Math.cos(P.aim)) });
     if (P.cel > 0 && !pump) { pr.root.position.y += Math.abs(Math.sin(P.cel*11))*.2; }
     if (P.fl && P.fl.sink != null) { const b = cupBall(P.fl); placeBall(pr, b.show, b.x, b.y, b.z); }   // v137: dropping into the cup
-    else if (P.fl) { const f = P.fl, t = clamp(f.t/f.T, 0, 1), q = flPos(f, t); placeBall(pr, true, q.x, q.y, f.apex*4*t*(1-t)*.42); }
+    else if (P.fl) { const f = P.fl, t = clamp(f.t/f.T, 0, 1), q = flPos(f, t); placeBall(pr, true, q.x, q.y, flZ(f, t, q)); }
     else if (P.rl) { const q = rlPos(P.rl); placeBall(pr, true, q.x, q.y, q.z); }   // v146: with bounces
     else placeBall(pr, P.scores.length <= P.hole, P.bx, P.by, 0);
   } else if (pr) dropPerson('P');
@@ -3673,7 +3731,7 @@ function draw(now){
   stepFly(now);
   if (Math.abs(view.yawT - view.yaw) > .001) view.yaw += (view.yawT - view.yaw)*.18;
   playCamStep(); updateCamera(); stepPlayLook(); stepBuildShadow();
-  stepGrass(); OUTLINE_MAT.visible = S.mode === 'play' || view.dist < view.fitDist/5; OUTLINE_U.uW.value = 1.6/(Math.max(200, SH)*.5)/(1/Math.tan(camera.fov*Math.PI/360)); /* v157 */
+  stepGrass(); stepBits(); OUTLINE_MAT.visible = S.mode === 'play' || view.dist < view.fitDist/5; OUTLINE_U.uW.value = 1.6/(Math.max(200, SH)*.5)/(1/Math.tan(camera.fov*Math.PI/360)); /* v157 */
   syncHoles(now); syncGolfers();
   water.material.opacity = .9 + Math.sin(now/900)*.025;
   for (const sp of spinners) sp.rotation.x = now/1000*(.6 + (S.weather ? S.weather.mph : 6)/12);
@@ -3716,7 +3774,7 @@ function draw(now){
   const trail = f => { if (!f || !(f.apex > 0)) return; const t1 = clamp(f.t/f.T, 0, 1), t0 = Math.max(0, t1 - .3); if (t1 <= t0) return;
     ctx.beginPath(); for (let k=0; k<=8; k++) { const t = lerp(t0, t1, k/8), x = lerp(f.fx, f.tx, t), y = lerp(f.fy, f.ty, t), q = proj(x, y, heightAt(x, y) + .032 + f.apex*4*t*(1-t)*.42); if (k) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }
     ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1.6; ctx.stroke(); };
-  if (S.mode === 'play') trail(P.fl); else for (const g of S.golfers) trail(g.fl);
+  if (S.mode !== 'play') for (const g of S.golfers) trail(g.fl);
   if (S.mode === 'play') drawAim();
   const crowd = S.mode === 'play' ? [] : S.golfers;
   for (const g of crowd) if (g.id === S.follow) { ringWorld(g.x, g.y, .32); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2.5; ctx.stroke(); }
@@ -3727,7 +3785,7 @@ function draw(now){
     for (const g of crowd.filter(g => g.name && (showTags || g.isPro || (g.ep && leaders.has(g.ep)))).sort((a, b) => pri(a) - pri(b))) { const p = toScreen(g.x, g.y, 25); if (tags.some(t => Math.abs(t.x - p.x) < 70 && Math.abs(t.y - p.y) < 15)) continue; tags.push(p); nameTag(p.x, p.y, (g.isPro ? '🏌️ ' : '') + who(g), !!g.ep, !!g.isPro); } }
   { const drawn = [], list = crowd.filter(g => g.thought).sort((a, b) => (b.thought.big ? 1 : 0) - (a.thought.big ? 1 : 0));
     for (const g of list) { const p = toScreen(g.x, g.y, 26); if (chatter() !== 'all' && drawn.some(d => Math.abs(d.x - p.x) < 120 && Math.abs(d.y - p.y) < 28)) continue; drawn.push(p); drawThought(p.x, p.y, g.thought.text); } }
-  if (S.mode === 'play' && !P.fl && S.holes[P.hole]) {
+  if (S.mode === 'play' && !P.fl && !P.rl && S.holes[P.hole]) {
     const p = toScreen(P.bx-.3, P.by+.14, 27), b = Math.sin(now/250)*2;
     ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(p.x-6, p.y-14+b); ctx.lineTo(p.x+6, p.y-14+b); ctx.lineTo(p.x, p.y-5+b); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -5529,7 +5587,7 @@ function startRound(opts = {}){
 let playTipShown = false;
 function teeUp(i){
   applyBag();
-  const h = S.holes[i]; P.hole = i; P.strokes = 0; P.divot = false; P.bx = h.tee.x+.5; P.by = h.tee.y+.5; P.busy = false; P.fl = null; P.camInit = false; resetShot();
+  const h = S.holes[i]; P.hole = i; P.strokes = 0; P.divot = false; P.bx = h.tee.x+.5; P.by = h.tee.y+.5; P.busy = false; P.fl = null; P.rl = null; P.lastFl = null; P.ff = false; P.camInit = false; resetShot();
   if (!document.body.classList.contains('playmode')) toast(`Hole ${holeLabel(i)}: par ${h.info.par}, ${h.info.plays} yards${h.info.dog ? ', dogleg ' + h.info.dog : ''}`); updateHint();
   if (i === P.c0 && document.body.classList.contains('playmode')) {   // caddie tips were removed (v95); one short line instead
     const ch = S.visit && S.visit.chal, o = store.opts = store.opts || {}, how = !o.howSeen ? ' Hold Swing, let go at the white line, then tap on the gold line.' : '';
@@ -5773,6 +5831,83 @@ function shotSkill(){ const putt = CLUBS[P.club].putter, p = pinOf(), d = Math.h
 function sweetW(){ return (.016 + .062*clamp(shotSkill(), .2, 1.1))*lieDiff().narrow*(CLUBS[P.club].sw || 1); }
 // Better players get a calmer meter: up to ~25% slower.
 const meterTimes = () => { const k = clamp(shotSkill(), .3, 1.1), L = lieDiff(); if (CLUBS[P.club].putter) return { up: 2.2 + .6*k, down: 1.5 }; return { up: (1.3 + .55*k)/L.speed, down: (.92 + .5*k)/L.speed }; };   // v122: a quicker accuracy needle for weaker players
+// ---------- shot physics (v159) ----------
+// A real flight: gravity, air drag and lift from backspin, solved so the ball still lands exactly where the club, power, wind and shape say.
+// Then a real bounce and roll: landing speed, spin, how firm the ground is and which way it slopes.
+const PH_M = 22.86, BALL_K = .01875;   // metres per tile; drag factor of a golf ball (air density * area / 2 / mass)
+const LOFT = [[.2,44,10400],[.28,38,10100],[.35,32,9800],[.425,28,9500],[.49,24.5,9100],[.535,21.5,8500],[.585,19.5,7800],[.63,17.5,7000],[.675,16,6200],[.72,14.5,5500],[.78,13.5,4800],[.83,12.2,4300],[.89,11.2,3700],[1,12.5,2800]];
+function loftOf(f){ let i = 1; while (i < LOFT.length - 1 && LOFT[i][0] < f) i++; const a = LOFT[i - 1], b = LOFT[i], u = clamp((f - a[0])/(b[0] - a[0]), 0, 1); return [lerp(a[1], b[1], u), lerp(a[2], b[2], u)]; }
+const groundH = (x, y) => at(x, y) === T.WATER ? Math.max(-.1, heightAt(x, y)) : heightAt(x, y);
+const FLY_DT = .025;
+function flyArc(v0, la, spin, tail, dz, keep){   // side view in metres and seconds; tail = wind along the shot (m/s)
+  let s = 0, z = 0, vx = v0*Math.cos(la), vz = v0*Math.sin(la), w = spin*.10472*.02135; const out = keep ? [[0, 0]] : null;
+  for (let i = 0; i < 520; i++) {
+    const rx = vx - tail*Math.min(1, .35 + z/18), v = Math.hypot(rx, vz) || .01, sp = w/v, cd = Math.min(.5, .225 + .2*sp), cl = Math.min(.32, .54*Math.pow(sp, .4)), k = BALL_K*v;
+    vx += (-k*cd*rx - k*cl*vz)*FLY_DT; vz += (-9.81 - k*cd*vz + k*cl*rx)*FLY_DT; w *= .9988;
+    const ps = s, pz = z; s += vx*FLY_DT; z += vz*FLY_DT; if (keep) out.push([s, z]);
+    if (vz < 0 && z <= dz) { if (pz <= dz && i) return { s: 0, out, u:1 }; const u = clamp((pz - dz)/Math.max(1e-6, pz - z), 0, 1); return { s: lerp(ps, s, u), out, u }; }
+  }
+  return { s, out, u:1 };
+}
+// Fly from (x0,y0), starting out along ang, landing on (x1,y1). Returns evenly timed points with real heights.
+function buildFlight(x0, y0, ang, x1, y1, power, SH, c){
+  const ca = Math.cos(ang), sa = Math.sin(ang), D = Math.max(.04, (x1 - x0)*ca + (y1 - y0)*sa), L = -(x1 - x0)*sa + (y1 - y0)*ca, h0 = groundH(x0, y0) + .008, dz = (groundH(x1, y1) - h0)*PH_M;
+  let [la, sp] = loftOf(c.f || .6); { const big = D/(c.f || .6)/9; if (big > 1) { sp /= big; la /= Math.pow(big, .45); } }   /* long hitters launch it flatter, with less spin */
+  la *= SH.ap > 1 ? 1.3 : SH.ap < 1 ? .62 : 1; sp *= (SH.ap > 1 ? 1.12 : SH.ap < 1 ? .72 : 1)*lerp(.55, 1, clamp(power, 0, 1))*(1 - (P.shape.sy || 0)*.18); la = Math.max(la, Math.atan2(dz + .4, D*PH_M)*180/Math.PI + 7)*Math.PI/180;
+  const w = wx(), tail = w.mph*.447*.55*(SH.wind || 1)*Math.cos(w.dir - ang), goal = D*PH_M; let lo = 1.2, hi = 115;
+  for (let i = 0; i < 20; i++) { const mid = (lo + hi)/2; if (flyArc(mid, la, sp, tail, dz, false).s < goal) lo = mid; else hi = mid; }
+  const r = flyArc(hi, la, sp, tail, dz, true), k = r.s > .1 ? goal/r.s : 1, n = r.out.length - 1, tE = n - 1 + r.u, p3 = [];
+  let top = h0, cut = false;
+  for (let i = 0; i <= n; i++) { const j = Math.min(i, tE), q0 = r.out[Math.floor(j)], q1 = r.out[Math.min(n, Math.floor(j) + 1)], fu = j % 1, d = lerp(q0[0], q1[0], fu)/PH_M*k, u = j/tE, l = L*u*u, h = h0 + lerp(q0[1], q1[1], fu)/PH_M, x = x0 + ca*d - sa*l, y = y0 + sa*d + ca*l;
+    if (i > 4 && i < n && u > .2 && h < groundH(x, y) - .004) { p3.push({ x, y, h:groundH(x, y) }); cut = true; break; }   // flew into a hillside
+    p3.push({ x, y, h }); top = Math.max(top, h - heightAt(x, y)); }
+  if (!cut) p3[p3.length - 1] = { x:x1, y:y1, h:groundH(x1, y1) };
+  const ts = lerp(1.45, 2.25, clamp(D/6, 0, 1)), T0 = (p3.length - 1)*FLY_DT/ts, a = p3[Math.max(0, p3.length - 3)], b = p3[p3.length - 1], dt = Math.min(2, p3.length - 1)*FLY_DT/ts || .02;
+  return { p3, T:Math.max(.28, T0), ts, top, vx:(b.x - a.x)/dt, vy:(b.y - a.y)/dt, vz:Math.max(.05, (a.h - b.h)/dt) };
+}
+function p3At(f, t){ const n = f.p3.length - 1, i = clamp(t, 0, 1)*n, k = Math.min(n, Math.floor(i)), a = f.p3[k], b = f.p3[Math.min(n, k + 1)], u = i - k; return { x:lerp(a.x, b.x, u), y:lerp(a.y, b.y, u), h:lerp(a.h, b.h, u) }; }
+const flZ = (f, t, q) => f.p3 ? Math.max(0, p3At(f, t).h - heightAt(q.x, q.y)) : (f.apex || 0)*4*t*(1 - t)*.42;   // height above the ground
+// How each surface plays: e = bounce, k = speed kept on a bounce, a = how fast a rolling ball slows (tiles/s²)
+function surfOf(t){
+  const wet = wx().k === 'rain', tr = turfRoll(), s = t === T.GREEN ? [.2, .6, PUTT_FR/PFT] : t === T.FAIR || t === T.TEE ? [.34*tr, .72, .5/tr] : t === T.FCUT ? [.25*tr, .66, .75/tr] : t === T.PATH ? [.7, .86, .3] : t === T.WASTE ? [.14, .5, 1.5] : isBunker(t) ? [.03, .15, 7] : t === T.ROCK || t === T.HOUSE ? [.6, .7, .5] : t === T.ROUGH ? [.17, .5, 2.6] : [.1, .4, 3.6];
+  return wet && t !== T.PATH ? [s[0]*.55, s[1]*.85, s[2]*(t === T.GREEN ? 1.15 : 1.4)] : s;
+}
+function slopePull(x, y, t, a, G){   // downhill pull on a rolling ball
+  if (t === T.GREEN) { const g = greenAcc(x, y); return { x:g.x/PFT, y:g.y/PFT }; }
+  const e = .35; let gx = -(heightAt(x + e, y) - heightAt(x - e, y))/(2*e)*G*.7, gy = -(heightAt(x, y + e) - heightAt(x, y - e))/(2*e)*G*.7; const m = Math.hypot(gx, gy), cap = a*.72; if (m > cap) { gx *= cap/m; gy *= cap/m; } return { x:gx, y:gy };
+}
+// R = how far this shot should run on flat ground of the same kind (negative = it spins back). Slopes and new surfaces change it from there.
+function runOut(fl, R, kick){
+  const end = fl.p3[fl.p3.length - 1]; let x = end.x, y = end.y; const t0 = at(x, y); if (t0 < 0 || t0 === T.WATER || t0 === T.HOUSE || t0 === T.ROCK) return null;
+  const G = 9.81/PH_M*fl.ts*fl.ts, HM = .0035, p = pinOf(), a0 = Math.atan2(fl.vy, fl.vx) + (kick ? kick.turn : 0); let [e, k, a] = surfOf(t0), vz = fl.vz*e*(kick ? kick.up : 1);
+  let A0 = 0, m = 1, z = vz, n = 0; while (z*z/(2*G) > HM && n < 7) { A0 += m*2*z/G; m *= k; z *= e; n++; }
+  const B0 = m*m/(2*a), RR = Math.abs(R); let v = RR < .012 ? .02 : (-A0 + Math.sqrt(A0*A0 + 4*B0*RR))/(2*B0), back = 0;
+  if (kick) v = kick.d*.7/Math.max(.2, 2*vz/G);
+  if (R < -.012) { const fwd = .045; v = A0 > .02 ? fwd/A0 : .05; back = Math.sqrt(2*a*(RR + fwd)); }
+  let vx = Math.cos(a0)*v, vy = Math.sin(a0)*v, h = groundH(x, y), air = vz*vz/(2*G) > HM, holed = false; const dt = 1/60, path = [{ x, y, z:0 }], hits = [];
+  const kickSlope = up => { const g = slopePull(x, y, -2, 9, 1), q = up*.9; vx += g.x*q; vy += g.y*q; };
+  if (air) kickSlope(vz); else if (back) { vx = -Math.cos(a0)*back; vy = -Math.sin(a0)*back; back = 0; }
+  for (let i = 0; i < 620; i++) {
+    const ox = x, oy = y; x += vx*dt; y += vy*dt; let t = at(x, y);
+    if (t === T.HOUSE || t === T.ROCK) { if (!air || h < heightAt(x, y) + .5) { x = ox; y = oy; vx *= -.35; vy *= -.35; t = at(x, y); hits.push({ i:path.length, k:'dust' }); } }   // knocks off a wall or rock
+    if (t < 0) { path.push({ x, y, z:0 }); break; }
+    if (air) {
+      vz -= G*dt; h += vz*dt; const g = groundH(x, y);
+      if (h <= g && vz < 0) { h = g; if (t === T.WATER) { path.push({ x, y, z:0 }); break; } const s = surfOf(t); hits.push({ i:path.length, k: isBunker(t) ? 'sand' : t === T.GREEN ? 'green' : t === T.PATH ? 'dust' : 'turf', s:Math.min(1, -vz) });
+        vz = -vz*s[0]; vx *= s[1]; vy *= s[1]; if (back && t === T.GREEN) { vx = -Math.cos(a0)*back; vy = -Math.sin(a0)*back; back = 0; vz *= .4; } air = vz*vz/(2*G) > HM; if (air) kickSlope(vz); }
+      path.push({ x, y, z:Math.max(0, h - heightAt(x, y)) }); continue;
+    }
+    if (t === T.WATER) { path.push({ x, y, z:0 }); break; }
+    a = surfOf(t)[2]*(1 + Math.max(0, i/60 - 2.5)*.6); const sp = Math.hypot(vx, vy), g = slopePull(x, y, t, a, G);
+    if (t === T.GREEN) { const sx = x - ox, sy = y - oy, sl = sx*sx + sy*sy || 1e-9, u = clamp(((p.x - ox)*sx + (p.y - oy)*sy)/sl, 0, 1); if (Math.hypot(ox + sx*u - p.x, oy + sy*u - p.y) < .0035 && sp < .2) { holed = true; path.push({ x:p.x, y:p.y, z:0 }); break; } }
+    const pull = Math.hypot(g.x, g.y); if (sp <= a*dt*1.5 && pull <= a) { path.push({ x, y, z:0 }); break; }
+    vx += (-vx/sp*a + g.x)*dt; vy += (-vy/sp*a + g.y)*dt; if (sp < .025) { path.push({ x, y, z:0 }); break; }
+    path.push({ x, y, z:0 });
+  }
+  const q = path[path.length - 1], r = { path, hits, holed, x:q.x, y:q.y, T:(path.length - 1)*dt };
+  if (holed) r.ent = { x:p.x + (p.x - x)*.2, y:p.y + (p.y - y)*.2, sp:Math.hypot(vx, vy)*PFT, spin:Math.random() < .5 ? -1 : 1 };
+  return r;
+}
 function hitP(acc){
   hideCaddie();
   if (CLUBS[P.club].putter) return puttP(acc);
@@ -5784,7 +5919,7 @@ function hitP(acc){
   const stn = stanceOf(), ang2 = ang + stn.side*.035;   // ball above the feet pulls it left, below pushes it right
   const dd = Math.max(.05, clubMaxP()*Math.min(m.power, 1.1)*(1 + pf*gauss()*(putting ? .025 + .03*(1-sk) : (.03 + .06*Math.max(0, 1-sk))*lieErr))*(1 - stn.up*.06));   // uphill plays shorter, downhill runs longer
   let x = P.bx + Math.cos(ang2)*dd, y = P.by + Math.sin(ang2)*dd, holed = false;
-  const SH = SHOT_H[P.shape.h] || SHOT_H.normal, shaped = !putting; let bow = null, carry = null;
+  const SH = SHOT_H[P.shape.h] || SHOT_H.normal, shaped = !putting; let bow = null, carry = null, RN = 0;
   if (!putting) { const d2 = Math.max(.05, dd*SH.carry - (elevAt(x,y) - elevAt(P.bx,P.by))*ELH); if (m.power >= .9 && m.power <= 1.02 && (lie === T.FAIR || lie === T.TEE || lie === T.FCUT)) ybLog(CLUBS[P.club].name, dd*SH.carry*YD); x = P.bx + Math.cos(ang)*d2; y = P.by + Math.sin(ang)*d2; const wd = windDrift(d2, A(S.pro,'cm')); x += wd.x*SH.wind; y += wd.y*SH.wind;
     const C = curveOf(d2), rx = -Math.sin(ang), ry = Math.cos(ang); x += rx*C; y += ry*C; if (Math.abs(C) > .02) bow = { x: rx*C, y: ry*C }; }
   if (putting) {
@@ -5796,15 +5931,17 @@ function hitP(acc){
     const lt = at(x,y), roll = rollOf(lt, .15)*(CLUBS[P.club].roll || 1)*(wx().k === 'rain' ? .5 : 1)*SH.roll*Math.max(-.35, 1 + (P.shape.sy || 0)*(lt === T.GREEN ? 1.1 : .8));
     let rl = roll; P.spin = false;
     if (lt === T.GREEN && /Wedge/.test(CLUBS[P.club].name || '') && m.power > .75 && [T.FAIR, T.TEE, T.FCUT].includes(lie) && wx().k !== 'rain') { rl = -(.03 + Math.random()*.08); P.spin = true; }   // v145: backspin
-    x += Math.cos(ang)*rl*Math.min(1, m.power); y += Math.sin(ang)*rl*Math.min(1, m.power);
+    RN = rl*Math.min(1, m.power);
   }
   const aa = Math.abs(acc), tier = aa <= sw*.18 ? ['PERFECT!', 'perf'] : aa <= sw/2 ? [over ? 'Great! Big swing!' : 'Great!', 'great'] : aa <= sw ? ['Good', 'good'] : [acc > 0 ? 'Pushed right' : 'Pulled left', 'miss'];
   if (!putting) showSwingResult(swingEasy() && tier[1] !== 'miss' ? (over ? 'Big swing!' : 'Nice swing!') : tier[0], tier[1]);
-  const rollTo = carry && !holed && Math.hypot(x - carry.x, y - carry.y) > (P.spin ? .015 : .06) ? { x, y } : null;
-  if (!putting && isBunker(lie)) puffAt(P.bx, P.by, 'blast');   // v145
-  const tree = !putting && carry ? treeHit(P.bx, P.by, carry.x, carry.y, Math.min(3.4, (.4 + dd*.13)*SH.ap*(CLUBS[P.club].ap || 1))*.42) : null;
-  P.fl = { fx:P.bx, fy:P.by, tx: rollTo ? carry.x : x, ty: rollTo ? carry.y : y, rollTo, t:0, T: putting ? .45 + dd*.2 : .5 + dd*.04, apex: putting ? 0 : Math.min(3.4, (.4 + dd*.13)*SH.ap*(CLUBS[P.club].ap || 1)), holed, putting, bow, ox:P.bx, oy:P.by };
-  if (tree) { const k = clamp(Math.hypot(tree.hx - P.bx, tree.hy - P.by)/Math.max(.1, Math.hypot(carry.x - P.bx, carry.y - P.by)), .15, 1); P.spin = false; P.fl = { ...P.fl, tx:tree.hx, ty:tree.hy, rollTo:null, T:P.fl.T*Math.max(.35, k), apex:P.fl.apex*Math.sqrt(k), bow:null, tree }; }   // v145
+  // v159: the real flight to that spot, then the real bounce and roll from there
+  const C0 = CLUBS[P.club], fl = buildFlight(P.bx, P.by, ang, carry.x, carry.y, Math.min(1, m.power), SH, C0), tree = treeHit3(fl.p3), iron = C0.kind === 'iron' || C0.kind === 'wedge', full = clamp(m.power, 0, 1);
+  if (tree) { P.spin = false; fl.T *= Math.max(.12, tree.i/(fl.p3.length - 1)); fl.p3.length = tree.i + 1; }
+  const last = fl.p3[fl.p3.length - 1], kick = !tree && at(last.x, last.y) === T.PATH ? { turn:(Math.random() - .5)*1.4, d:1.2 + Math.random()*2.6, up:.85 + Math.random()*.3 } : null;
+  const run = tree ? null : runOut(fl, RN, kick); if (kick) P.spin = false;
+  P.fl = { fx:P.bx, fy:P.by, tx:last.x, ty:last.y, p3:fl.p3, ts:fl.ts, run, kick:!!kick, rollTo: run && run.path.length > 2 ? { x:run.x, y:run.y } : null, t:-.13, T:fl.T, apex:fl.top/.42, top:fl.top, holed:false, putting:false, bow:null, ox:P.bx, oy:P.by, tree, tier:tier[1], yd:Math.hypot(last.x - P.bx, last.y - P.by)*YD,
+    hit: isBunker(lie) ? 'blast' : lie === T.TEE || (P.strokes === 0 && !P.retee) ? 'tee' : iron && full > .45 && lie !== T.GREEN ? 'divot' : 'brush', pow:full, dir:ang };
   P.lastPow = m.power; P.lastAcc = acc; P.lastSw = sw; P.lastWord = tier[0];
   { const q = { perf:4, great:3, good:2, miss:1 }[tier[1]] || 1, tee = P.strokes === 0 && S.holes[P.hole].info.par > 3, xk = isBunker(lie) ? 'sd' : [T.ROUGH, T.DEEP, T.FESCUE, T.TREES, T.NATIVE, T.SHRUB].includes(lie) ? 'rc' : chip ? 'ch' : tee ? 'dr' : 'ir';
     proXp(xk, q); if (tee) proXp('ac', q); P.divot = false; }
@@ -5814,7 +5951,7 @@ function updatePlayUI(){
   if (S.mode !== 'play' || !S.holes[P.hole]) return;
   playExtras();
   const c = CLUBS[P.club], m = P.meter, p = pinOf();
-  { const ld = lieDiff(), stn = stanceOf(), note = [ld.name, stn.txt].filter(Boolean).join(' · '); $('clubName').innerHTML = c.putter ? `Putter<br><small>${Math.round(Math.hypot(p.x-P.bx, p.y-P.by)*PFT)} ft to cup</small>` : `${c.short || c.name}<br><small>${Math.round(clubMaxP()*YD)} yds${note ? ` · <span class="lienote">${esc(note)}</span>` : ''}</small>`; }
+  { const ld = lieDiff(), stn = stanceOf(), note = P.busy || P.fl ? '' : [ld.name, stn.txt].filter(Boolean).join(' · '); $('clubName').innerHTML = c.putter ? `Putter<br><small>${Math.round(Math.hypot(p.x-P.bx, p.y-P.by)*PFT)} ft to cup</small>` : `${c.short || c.name}<br><small>${Math.round(clubMaxP()*YD)} yds${note ? ` · <span class="lienote">${esc(note)}</span>` : ''}</small>`; }
   const Y = v => ((v + .15)/1.25*100).toFixed(2) + '%', H = v => (v/1.25*100).toFixed(2) + '%', sw = sweetW();
   $('meterSweet').style.bottom = Y(-sw/2); $('meterSweet').style.height = H(sw);
   $('meterFull').style.bottom = Y(1); $('meterOver').style.bottom = Y(1);
@@ -5857,51 +5994,50 @@ function updatePlayUI(){
 function playCamStep(){
   if (S.mode !== 'play' || P.overview || !S.holes[P.hole]) return;
   const bx = P.fl ? P.fl.fx : P.bx, by = P.fl ? P.fl.fy : P.by, c = Math.cos(P.aim), s2 = Math.sin(P.aim), putt = CLUBS[P.club].putter, gy = heightAt(bx, by);
-  const pp = pinOf(), dP = Math.hypot(pp.x - bx, pp.y - by), back = putt ? clamp(.85 + dP*.55, .9, 1.8) : 3.2, up = putt ? clamp(.42 + dP*.28, .45, .85) : 1.9, ahead = putt ? 0 : 10;
+  const pp = pinOf(), dP = Math.hypot(pp.x - bx, pp.y - by), back = putt ? clamp(1.02 + dP*.5, 1.08, 1.85) : 3.2, up = putt ? clamp(.26 + dP*.38, .33, .85) : 1.9, ahead = putt ? 0 : 10;
   const sideO = putt ? back*.32 : 0;   // putting: stand a little off the line so the golfer doesn't block the view
   _wantP.set(W2(bx) - c*back - s2*sideO, gy + up, Z2(by) - s2*back + c*sideO);
   const lx = putt ? lerp(bx, pp.x, .55) : bx + c*ahead, ly = putt ? lerp(by, pp.y, .55) : by + s2*ahead;
-  _wantL.set(W2(lx), heightAt(clamp(lx,0,COLS-.01), clamp(ly,0,ROWS-.01)), Z2(ly));
-  const f = P.fl;
-  if (f && !f.putting && Math.hypot(f.tx - f.fx, f.ty - f.fy) > 2.4) {   // follow the ball in the air
-    const t = clamp(f.t/f.T, 0, 1), x = lerp(f.fx, f.tx, t), y = lerp(f.fy, f.ty, t), d = Math.hypot(f.tx - f.fx, f.ty - f.fy), ux = (f.tx - f.fx)/d, uy = (f.ty - f.fy)/d;
-    const bh = heightAt(x, y) + f.apex*4*t*(1 - t)*.42, cx = x - ux*4.2, cy = y - uy*4.2;
-    _wantP.set(W2(cx), Math.max(heightAt(clamp(cx, 0, COLS - .01), clamp(cy, 0, ROWS - .01)) + 1.4, bh + 1.3), Z2(cy));
-    _wantL.set(W2(lerp(x, f.tx, .45)), lerp(bh, heightAt(f.tx, f.ty), .5), Z2(lerp(y, f.ty, .45)));
+  _wantL.set(W2(lx), heightAt(clamp(lx,0,COLS-.01), clamp(ly,0,ROWS-.01)) + (putt ? .13 : 0), Z2(ly));
+  // v159: stay with the golfer while the ball climbs, then glide out behind it and settle in low for the bounce
+  const f = P.fl, ss = v => { v = clamp(v, 0, 1); return v*v*(3 - 2*v); }, cl = (x, y) => heightAt(clamp(x, 0, COLS - .01), clamp(y, 0, ROWS - .01));
+  if (f && f.putting) {   // walk in behind the putt, low to the ground
+    const q = f.sink != null ? pp : flPos(f, clamp(f.t/f.T, 0, 1)), k = ss(f.t/Math.max(.5, f.T*.6)), a = Math.atan2(pp.y - by, pp.x - bx), bk = lerp(back, Math.max(.8, back*.62), k), px = lerp(bx, q.x, k*.9), py = lerp(by, q.y, k*.9), cx = px - Math.cos(a)*bk - Math.sin(a)*bk*.3, cy = py - Math.sin(a)*bk + Math.cos(a)*bk*.3;
+    _wantP.set(W2(cx), cl(cx, cy) + lerp(up, Math.max(.24, up*.62), k), Z2(cy)); _wantL.set(W2(lerp(lx, lerp(q.x, pp.x, .4), k)), cl(q.x, q.y) + .1, Z2(lerp(ly, lerp(q.y, pp.y, .4), k)));
+  } else if (f && f.p3 && !f.hop) {
+    const t = clamp(f.t/f.T, 0, 1), q = p3At(f, t), d = Math.hypot(f.tx - f.fx, f.ty - f.fy) || 1, ux = (f.tx - f.fx)/d, uy = (f.ty - f.fy)/d; P.camDir = [ux, uy];
+    const far = ss((d - 1.2)/2), w = ss((t - .3)/.42)*far, l0 = ss(t/.22)*lerp(.5, 1, far), bk = 3.5, sd = .95*far, cx = q.x - ux*bk - uy*sd, cy = q.y - uy*bk + ux*sd;   /* a little to one side, so the arc shows */
+    _wantP.x -= s2*.6*ss(t/.25)*far; _wantP.z += c*.6*ss(t/.25)*far; _wantP.y -= 1.25*ss(t/.2)*far;   /* drop down low so the ball climbs into the sky */
+    _wantP.x = lerp(_wantP.x, W2(cx), w); _wantP.y = lerp(_wantP.y, Math.max(cl(cx, cy) + .85, q.h*.55 + cl(cx, cy)*.45 + .5), w); _wantP.z = lerp(_wantP.z, Z2(cy), w);
+    const fx9 = lerp(q.x, f.tx, .3*w), fy9 = lerp(q.y, f.ty, .3*w), fh = lerp(q.h, cl(f.tx, f.ty), .3*w) - (1 - w)*.12; _wantL.x = lerp(_wantL.x, W2(fx9), l0); _wantL.y = lerp(_wantL.y, fh, l0); _wantL.z = lerp(_wantL.z, Z2(fy9), l0);
+  } else if (P.rl || (f && f.hop)) {   // follow the ball as it bounces and rolls out
+    const q = P.rl ? rlPos(P.rl) : p3At(f, clamp(f.t/f.T, 0, 1)), [ux, uy] = P.camDir || [c, s2], far = P.rl ? ss((Math.hypot(P.rl.fx - P.rl.f.fx, P.rl.fy - P.rl.f.fy) - 1.2)/2) : 1, sd = .7*far, cx = q.x - ux*2.6 - uy*sd, cy = q.y - uy*2.6 + ux*sd;
+    if (P.rl) { _wantP.set(W2(bx) - c*back, gy + up, Z2(by) - s2*back); _wantP.x = lerp(_wantP.x, W2(cx), far); _wantP.y = lerp(_wantP.y, cl(cx, cy) + .85, far); _wantP.z = lerp(_wantP.z, Z2(cy), far); } else _wantP.set(W2(cx), Math.max(cl(cx, cy) + 1, q.h + .3), Z2(cy));
+    _wantL.set(W2(q.x + ux*.5), cl(q.x, q.y) + (q.z || 0)*.5, Z2(q.y + uy*.5));
   }
-  if (!f && P.rl) {   // follow the ball as it rolls out
-    const r = P.rl, q = rlPos(r), x = q.x, y = q.y, d = Math.hypot(r.tx - r.fx, r.ty - r.fy) || 1, ux = (r.tx - r.fx)/d, uy = (r.ty - r.fy)/d, cx = x - ux*3.2, cy = y - uy*3.2;
-    _wantP.set(W2(cx), heightAt(clamp(cx, 0, COLS - .01), clamp(cy, 0, ROWS - .01)) + 1.25, Z2(cy)); _wantL.set(W2(x + ux*1.4), heightAt(x, y), Z2(y + uy*1.4));
-  }
-  const kk = 1 - Math.exp(-lastDtp*(f || P.rl ? 5 : 8));
+  const kk = 1 - Math.exp(-lastDtp*(f && f.p3 && !f.hop ? 9 : f || P.rl ? 5 : 5.5));
   if (!P.camInit) { camPos.copy(_wantP); camLook.copy(_wantL); P.camInit = true; }
   else { camPos.lerp(_wantP, kk); camLook.lerp(_wantL, kk); }
 }
-// v145+: bounces. A ball lands, takes one or two hops (bigger off firm fairways, tiny on greens, none in sand), then rolls out
-function bounceH(f, lt){
-  const k = lt === T.GREEN ? .06 : lt === T.FAIR || lt === T.TEE ? .17*turfRoll() : lt === T.FCUT ? .11*turfRoll() : lt === T.ROUGH ? .05 : lt === T.WASTE ? .03 : 0;
-  return Math.min(.38, (f.apex || 0)*.42*k*(wx().k === 'rain' ? .5 : 1));
-}
+// v159: where the bouncing, rolling ball is now (see runOut)
 function rlPos(r){
-  const u = clamp(r.t/r.T, 0, 1), H = r.H || 0, b = H > .015 ? .4 : 0; let e, z = 0;
-  if (u < b) { const s = u/b; e = .42*s; if (s < .64) { const q = s/.64; z = H*4*q*(1 - q); } else { const q = (s - .64)/.36; z = H*.3*4*q*(1 - q); }
-    if (r.H2 !== 1 && s >= .64) { r.H2 = 1; puffAt(lerp(r.fx, r.tx, e), lerp(r.fy, r.ty, e), at(lerp(r.fx, r.tx, e), lerp(r.fy, r.ty, e)) === T.GREEN ? 'green' : 'turf'); } }
-  else { const v = b ? (u - b)/(1 - b) : u; e = (b ? .42 : 0) + (b ? .58 : 1)*(1 - (1 - v)*(1 - v)); }
-  return { x:lerp(r.fx, r.tx, e), y:lerp(r.fy, r.ty, e), z };
+  const n = r.path.length - 1, i = clamp(r.t/r.T, 0, 1)*n, k = Math.min(n, Math.floor(i)), a = r.path[k], b = r.path[Math.min(n, k + 1)], u = i - k;
+  while (r.hits.length && r.hits[0].i <= i) { const h = r.hits.shift(), q = r.path[Math.min(n, h.i)]; puffAt(q.x, q.y, h.k, .55); }
+  return { x:lerp(a.x, b.x, u), y:lerp(a.y, b.y, u), z:lerp(a.z, b.z, u) };
 }
 function landP(){
   const f = P.fl; P.fl = null;
-  if (f.tree) { puffAt(f.tx, f.ty, 'leaf'); toast(f.tree.drop ? '🌳 Hit a tree! It dropped straight down.' : '🌳 Hit a tree! It kicked away.', 2400);   // v145: second, short hop out of the tree
-    const d = Math.hypot(f.tree.fx - f.tx, f.tree.fy - f.ty); P.fl = { fx:f.tx, fy:f.ty, tx:f.tree.fx, ty:f.tree.fy, t:0, T:.35 + d*.15, apex: f.tree.drop ? .04 : .3, putting:false, rolled:true, ox:f.ox, oy:f.oy }; return; }
+  P.ff = P.ff && !!f.rollTo; if (f.tree) { P.leafH = f.tree.h; puffAt(f.tx, f.ty, 'leaf'); toast(f.tree.drop ? '🌳 Hit a tree! It dropped straight down.' : '🌳 Hit a tree! It kicked away.', 2400);   // v145: second, short hop out of the tree
+    const tr = f.tree, g1 = groundH(tr.fx, tr.fy), G = 9.81/PH_M*f.ts*f.ts, v0 = tr.drop ? .1 : .75, dh = Math.max(0, tr.h - g1), T1 = Math.max(.2, (v0 + Math.sqrt(v0*v0 + 2*G*dh))/G), p3 = [];   // v159: it falls from where it hit
+    for (let i = 0; i <= 24; i++) { const u = i/24, tt = u*T1; p3.push({ x:lerp(f.tx, tr.fx, u), y:lerp(f.ty, tr.fy, u), h: i === 24 ? g1 : Math.max(g1, tr.h + v0*tt - G*tt*tt/2) }); }
+    P.fl = { fx:f.tx, fy:f.ty, tx:tr.fx, ty:tr.fy, p3, t:0, T:T1, apex:.1, putting:false, rolled:true, hop:true, ox:f.ox, oy:f.oy }; P.lastFl = { ...f, end:performance.now() }; return; }
   if (f.rollTo && !f.rolled && P.spin) { P.spin = false; toast('Backspin! It checks and sucks back.', 2000); }
-  if (!f.rolled && !f.putting && !f.holed && at(f.tx, f.ty) === T.PATH) {   // v147: off the cart path: a big, unpredictable kick, mostly forward
-    const a0 = Math.atan2(f.ty - f.fy, f.tx - f.fx) + (Math.random() - .5)*1.4, kd = 1.2 + Math.random()*2.6;
-    f.rollTo = { x:f.tx + Math.cos(a0)*kd, y:f.ty + Math.sin(a0)*kd }; f.kick = true; P.spin = false; toast(pick(['🛞 Off the cart path! Huge kick.', '🛞 Cart path bounce! Where’s it going?', '🛞 Clattered off the path!']), 2400); }
+  if (f.kick && !f.rolled) toast(pick(['🛞 Off the cart path! Huge kick.', '🛞 Cart path bounce! Where’s it going?', '🛞 Clattered off the path!']), 2400);   // v147: a big, unpredictable kick
   // it landed: now it rolls out along the ground (unless it came down in the water or out of bounds)
   if (f.rollTo && !f.rolled) { const lt0 = at(f.tx, f.ty);
     if (lt0 >= 0 && lt0 !== T.WATER && lt0 !== T.HOUSE && lt0 !== T.ROCK) {
-      P.lastFl = { ...f, end: performance.now() }; puffAt(f.tx, f.ty, [T.SAND, T.POT, T.GBUNK, T.WASTE].includes(lt0) ? 'sand' : lt0 === T.GREEN ? 'green' : lt0 === T.PATH ? 'dust' : 'turf');
-      const d = Math.hypot(f.rollTo.x - f.tx, f.rollTo.y - f.ty), H = f.kick ? .42 + Math.random()*.15 : bounceH(f, lt0); P.rl = { fx:f.tx, fy:f.ty, tx:f.rollTo.x, ty:f.rollTo.y, t:0, T: .45 + d*.55 + H*1.4, f, H }; return; } }
+      P.lastFl = { ...f, end: performance.now() + f.run.T*600 }; puffAt(f.tx, f.ty, [T.SAND, T.POT, T.GBUNK, T.WASTE].includes(lt0) ? 'sand' : lt0 === T.GREEN ? 'green' : lt0 === T.PATH ? 'dust' : 'turf');
+      P.rl = { fx:f.tx, fy:f.ty, tx:f.rollTo.x, ty:f.rollTo.y, t:0, T:f.run.T, path:f.run.path, hits:f.run.hits.slice(), f }; return; } }
   if (!f.rolled) P.lastFl = { ...f, end: performance.now() };
   { const lt = at(f.tx, f.ty); if (!f.rolled && !f.holed && !f.putting && lt !== T.WATER && lt >= 0) puffAt(f.tx, f.ty, [T.SAND, T.POT, T.GBUNK, T.WASTE].includes(lt) ? 'sand' : lt === T.GREEN ? 'green' : 'turf'); } const p = pinOf(), h = S.holes[P.hole];
   if (f.holed) { P.bx = p.x; P.by = p.y; return holeOutP(); }
@@ -7258,7 +7394,7 @@ setInterval(() => { if (S.active && S.dirty && S.mode === 'build') { S.dirty = f
 
 // ---------- splashes ----------
 let fx = [];
-function splashAt(x, y){ fx.push({ x, y, t0: performance.now(), s: Math.random()*6 }); }
+function splashAt(x, y){ if (S.mode === 'play') burst(x, y, 'splash'); fx.push({ x, y, t0: performance.now(), s: Math.random()*6 }); }
 function drawFx(now){
   if (!fx.length) return;
   const sc = clamp(cam.z/cam.fit, .7, 3);
@@ -8765,10 +8901,10 @@ function cupBall(f){
   const p = pinOf(), e = f.ent, s = f.sink || 0, fast = e.sp > 2.4, ta = fast ? .34 : .16, a0 = Math.atan2(e.y - p.y, e.x - p.x), r0 = Math.min(CUP_R, Math.hypot(e.x - p.x, e.y - p.y)), sweep = fast ? e.spin*Math.PI*Math.min(1, e.sp/6) : 0;
   if (s < ta) { const u = s/ta, a = a0 + sweep*u, rr = r0*(1 - u*(fast ? .45 : 1)); return { show:true, x:p.x + Math.cos(a)*rr, y:p.y + Math.sin(a)*rr, z:-.014*u }; }
   const u = clamp((s - ta)/.13, 0, 1), a = a0 + sweep, rr = r0*(fast ? .55 : 0)*(1 - u);
-  if (u >= 1 && !f.plop) { f.plop = true; puffAt(p.x, p.y, 'green'); }
+  if (u >= 1 && !f.plop) { f.plop = true; puffAt(p.x, p.y, S.mode === 'play' ? 'cup' : 'green'); }
   return { show: u < 1, x:p.x + Math.cos(a)*rr, y:p.y + Math.sin(a)*rr, z:-.014 - .07*u*u };
 }
-function flPos(f, t){ if (f.path) { const i = t*(f.path.length - 1), a = f.path[Math.floor(i)], b = f.path[Math.min(f.path.length - 1, Math.floor(i) + 1)], u = i % 1; return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u) }; } const x = lerp(f.fx, f.tx, t), y = lerp(f.fy, f.ty, t); if (!f.bow) return { x, y }; const k = t*t - t; return { x: x + f.bow.x*k, y: y + f.bow.y*k }; }
+function flPos(f, t){ if (f.p3) return p3At(f, t); if (f.path) { const i = t*(f.path.length - 1), a = f.path[Math.floor(i)], b = f.path[Math.min(f.path.length - 1, Math.floor(i) + 1)], u = i % 1; return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u) }; } const x = lerp(f.fx, f.tx, t), y = lerp(f.fy, f.ty, t); if (!f.bow) return { x, y }; const k = t*t - t; return { x: x + f.bow.x*k, y: y + f.bow.y*k }; }
 function shapeLabel(){ const s = P.shape, h = SHOT_H[s.h].name, lr = s.sx < -.15 ? 'Draw' : s.sx > .15 ? 'Fade' : '', ud = s.sy < -.15 ? 'Backspin' : s.sy > .15 ? 'Topspin' : ''; return [h === 'Normal' && (lr || ud) ? '' : h, lr, ud].filter(Boolean).join(' · ') || 'Normal'; }
 function renderShotPad(){
   const s = P.shape;
@@ -10031,7 +10167,7 @@ cv.addEventListener('pointerdown', e => {
   const p = local(e); ptrs.set(e.pointerId, p);
   if (ptrs.size === 2) { P.drag = null; pend = null; gestUsed = true; gest = twoFinger(); updateHint(); return; }
   if (ptrs.size > 2 || gestUsed) return;
-  if (S.mode === 'play') { if (P.meter.phase !== 'idle') { swingTap(); return; } P.drag = { lx:p.x, ly:p.y }; return; }
+  if (S.mode === 'play') { if (P.meter.phase !== 'idle') { swingTap(); return; } if ((P.fl && P.fl.p3 && P.fl.t > .35) || P.rl) P.ff = true; P.drag = { lx:p.x, ly:p.y }; return; }
   if (e.button === 2) { pend = { kind:'rotate', last:p }; return; }
   if (S.tool === 'move' || e.button === 1) { pend = { kind:'pan', last:p, start:p, moved:0 }; return; }
   warnedCash = false;
@@ -10506,7 +10642,7 @@ function themeName(i){
 const themeOf = i => THEMES[themeName(i)];
 function applyTheme(i){
   const t = i == null ? THEMES.meadow : themeOf(i), r = document.documentElement.style;
-  if (TH3 !== t) { TH3 = t; try { FLAG_MAT.color.set(t.flag); } catch (e) {} if (i != null) terrainDirty = true; }
+  if (TH3 !== t) { TH3 = t; try { FLAG_MAT.color.set(t.flag); FLAG_MAT.emissive.set(t.flag); } catch (e) {} if (i != null) terrainDirty = true; }
   r.setProperty('--g-hud', t.hud); r.setProperty('--g-hud-hi', t.rim); r.setProperty('--g-acc', t.acc);
   const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.setAttribute('content', t.hud);
 }
@@ -11696,8 +11832,8 @@ function frame(now){
   const atRange = typeof RG3 !== 'undefined' && RG3 && RG3.open;
   if (bgDebt > 0) bgDrain(22); else if (bgAway) bgDone();   // v150: catch up time spent away, a bit each frame
   if (S.active && S.speed > 0 && S.mode === 'build' && !atRange) for (let i=0; i<S.speed && S.active; i++) sim(dt);
-  if (S.active && S.mode === 'play' && P.rl) { P.rl.t += dtp; if (P.rl.t >= P.rl.T) { const r = P.rl; P.rl = null; P.fl = { ...r.f, tx:r.tx, ty:r.ty, rollTo:null, rolled:true, bow:null }; landP(); } }
-  if (S.active && S.mode === 'play') { if (P.cel > 0) P.cel -= dtp; if (P.react && (P.react.t -= dtp) <= 0) P.react = null; stepMeter(dtp); if (P.fl) { const f = P.fl; f.t += dtp; if (f.t >= f.T) { if (f.ent && (f.sink == null || f.sink < CUP_T)) f.sink = f.sink == null ? 0 : f.sink + dtp; else landP(); } } }
+  if (S.active && S.mode === 'play' && P.rl) { P.rl.t += dtp*(P.ff ? 3 : 1); if (P.rl.t >= P.rl.T) { const r = P.rl, R = r.f.run; P.rl = null; P.fl = { ...r.f, tx:r.tx, ty:r.ty, p3:null, apex:0, rollTo:null, rolled:true, bow:null }; if (R.holed) Object.assign(P.fl, { holed:true, ent:R.ent, sink:0, path:[R.ent, R.ent] }); else landP(); } }
+  if (S.active && S.mode === 'play') { if (P.cel > 0) P.cel -= dtp; if (P.react && (P.react.t -= dtp) <= 0) P.react = null; stepMeter(dtp); if (P.fl) { const f = P.fl, t9 = f.t; f.t += dtp*(P.ff && !f.putting ? 3 : 1); if (f.hit && t9 < 0 && f.t >= 0) strikeFx(f); if (f.t >= f.T) { if (f.ent && (f.sink == null || f.sink < CUP_T)) f.sink = f.sink == null ? 0 : f.sink + dtp; else landP(); } } }
   if (S.follow) {
     const g = S.golfers.find(g => g.id === S.follow);
     if (!g || S.mode !== 'build') S.follow = null;
