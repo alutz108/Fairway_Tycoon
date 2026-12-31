@@ -2713,14 +2713,129 @@ function facKey(f){
 }
 // A facility is built from many small shared shapes. The ones that never move are merged into one mesh per
 // material, so a building is a handful of draw calls instead of dozens. Animated parts, people, signs and flags stay separate.
+// ---------- building surfaces and details (v162) ----------
+// Every building is still made of simple parts. dress(g) then finishes it: siding, brick, stone, shingle, plank and glass surfaces,
+// real hip roofs with ridge caps, framed windows (and new ones on blank walls), shutters, striped umbrellas and leafy planters.
+const SD = { siding:1, brick:2, stone:3, shingle:4, plank:5, glass:6, pave:7, board:8, stucco:9, thatch:10, seam:11 };
+const SD_GLSL = `
+  varying vec3 vSP; varying vec3 vSN;
+  float sdH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)))*43758.5453); }
+  float sdL(float x, float w){ float f = abs(fract(x) - .5)*2., a = fwidth(x)*2.; return smoothstep(1. - w - a, 1. - w + a, f)*clamp(1.6 - a*1.7, 0., 1.); }
+  float sdF(float x){ return clamp(1.7 - fwidth(x)*2.4, 0., 1.); }
+  vec3 sdSurf(vec3 c, vec3 p, vec3 n){
+    vec3 an = abs(n); bool side = an.y < .75; float h = an.x > an.z ? p.z : p.x;
+    #if SDK == 1
+      if (side) { float y = p.y/.036, w9 = .5 + .5*cos(6.2832*y), k = clamp(1.4 - fwidth(y)*2.6, 0., 1.); c *= 1. + k*(.05 - .3*w9*w9*w9*w9); c *= .985 + .03*sdH(vec2(floor(y), 3.)); }
+    #elif SDK == 2
+      if (side) { float y = p.y/.03, r = floor(y), u = h/.078 + .5*mod(r, 2.), k = sdF(y); float t = sdH(vec2(floor(u), r)); c *= mix(1., .8 + .36*t, k); c = mix(c, vec3(.83, .79, .73), max(sdL(y, .16), sdL(u, .07))*.75); }
+    #elif SDK == 3
+      if (side) { float y = p.y/.055, r = floor(y), u = h/.1 + sdH(vec2(r, 9.)), k = sdF(y); c *= mix(1., .84 + .3*sdH(vec2(floor(u), r)), k); c *= 1. - max(sdL(y, .13), sdL(u, .08))*.34; } else { float u = p.x/.14, v = p.z/.14; c *= 1. - max(sdL(u, .05), sdL(v, .05))*.16; }
+    #elif SDK == 4
+      { float y = p.y/.027, r = floor(y), f = fract(y), u = h/.05 + .5*mod(r, 2.), k = sdF(y); c *= mix(1., (.84 + .3*sdH(vec2(floor(u), r)))*mix(.84, 1.08, smoothstep(0., .4, f)), k); c *= 1. - sdL(u, .07)*.3*k; c *= 1. - smoothstep(.2, 0., f)*.3*k; }
+    #elif SDK == 5
+      { float y = side ? p.y/.045 : p.z/.06, g = side ? h : p.x; c *= 1. - sdL(y, .1)*.38; c *= .93 + .13*sdH(vec2(floor(y), 5.)) + .05*sin(g*90. + sin(y*7.)*2.)*sdF(g*14.); }
+    #elif SDK == 6
+      { float q = h*.9 + p.y*1.1; c = mix(c*.62, vec3(.62, .8, .95), .3 + .34*smoothstep(-.1, .5, fract(p.y*.9))); c += vec3(.2, .22, .24)*(smoothstep(.36, .4, fract(q*2.6))*smoothstep(.52, .48, fract(q*2.6)) + .7*smoothstep(.58, .61, fract(q*2.6))*smoothstep(.67, .64, fract(q*2.6))); }
+    #elif SDK == 7
+      if (!side) { float v = p.z/.1, r = floor(v), u = p.x/.16 + .5*mod(r, 2.); c *= .88 + .2*sdH(vec2(floor(u), r)); c *= 1. - max(sdL(u, .06), sdL(v, .09))*.28; }
+    #elif SDK == 8
+      if (side) { float u = h/.06; c *= .95 + .1*sdH(vec2(floor(u), 2.)); c *= 1. - sdL(u, .12)*.4; }
+    #elif SDK == 9
+      c *= .965 + .06*sdH(floor(p.xy*90.) + floor(p.z*90.))*sdF(p.y*60.) + .02*sin(p.y*9. + h*5.);
+    #elif SDK == 11
+      if (!side) { float u = p.x/.085; c *= .97 + .05*sdH(vec2(floor(u), 1.)); c *= 1. - sdL(u, .12)*.32; c += .06*sdL(u + .1, .08); }
+    #elif SDK == 10
+      { float y = p.y/.05, a = atan(p.z, p.x)*24.; c *= .86 + .22*sdH(vec2(floor(a), floor(y))); c *= 1. - smoothstep(.25, 0., fract(y))*.3; }
+    #endif
+    return c; }`;
+function sdMat(hex, kind, flat){
+  const k = 'sd' + kind + hex + (flat ? 'f' : ''); if (MATS.has(k)) return MATS.get(k);
+  const m = new TH.MeshToonMaterial({ color:hex, gradientMap:TOON_GRAD }); m.flatShading = !!flat; m.userData.sd = kind; const id = SD[kind] || 0;
+  m.onBeforeCompile = sh => { sh.vertexShader = 'varying vec3 vSP; varying vec3 vSN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSP = position; vSN = normal;');
+    sh.fragmentShader = '#define SDK ' + id + '\n' + SD_GLSL + '\n' + sh.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb = sdSurf(diffuseColor.rgb, vSP, normalize(vSN));')
+      .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'outgoingLight += diffuseColor.rgb*.15; gl_FragColor = vec4( outgoingLight, diffuseColor.a );'); };
+  m.customProgramCacheKey = () => 'sd' + id + (flat ? 'f' : ''); MATS.set(k, m); return m;
+}
+const bakeGeo = g => { g.userData.mg = true; return g; };   // one-off shapes that mergeStatic may fold in
+function hipGeo(w, h, d){   // hip roof with a ridge along the longer side, flat faces, closed underneath
+  const lx = w >= d, r = Math.max(Math.abs(w - d)/2, Math.max(w, d)*.09), a = [-w/2, -h/2, -d/2], b = [w/2, -h/2, -d/2], c = [w/2, -h/2, d/2], e = [-w/2, -h/2, d/2], p = lx ? [-r, h/2, 0] : [0, h/2, -r], q = lx ? [r, h/2, 0] : [0, h/2, r];
+  const T = lx ? [[e, c, q], [e, q, p], [b, a, p], [b, p, q], [c, b, q], [a, e, p]] : [[c, b, p], [c, p, q], [a, e, q], [a, q, p], [b, a, p], [e, c, q]]; T.push([a, b, c], [a, c, e]);
+  const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(T.flat(2), 3)); g.computeVertexNormals(); g.userData.ridge = [p, q, a, b, c, e]; return bakeGeo(g);
+}
+function gableGeo(w, h, d){   // gable roof, ridge along z, solid ends
+  const a = [-w/2, -h/2, -d/2], b = [w/2, -h/2, -d/2], c = [w/2, -h/2, d/2], e = [-w/2, -h/2, d/2], p = [0, h/2, -d/2], q = [0, h/2, d/2], T = [[c, b, p], [c, p, q], [a, e, q], [a, q, p], [b, a, p], [e, c, q], [a, b, c], [a, c, e]];
+  const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(T.flat(2), 3)); g.computeVertexNormals(); return bakeGeo(g);
+}
+function tentGeo(w, h, d){   // a canvas peak that sweeps up to its pole
+  const P = [], N = 10, f = (i, j) => { const u = i/N*2 - 1, v = j/N*2 - 1, q = Math.max(Math.abs(u), Math.abs(v)), k = Math.pow(1 - q, 1.7); return [u*w/2, k*h - (q > .98 ? 0 : 0), v*d/2]; };
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const a = f(i, j), b = f(i + 1, j), c = f(i + 1, j + 1), e = f(i, j + 1); P.push(...a, ...e, ...b, ...b, ...e, ...c); P.push(a[0], a[1] - .008, a[2], b[0], b[1] - .008, b[2], e[0], e[1] - .008, e[2], b[0], b[1] - .008, b[2], c[0], c[1] - .008, c[2], e[0], e[1] - .008, e[2]); }
+  const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return bakeGeo(g);
+}
+function triGeo(T){ const P = []; for (const [a, b, c] of T) P.push(...a, ...b, ...c, a[0], a[1] - .006, a[2], c[0], c[1] - .006, c[2], b[0], b[1] - .006, b[2]); const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return bakeGeo(g); }
+const latheGeo = (pts, n = 24) => { const g = new TH.LatheGeometry(pts.map(([x, y]) => new TH.Vector2(x, y)), n); return bakeGeo(g); };
+const UMB = {}; function umbGeo(odd){ if (UMB[odd]) return UMB[odd]; const P = [], N = 8; for (let k = odd; k < N; k += 2) for (let j = 0; j < 4; j++) { const f = t => { const a = (k + t)/N*Math.PI*2, sag = 1 - .1*Math.sin(t*Math.PI); return [Math.cos(a)*sag, Math.sin(a)*sag]; }, A = f(j/4), B = f((j + 1)/4), L = [[0, .5], [.36, .3], [.72, -.08], [1, -.5], [.985, -.86]]; for (let i = 0; i < L.length - 1; i++) { const [r0, y0] = L[i], [r1, y1] = L[i + 1], q = (v, r, y) => [v[0]*r, y, v[1]*r]; P.push(...q(A, r0, y0), ...q(B, r1, y1), ...q(A, r1, y1)); if (i) P.push(...q(A, r0, y0), ...q(B, r0, y0), ...q(B, r1, y1)); } }
+  const n = P.length; for (let i = 0; i < n; i += 9) P.push(P[i], P[i+1] - .02, P[i+2], P[i+6], P[i+7] - .02, P[i+8], P[i+3], P[i+4] - .02, P[i+5]); const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return UMB[odd] = bakeGeo(g); }
+// a leafy ball of flowers in any colour, or plain green when hex is null
+const PUFFS = new Map(); function puffGeo(hex){ const k = hex || 'g'; if (PUFFS.has(k)) return PUFFS.get(k); const B = TreeB(77), c = hex ? new TH.Color(hex) : null, hx = q => '#' + q.getHexString(), cc = V3(0, 0, 0), cr = [1.25, 1.2]; B.puff(cc, .86, .92, { cell:LEAFC.small, size:.95, n:15, pal:['#2a642b', '#46953a', '#7fc452'], cc, cr }); if (c) B.puff(V3(0, .1, 0), .94, .92, { cell:LEAFC.blossom, size:.72, n:17, pal:[hx(c.clone().multiplyScalar(.72)), hx(c), hx(c.clone().lerp(new TH.Color('#ffffff'), .35))], cc, cr, core:false }); const g = B.done(); SHARED_GEO.add(g); PUFFS.set(k, g); return g; }
+const SD_WOOD = new Set(['#a5713f','#8a5a34','#9a6a3e','#b98b5c','#a9784a','#7a4a2a','#6b4a2e','#6b4a2f','#8a6a4a','#b98a5c','#c9a26a','#b08560','#7a5638','#4a3a2a','#a87a4c']), SD_GLASS = new Set(['#3e5a70','#9fd3f0','#7fc8f0','#9fc3d8']), SD_FLOW = new Set(['#e85d9a','#f2bd44','#f4a6c8','#e84393']), SD_GREEN = new Set(['#3e8a3a','#2f8a3e','#3f8f34','#4a9a3a']), SD_PAVE = new Set(['#d9cbb0','#c8c2b6','#cfcac0','#a8563a']);
+function dress(g, o = {}){
+  const C = chStyle(), U = h => tc(h), nm = new Map(Object.entries(GEO).map(([k, v]) => [v, k])), wallC = new Set([C.wall, '#f3ead6', '#f6f1e4', '#c98a5e', '#a33b2f', '#f6efe0'].map(U)), anim = new Set(FAC_ANIM.map(a => a.m)), list = g.children.filter(m => m.isMesh && nm.has(m.geometry) && !m.children.length && !anim.has(m) && !m.userData.raw), W = [], out = [], puffs = new Map();
+  const hexOf = m => '#' + m.material.color.getHexString(), wallK = h => { const c = new TH.Color(h); return h === U('#a33b2f') ? 'board' : C.kind === 'flat' && h === U(C.wall) ? 'stucco' : c.r > c.b*1.55 && c.r < .92 ? 'brick' : 'siding'; };
+  const mk = (geo, m, p, sc, r) => { const e = new TH.Mesh(geo, m); e.position.set(...p); if (sc) e.scale.set(...sc); if (r) e.rotation.set(...r); e.castShadow = true; e.receiveShadow = true; g.add(e); return e; }, box = (c, p, sc, r, k) => mk(GEO.box, k ? sdMat(U(c), k) : mat(U(c)), p, sc, r);
+  const beam = (a, b, t, m) => { const A = new TH.Vector3(...a), B = new TH.Vector3(...b), d = B.clone().sub(A), e = new TH.Mesh(GEO.box, m); e.position.copy(A).add(B).multiplyScalar(.5); e.scale.set(t, t*.7, d.length()); e.lookAt(e.position.clone().add(d)); e.castShadow = true; e.receiveShadow = true; g.add(e); };
+  for (const m of list) m.updateMatrix(); const BB = list.map(m => { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); return m.geometry.boundingBox.clone().applyMatrix4(m.matrix); });
+  list.forEach((m, i) => { const k = nm.get(m.geometry), h = hexOf(m), sc = m.scale, p = m.position, turned = Math.abs(m.rotation.x) + Math.abs(m.rotation.y) + Math.abs(m.rotation.z) > .01;
+    if (k === 'pyr') {   // roofs
+      const w = sc.x*1.414, d = sc.z*1.414, rh = sc.y; if (h === '#ffffff' || h === '#f4f4ef') { m.material = sdMat(h, 'none', true); m.geometry = hipGeo(w, rh, d); m.scale.set(1, 1, 1); return; }   // tents stay plain canvas
+      const G = hipGeo(w, rh, d), dk = '#' + new TH.Color(h).multiplyScalar(.74).getHexString(); m.geometry = G; m.scale.set(1, 1, 1); m.material = sdMat(h, 'shingle', true); m.castShadow = true; if (Math.min(w, d) < .3) return;
+      const [a, b, ...cs] = G.userData.ridge, q = v => [v[0] + p.x, v[1] + p.y + .004, v[2] + p.z], cap = mat(dk), t = .032; beam(q(a), q(b), t*1.25, cap); for (const c of cs) beam(q(c), q(Math.hypot(c[0] - a[0], c[2] - a[2]) < Math.hypot(c[0] - b[0], c[2] - b[2]) ? a : b), t, cap);
+      for (const [x, z, sx, sz] of [[0, d/2, w, .026], [0, -d/2, w, .026], [w/2, 0, .026, d], [-w/2, 0, .026, d]]) box(C.trim, [p.x + x, p.y - rh/2 - .008, p.z + z], [sx + .02, .034, sz + .004]);   // gutters
+      return; }
+    if (k === 'cone8' && sc.x > .5) { m.material = sdMat(h, 'shingle', false); return; }
+    if (k === 'cone' && (sc.x >= .6 || h === '#e8c86a')) { m.material = sdMat(h, 'thatch'); return; }
+    if (k === 'cone' && sc.x >= .17 && sc.x < .6 && sc.y < .2 && !turned) { const alt = h === '#ffffff' ? '#dfe9e4' : '#ffffff'; m.geometry = umbGeo(0); m.material = sdMat(h, 'none', true); m.scale.y *= 1.05; const e = mk(umbGeo(1), sdMat(alt, 'none', true), [p.x, p.y, p.z], [sc.x, sc.y, sc.z]); mk(GEO.sphere, mat('#f2bd44'), [p.x, p.y + sc.y*.55, p.z], [.016, .016, .016]); return; }
+    if ((k === 'ico1' || (k === 'sphere' && sc.x >= .08)) && p.y < .85 && (SD_FLOW.has(h) || SD_GREEN.has(h) || (h === '#ffffff' && k === 'sphere' && sc.x >= .1 && sc.y < .1)) && sc.x >= .06 && !(p.y > .7 && h === '#f2bd44')) { const key = SD_GREEN.has(h) ? '' : h; if (!puffs.has(key)) puffs.set(key, []); puffs.get(key).push(m); out.push(m); return; }
+    if (k === 'cyl' && (sc.x > .09 || sc.z > .09) && !turned) m.geometry = GEO.cylS;
+    if (k === 'box' && h === '#f4f4ef' && Math.abs(sc.x - .24) < .001 && Math.abs(sc.z - .4) < .001) { const e = new TH.Mesh(cartGeo(), GV2_MAT); e.castShadow = true; e.position.set(p.x, p.y - .1, p.z); g.add(e); out.push(m); return; }   /* parked golf carts are the real cart now */
+    if (k === 'box' && Math.abs(sc.x - .27) < .001 && Math.abs(sc.z - .42) < .001 && sc.y < .03) { out.push(m); return; }
+    if (k !== 'box' && k !== 'cyl') return;
+    if (SD_WOOD.has(h)) { m.material = sdMat(h, 'plank'); return; }
+    if (SD_PAVE.has(h) && sc.y < .12) { m.material = sdMat(h, h === '#a8563a' ? 'pave' : 'pave'); return; }
+    if (k !== 'box') return;
+    if (SD_GLASS.has(h) || (h === '#ffd28a' && Math.min(sc.x, sc.z) < .03)) { if (Math.min(sc.x, sc.z) > .06 && !turned) return; if (h !== '#ffd28a') m.material = sdMat('#4f7896', 'glass'); if (turned || sc.y < .09) return; const fx = sc.x < sc.z, w = fx ? sc.z : sc.x; if (w < .09) return; const n = Math.max(1, Math.round(w/.13)), th = Math.min(sc.x, sc.z) + .014, at2 = (u, y, a, b) => box(C.trim, fx ? [p.x, y, p.z + u] : [p.x + u, y, p.z], fx ? [th, b, a] : [a, b, th]);
+      for (let j = 1; j < n; j++) at2(-w/2 + w*j/n, p.y, .014, sc.y); if (sc.y > .13) at2(0, p.y + sc.y*.14, w, .012); box(C.trim, fx ? [p.x, p.y - sc.y/2 - .02, p.z] : [p.x, p.y - sc.y/2 - .02, p.z], fx ? [th + .035, .022, w + .08] : [w + .08, .022, th + .035]); return; }
+    if (sc.y <= .062 && sc.x > .5 && sc.z > .16 && p.y > .4 && h !== '#ffffff' && h !== '#f4f4ef' && h !== U(C.trim)) { m.material = sdMat(h, 'seam'); return; }
+    if (sc.y <= .062 && (h === '#f6efe2' || h === '#e9e1cf')) { m.material = sdMat(h, 'stone'); return; }
+    if ((h === '#9aa3ad' || h === '#7d868f') && sc.y > .15 && Math.max(sc.x, sc.z) > 1) { m.material = sdMat(h, 'board'); return; }
+    if (h === U(C.base) && sc.y <= .16) { m.material = sdMat(h, 'stone'); return; }
+    if (h === U(C.chim || '#x') && sc.y > .3 && sc.x < .3) { m.material = sdMat('#a4553f', 'brick'); box('#d9d2c4', [p.x, p.y + sc.y/2 + .012, p.z], [sc.x + .05, .03, sc.z + .05]); for (const x of [-.03, .03]) mk(GEO.cylS, mat('#8a4a38'), [p.x + x, p.y + sc.y/2 + .055, p.z], [.02, .07, .02]); return; }
+    if (sc.y > .24 && sc.x > .28 && sc.z > .24 && wallC.has(h)) { m.material = sdMat(h, wallK(h)); W.push([m, i, h]); }
+  });
+  // windows on blank walls
+  const sh = { siding:'#2f5d4a', brick:'#22333f', stucco:'#3f7f86', board:'#f4f4ef' };
+  for (const [m, i, h] of W) { const b = BB[i], H = b.max.y - b.min.y; if (H < .3 || o.noWin) continue; const kd = wallK(h);
+    for (const [ax, dir] of [['x', 1], ['x', -1], ['z', 1], ['z', -1]]) { const oz = ax === 'x' ? 'z' : 'x', L = b.max[oz] - b.min[oz], n = Math.floor((L - .1)/.36); if (n < 1) continue; const pl = dir > 0 ? b.max[ax] : b.min[ax], ww = Math.min(.17, L/n*.45), wh = Math.min(.2, H*.42), y = b.min.y + H*.56;
+      for (let j = 0; j < n; j++) { const u = b.min[oz] + L*(j + .5)/n, R = new TH.Box3(); R.min[ax] = Math.min(pl + dir*.004, pl + dir*.1); R.max[ax] = Math.max(pl + dir*.004, pl + dir*.1); R.min[oz] = u - ww/2 - .055; R.max[oz] = u + ww/2 + .055; R.min.y = y - wh/2 - .03; R.max.y = y + wh/2 + .03;
+        if (BB.some((q, z) => z !== i && list[z].geometry !== GEO.pyr && !((q.max.x - q.min.x) >= (b.max.x - b.min.x) && (q.max.z - q.min.z) >= (b.max.z - b.min.z) && (q.max.y - q.min.y) < .12) && q.intersectsBox(R)) || (o.keep || []).some(q => q.intersectsBox(R))) continue;
+        const P = (off, du = 0, dy = 0) => ax === 'x' ? [pl + dir*off, y + dy, u + du] : [u + du, y + dy, pl + dir*off], Z = (t, a, c) => ax === 'x' ? [t, c, a] : [a, c, t];
+        box(C.trim, P(.006), Z(.02, ww + .045, wh + .045)); box('#4f7896', P(.012), Z(.02, ww, wh), null, 'glass'); box(C.trim, P(.017), Z(.02, .013, wh)); box(C.trim, P(.017, 0, wh*.14), Z(.02, ww, .012)); box(C.trim, P(.02, 0, -wh/2 - .025), Z(.05, ww + .08, .022));
+        if (kd !== 'stucco') for (const s2 of [-1, 1]) box(sh[kd], P(.01, s2*(ww/2 + .048)), Z(.018, .044, wh + .02), null, 'plank'); } } }
+  for (const m of out) g.remove(m);
+  for (const [hex, L] of puffs) { const I = new TH.InstancedMesh(puffGeo(hex || null), treeMat(), L.length); I.customDepthMaterial = TREE_DEPTH; I.castShadow = true; I.frustumCulled = false; L.forEach((m, i) => { _M.compose(m.position, m.quaternion.setFromEuler(new TH.Euler(0, i*2.1, 0)), _s.set(m.scale.x*1.06, Math.max(m.scale.y, m.scale.x*.72)*1.1, (m.scale.z || m.scale.x)*1.06)); I.setMatrixAt(i, _M); I.setColorAt(i, _c.set('#ffffff')); }); g.add(I); }
+  return g;
+}
+// a panelled door with a knob, a step and a lamp on each side
+function doorBits(add, x, y0, z, w, h, face, C){ const fx = face === 'x', P = (o, u, y) => fx ? [x + o, y0 + y, z + u] : [x + u, y0 + y, z + o], Z = (t, a, b) => fx ? [t, b, a] : [a, b, t], dk = '#00000022';
+  for (const [y, k] of [[h*.7, .34], [h*.28, .3]]) for (const u of w > .2 ? [-w*.24, w*.24] : [0]) { add('box', '#3a2a20', P(.021, u, y), Z(.004, w > .2 ? w*.36 : w*.66, h*k)); add('box', '#8a5c3c', P(.0235, u, y), Z(.004, (w > .2 ? w*.36 : w*.66) - .02, h*k - .02)); }
+  add('sphere', '#f2bd44', P(.03, w*.38, h*.46), [.011, .011, .011]); add('box', C.base, P(.07, 0, -.02), Z(.11, w + .1, .035)); for (const s of [-1, 1]) { add('box', '#2a2f35', P(.03, s*(w/2 + .06), h*.86), Z(.03, .02, .012)); add('box', '#fff1b8', P(.04, s*(w/2 + .06), h*.86 - .028), Z(.024, .024, .04)); } }
 function mergeStatic(g){
   const anim = new Set(FAC_ANIM.map(a => a.m)), mats = new Set(MATS.values()), by = new Map();
   for (const o of g.children) {
-    if (!o.isMesh || o.isInstancedMesh || !o.visible || o.children.length || anim.has(o) || !SHARED_GEO.has(o.geometry) || !mats.has(o.material)) continue;
+    if (!o.isMesh || o.isInstancedMesh || !o.visible || o.children.length || anim.has(o) || o.userData.raw || !(SHARED_GEO.has(o.geometry) || o.geometry.userData.mg) || !mats.has(o.material)) continue;
     const k = o.material.uuid + (o.castShadow ? 's' : '') + (o.receiveShadow ? 'r' : ''); if (!by.has(k)) by.set(k, []); by.get(k).push(o);
   }
   for (const list of by.values()) {
-    if (list.length < 2) continue;
+    if (list.length < 2 && !list[0].material.userData.sd) continue;   /* surfaced parts always bake, so the pattern follows real size */
     let n = 0; const parts = list.map(o => { o.updateMatrix(); const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); geo.applyMatrix4(o.matrix); n += geo.attributes.position.count; return geo; });
     const pos = new Float32Array(n*3), nor = new Float32Array(n*3); let off = 0;
     for (const geo of parts) { pos.set(geo.attributes.position.array, off*3); nor.set(geo.attributes.normal.array, off*3); off += geo.attributes.position.count; geo.dispose(); }
@@ -2947,13 +3062,13 @@ function buildProps(){
   houseExtras(add, houseLv());
   for (const [x,z,c] of [[1.12,-.6,'#e85d9a'],[1.12,.5,'#f2bd44'],[.3,1.1,'#e85d9a'],[-.7,1.1,'#ffffff']]) { add('box', '#7a5638', [x,.09,z], [.22,.1,.22]); add('sphere', c, [x,.18,z], [.12,.07,.12]); }
   add('cyl', '#f4f4ef', [1.05,.7,.95], [.015,1.4,.015]);
-  const fl = new TH.Mesh(new TH.PlaneGeometry(.3,.18), new TH.MeshLambertMaterial({ color:0x1f5c35, side:TH.DoubleSide })); fl.position.set(1.2,1.3,.95); hg.add(fl);
-  hg.position.set(W2(HS.x+1), base, Z2(HS.y+1)); mergeStatic(hg); propGroup.add(hg);
+  const fl = new TH.Mesh(flagGeo, FLAG_MAT); fl.scale.set(1.1, 1.1, 1); fl.position.set(1.06,1.27,.95); hg.add(fl); add('sphere', '#f2bd44', [1.05,1.415,.95], [.024,.024,.024]);
+  hg.position.set(W2(HS.x+1), base, Z2(HS.y+1)); dress(hg); mergeStatic(hg); propGroup.add(hg);
   ensureAnimals();
   spinners = []; scoreboards = []; const used = new Set();
   for (const f of S.facilities) {
     const k = facKey(f); let c = FAC_CACHE.get(k);
-    if (!c || used.has(k)) { const sb0 = scoreboards.length; const m = facModel(f); mergeStatic(m); c = { g:m, sb:scoreboards.slice(sb0) }; scoreboards.length = sb0; if (!used.has(k)) FAC_CACHE.set(k, c); }
+    if (!c || used.has(k)) { const sb0 = scoreboards.length; const m = facModel(f); mergeStatic(dress(m)); c = { g:m, sb:scoreboards.slice(sb0) }; scoreboards.length = sb0; if (!used.has(k)) FAC_CACHE.set(k, c); }
     used.add(k); const m = c.g; scoreboards.push(...c.sb); if (m.userData.spin) spinners.push(m.userData.spin); propGroup.add(m); trackFx3(f, m);
   }
   for (const [k, c] of FAC_CACHE) if (!used.has(k)) { FAC_CACHE.delete(k); freeGroup(c.g); }
@@ -3003,6 +3118,20 @@ function clubhouseBody(add, C){
   [-.75,-.2,.35].forEach(x => win(x,.58,.72,'z'));
   add('box', '#c8c2b6', [1.2,.08,-.05], [.22,.06,.4]); add('box', '#c8c2b6', [1.34,.04,-.05], [.22,.05,.4]);
   for (let k = 0; k < 4; k++) add('box', '#cfcac0', [1.55 + k*.22,.03,-.05 + (k % 2 ? .04 : -.04)], [.16,.03,.26]);   // stone walk
+  // v162: a proper entrance and roofline
+  doorBits(add, .572, .14, -.05, .26, .5, 'x', C);
+  const raw = (geo, m, p, r) => { const e = add('box', '#ffffff', p, [1, 1, 1], r); e.geometry = geo; e.material = m; return e; }, rf = tc(C.roof), wl = tc(C.wall);
+  if (C.kind !== 'flat') {
+    const gx = .86, gw = .86, gh = .34, base = .9; raw(gableGeo(gw, gh, .74), sdMat(rf, 'shingle', true), [gx, base + gh/2, -.05], [0, Math.PI/2, 0]);   // gable over the front steps
+    { const t = new TH.BufferGeometry(); t.setAttribute('position', new TH.Float32BufferAttribute([gx + .372, base + .035, -.05 + gw*.42, gx + .372, base + .035, -.05 - gw*.42, gx + .372, base + gh*.86, -.05], 3)); t.computeVertexNormals(); raw(bakeGeo(t), sdMat(tc(C.trim), 'none'), [0, 0, 0]); }
+    add('cylS', '#1f5c35', [gx + .38, base + .14, -.05], [.062, .02, .062], [0, 0, Math.PI/2]); add('cylS', '#f2bd44', [gx + .384, base + .14, -.05], [.05, .02, .05], [0, 0, Math.PI/2]); add('cylS', '#1f5c35', [gx + .388, base + .14, -.05], [.036, .02, .036], [0, 0, Math.PI/2]);   // club crest
+    for (const s2 of [-1, 1]) { const a = Math.atan2(gh, gw/2); add('box', C.trim, [gx + .375, base + gh/2 + .01, -.05 + s2*gw/4], [.05, .034, Math.hypot(gh, gw/2) + .04], [s2*a, 0, 0]); }
+    const rh = C.kind === 'steep' ? .62 : .46;
+    for (const z of [-.5, .4]) { raw(gableGeo(.3, .15, .34), sdMat(rf, 'shingle', true), [.2, .95 + rh*.62 + .1, z], [0, Math.PI/2, 0]); add('box', '#f3ead6', [.22, .95 + rh*.4, z], [.28, .24, .24]); add('box', C.trim, [.362, .95 + rh*.43, z], [.01, .17, .17]); add('box', '#3e5a70', [.367, .95 + rh*.43, z], [.012, .13, .13]); }   // dormers
+    const cy = .95 + rh; add('box', C.trim, [-.2, cy + .03, -.05], [.24, .14, .24]); for (const [x, z] of [[-.09,-.09],[.09,-.09],[-.09,.09],[.09,.09]]) add('box', C.trim, [-.2 + x, cy + .17, -.05 + z], [.03, .16, .03]); add('box', '#2f3b44', [-.2, cy + .16, -.05], [.15, .14, .15]); add('box', C.trim, [-.2, cy + .255, -.05], [.26, .025, .26]); add('pyr', C.roof, [-.2, cy + .34, -.05], [.19, .16, .19]); add('cyl', '#b8893a', [-.2, cy + .5, -.05], [.006, .2, .006]); add('box', '#b8893a', [-.2, cy + .55, -.05], [.15, .012, .006]); add('cone', '#b8893a', [-.115, cy + .55, -.05], [.018, .05, .012], [0, 0, -Math.PI/2]); add('sphere', '#b8893a', [-.2, cy + .61, -.05], [.016, .016, .016]);   // cupola and weathervane
+  }
+  for (const z of [-.68, .58]) for (const k of [0, 1]) add('ico1', '#3e8a3a', [1.2, .12, z + k*.17*(z < 0 ? 1 : -1)], [.1, .1, .1]);   // hedges by the steps
+  for (let k = 0; k < 6; k++) add('ico1', '#3e8a3a', [-1.08, .12, -.75 + k*.28], [.11, .11, .12]); for (let k = 0; k < 5; k++) add('ico1', k % 2 ? '#e85d9a' : '#3e8a3a', [-.85 + k*.28, .1, -.94], [.1, .09, .1]);
 }
 
 // --- countryside around the course (forest or open water) ---
@@ -5405,7 +5534,7 @@ function facModel(f){
   const rally = (x0, z0, x1, z1, h, c) => { const b = new TH.Mesh(GEO.sphere, mat(c || '#d8f03a')); b.scale.setScalar(.028); b.castShadow = true; g.add(b); FAC_ANIM.push({ m:b, kind:'rally', x0, z0, x1, z1, h, ph:Math.random()*2, dead:0 }); };
   const add = (geo, c, p, s, r) => { const m = new TH.Mesh(GEO[geo], mat(tc(c), geo === 'pyr')); m.position.set(...p); m.scale.set(...s); if (r) m.rotation.set(...r); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
   const sign = (t, bg, p) => { const s = signMesh(t, bg); s.position.set(...p); s.rotation.y = Math.PI/2; g.add(s); };
-  const lv = lv0, C = chStyle();
+  const lv = lv0, C = chStyle(), rawM = (geo, m, p, r) => { const e = new TH.Mesh(geo, m); e.position.set(...p); if (r) e.rotation.set(...r); e.castShadow = true; e.receiveShadow = true; g.add(e); return e; }, palmAt = (x, z, k) => { const e = rawM(treeGeo('palm', x > 0 ? 0 : 1), treeMat(), [x, .03, z], [0, x*3, 0]); e.scale.setScalar(k); e.customDepthMaterial = TREE_DEPTH; e.receiveShadow = false; };
   // v129: building shell in this setting's materials: stone plinth, walls, trim bands and corners, eave soffit, hip roof
   const shell = (x, z, w, h, d, roofC, roofH, wallC) => {
     add('box', C.base, [x, .025, z], [w + .08, .05, d + .08]);
@@ -5416,7 +5545,7 @@ function facModel(f){
     if (roofH) add('pyr', roofC, [x, .05 + h + .03 + roofH/2, z], [(w/2 + .08)/.707, roofH, (d/2 + .08)/.707]);
   };
   const fwin = (x, y, z, w, h, face) => { const fx = face === 'x'; add('box', C.trim, [x, y, z], fx ? [.02, h + .05, w + .05] : [w + .05, h + .05, .02]); add('box', '#3e5a70', [x + (fx ? .008 : 0), y, z + (fx ? 0 : .008)], fx ? [.02, h, w] : [w, h, .02]); };
-  const fdoor = (x, z, w, h, c, face) => { const fx = face === 'x'; add('box', C.trim, [x, .05 + h/2, z], fx ? [.02, h + .04, w + .05] : [w + .05, h + .04, .02]); add('box', c, [x + (fx ? .008 : 0), .05 + h/2 - .01, z + (fx ? 0 : .008)], fx ? [.02, h, w] : [w, h, .02]); };
+  const fdoor = (x, z, w, h, c, face) => { const fx = face === 'x'; add('box', C.trim, [x, .05 + h/2, z], fx ? [.02, h + .04, w + .05] : [w + .05, h + .04, .02]); add('box', c, [x + (fx ? .008 : 0), .05 + h/2 - .01, z + (fx ? 0 : .008)], fx ? [.02, h, w] : [w, h, .02]); if (w < .2 || h > .4) doorBits(add, x, .05, z, w, h, face, C); };
   switch (f.type) {
     case 'parking': {
       add('box', C.base, [0,.02,0],[3.02,.04,2.02]); add('box','#50565c',[0,.035,0],[2.9,.04,1.9]);
@@ -5463,16 +5592,19 @@ function facModel(f){
     case 'eventlawn': {
       const wed = f.wed === S.day, recep = wed && S.dayT >= DAY*.45, tw = lv >= 3 ? 2.2 : 1.5;
       add('box','#86c94e',[0,.025,0],[3.9,.03,2.9]); for (let k = 0; k < 5; k++) add('box','#93d15a',[-1.56 + k*.78,.042,0],[.39,.005,2.9]);
-      add('box','#ffffff',[0,.34,-.95],[tw,.6,.8]); add('pyr','#ffffff',[0,.82,-.95],[tw*.75,.36,.6]);
+      { const n = lv >= 3 ? 3 : 2, w = tw/n; for (let k = 0; k < n; k++) { const x = -tw/2 + w*(k + .5); rawM(tentGeo(w + .02, .42, .86), sdMat('#fffdf6', 'none'), [x, .64, -.95]); add('cyl', '#d8d8d2', [x, .6, -.95], [.012, 1.16, .012]); add('sphere', '#f2bd44', [x, 1.09, -.95], [.02, .02, .02]); add('box', k % 2 ? '#f4a6c8' : '#1f5c35', [x + .05, 1.15, -.95], [.1, .05, .006]); add('cyl', '#d8d8d2', [x, 1.13, -.95], [.004, .12, .004]);
+          for (const [tx, tz] of [[x - .02, -1.12], [x + .02, -.78]]) { add('cylS', '#ffffff', [tx, .15, tz], [.15, .02, .15]); add('cylS', '#f1ece0', [tx, .09, tz], [.13, .11, .13]); add('ico1', k % 2 ? '#e85d9a' : '#f4a6c8', [tx, .19, tz], [.06, .05, .06]); } }
+        for (const z of [-1.38, -.52]) { add('box', '#fffdf6', [0, .615, z], [tw, .06, .012]); const q = Math.round(tw/.12); for (let k = 0; k < q; k++) add('cylS', k % 2 ? '#fffdf6' : '#eaf1ec', [-tw/2 + (k + .5)*tw/q, .585, z], [.058, .012, .04], [Math.PI/2, 0, 0]); } for (const x of [-tw/2, tw/2]) add('box', '#fffdf6', [x, .615, -.95], [.012, .06, .86]);
+        for (const x of [-tw/2, tw/2]) for (const z of [-1.35, -.55]) { add('cone', '#fffdf6', [x, .48, z], [.055, .3, .055], [Math.PI, 0, 0]); add('cone', '#fffdf6', [x, .16, z], [.05, .32, .05]); add('cyl', '#f4a6c8', [x, .33, z], [.022, .025, .022]); } }
       for (const x of [-tw/2, tw/2]) for (const z of [-1.35,-.55]) add('cyl','#d8d8d2',[x,.32,z],[.02,.64,.02]);
       for (const x of [-.35,.35]) add('cyl','#ffffff',[x,.35,.95],[.02,.7,.02]); add('box','#ffffff',[0,.72,.95],[.8,.04,.04]);
-      for (let i=0;i<7;i++) add('sphere', ['#e85d9a','#f4a6c8','#ffffff'][i % 3], [-.35 + i*.117,.74,.95], [.05,.05,.05]);
+      for (let i=0;i<7;i++) add('ico1', ['#e85d9a','#f4a6c8','#3e8a3a'][i % 3], [-.36 + i*.12,.73 + (i % 2)*.02,.95], [.085,.075,.075]); for (const x of [-.35,.35]) for (let k = 0; k < 4; k++) add('ico1', k % 2 ? '#f4a6c8' : '#3e8a3a', [x, .14 + k*.17, .95], [.065,.065,.065]);
       if (lv >= 2) add('box','#f4a6c8',[0,.03,.3],[.25,.005,1.2]);
       if (lv >= 4) add('box','#c9a26a',[1.2,.04,-.1],[.9,.02,.9]);
       if (lv >= 4 || recep) for (let i=0;i<12;i++) add('sphere','#ffd76a',[-1.8 + i*.33,.9,-.45],[.022,.022,.022]);
       if (lv >= 5) { add('cyl','#d8d8d2',[-1.5,.15,.9],[.25,.08,.25]); add('cyl','#7fdcf5',[-1.5,.2,.9],[.2,.02,.2]); add('cyl','#d8d8d2',[-1.5,.32,.9],[.03,.25,.03]); }
       const rows = 2 + Math.min(3, lv), seats = [];
-      if (!recep) for (let r=0;r<rows;r++) for (const side of [-1,1]) for (let c=0;c<3;c++) { const x = side*(.3 + c*.22), z = .5 - r*.3; add('box','#ffffff',[x,.06,z],[.12,.1,.1]); seats.push([x, z]); }
+      if (!recep) for (let r=0;r<rows;r++) for (const side of [-1,1]) for (let c=0;c<3;c++) { const x = side*(.3 + c*.22), z = .5 - r*.3; add('box','#ffffff',[x,.085,z],[.11,.014,.1]); add('box','#ffffff',[x,.15,z - .045],[.11,.075,.01]); for (const q of [-.048, .048]) { add('box','#ffffff',[x + q,.09,z - .045],[.009,.18,.009]); add('box','#ffffff',[x + q,.04,z + .042],[.009,.08,.009]); } seats.push([x, z]); }
       if (wed && !recep) { for (const [x,z] of seats) if (Math.random() < .85) person(x, .1, z - .02, 'sit', 0, { ry:0 }); couple(-.12, .95, 'bride'); couple(.12, .95, 'groom'); person(0, .03, 1.2, 'still', 0, { ry:Math.PI }); }
       if (recep) {
         for (const [x,z] of [[-1.2,.2],[-.5,.45],[.2,.35],[-1.0,-.2],[-.2,-.1]]) { add('cyl','#ffffff',[x,.14,z],[.2,.02,.2]); add('cyl','#d8d8d2',[x,.07,z],[.02,.14,.02]); add('sphere','#e85d9a',[x,.19,z],[.04,.04,.04]); }
@@ -5498,7 +5630,7 @@ function facModel(f){
       add('box', C.base, [0,.012,0],[1.98,.025,1.98]); add('box','#2f8a57',[0,.02,0],[1.9,.03,1.9]);
       for (const [x,z] of courts) { add('box', lv >= 4 ? '#7a4fb8' : '#3f86d6', [x,.04,z], [cw,.02,cd]); add('box','#ffffff',[x,.055,z],[cw,.005,.02]); add('box','#ffffff',[x,.055,z],[.02,.005,cd]); add('box','#f4f4ef',[x,.09,z],[cw*.95,.08,.01]); }
       if (lv >= 2) for (const [x,z,w,d] of [[0,-.95,1.9,.02],[0,.95,1.9,.02],[-.95,0,.02,1.9],[.95,0,.02,1.9]]) add('box','#1f5c35',[x,.13,z],[w,.22,d]);
-      if (lv >= 3) { for (const [x,z] of [[-.85,-.85],[.85,.85],[-.85,.85],[.85,-.85]]) add('cyl','#d8d8d2',[x,.4,z],[.015,.8,.015]); add('box','#ffffff',[0,.8,0],[1.5,.015,.6],[0,0,.06]); }
+      if (lv >= 3) { for (const [x,z] of [[-.85,-.85],[.85,.85],[-.85,.85],[.85,-.85]]) add('cyl','#d8d8d2',[x,.4,z],[.015,.8,.015]); rawM(triGeo([[[-.85,.79,-.85],[-.05,.62,-.12],[.85,.79,-.85]]]), sdMat('#f2bd44', 'none'), [0,0,0]); rawM(triGeo([[[-.85,.79,.85],[.85,.79,.85],[.05,.62,.12]]]), sdMat('#ffffff', 'none'), [0,0,0]); }
       if (lv >= 4) for (const [x,z] of [[-.95,0],[.95,0]]) { add('cyl','#9aa3ad',[x,.6,z],[.02,1.2,.02]); add('box','#fff7c2',[x*.95,1.2,z],[.06,.06,.18]); }
       if (lv >= 5) { add('box','#f3ead6',[0,.25,-1.15],[.8,.5,.35]); add('pyr','#2e6b3e',[0,.62,-1.15],[.6,.26,.3]); add('box','#f2bd44',[0,.38,-.97],[.35,.08,.01]); for (let i=0;i<2;i++) add('box','#d8d8d2',[0,.06 + i*.07,1.08 + i*.1],[1.4,.07 + i*.14,.1]); }
       for (const [x,z] of courts) { person(x, .06, z - cd*.32, 'court', .12, { ry:0, gear:'paddle' }); person(x, .06, z + cd*.32, 'court', .12, { ry:Math.PI, gear:'paddle' }); rally(x, z - cd*.28, x, z + cd*.28, .18, '#f6e04a'); }
@@ -5511,9 +5643,9 @@ function facModel(f){
       if (lv >= 2) { for (const x of [-.9,-.3,.3,.9]) { add('box','#ffffff',[x,.08,1.0],[.18,.04,.36]); add('box','#ffffff',[x,.13,1.13],[.18,.08,.06],[-.6,0,0]); } for (const x of [-.6,.6]) { add('cyl','#d8d8d2',[x,.3,1.25],[.01,.5,.01]); add('cone', lv >= 4 ? '#1f2a44' : '#e2483d', [x,.56,1.25], [.28,.1,.28]); } }
       if (lv >= 3) { for (const z of [-.3,0,.3]) add('box','#e2483d',[0,.085,z],[1.8,.012,.012]); add('box','#f4f4ef',[-1.05,.15,0],[.35,.03,.12]); add('box','#9aa3ad',[-1.2,.08,0],[.06,.14,.1]); }
       if (lv >= 4) { add('cyl','#ffffff',[1.0,.065,-1.0],[.3,.02,.3]); add('cyl','#7fdcf5',[1.0,.075,-1.0],[.27,.02,.27]); add('box','#ff8a3d',[1.25,.25,-.7],[.08,.5,.08]); add('box','#ffd23f',[1.12,.32,-.82],[.07,.03,.32],[.55,.7,0]); }
-      if (lv >= 5) { for (const x of [-1.1,-.6]) { add('box','#ffffff',[x,.22,-1.15],[.4,.38,.35]); add('pyr','#ffffff',[x,.5,-1.15],[.34,.18,.3]); }
+      if (lv >= 5) { for (const x of [-1.1,-.6]) { for (const sx of [-.18,.18]) for (const sz of [-.15,.15]) add('cyl','#ffffff',[x + sx,.25,-1.15 + sz],[.014,.4,.014]); for (let k = 0; k < 6; k++) add('box', k % 2 ? '#ffffff' : '#2f6fd6', [x - .15 + k*.06,.25,-1.3],[.06,.38,.012]); rawM(tentGeo(.44,.2,.38), sdMat('#2f6fd6', 'none'), [x,.45,-1.15]); add('box','#ffffff',[x,.435,-.965],[.42,.045,.01]); add('box','#ffffff',[x,.12,-1.15],[.26,.05,.18]); add('box','#7fdcf5',[x,.155,-1.15],[.24,.03,.16]); add('sphere','#f2bd44',[x,.655,-1.15],[.016,.016,.016]); }
         add('box','#a5713f',[.3,.2,-1.2],[.5,.32,.2]); add('cone','#e8c86a',[.3,.55,-1.2],[.42,.22,.32]);
-        for (const [x,z] of [[1.25,1.25],[-1.25,1.25]]) { add('cyl','#8a6a46',[x,.4,z],[.03,.8,.03]); add('cone','#2f8a3e',[x,.82,z],[.3,.12,.3],[Math.PI,0,0]); } }
+        for (const [x,z] of [[1.25,1.25],[-1.25,1.25]]) { palmAt(x, z, .72); for (const q of [0, 1, 2]) add('ico1', q ? '#e85d9a' : '#3e8a3a', [x + Math.cos(q*2.1)*.1, .1, z + Math.sin(q*2.1)*.1], [.065,.06,.065]); } }
       for (const z of [-.3,0,.3]) person(0, .07, z, 'swim', .42);
       break; }
     case 'snack': shell(0, 0, .55, .39, .5, null, 0); fwin(.276, .28, 0, .32, .14, 'x'); add('box', '#a5713f', [.31, .17, 0], [.07, .03, .4]); add('box', lv >= 5 ? UPG_NAVY : lv >= 4 ? UPG_CLUB : '#e2483d', [0,.5,0], [.7,.05,.66]); for (const z of [-.22,0,.22]) add('box', lv >= 5 ? UPG_GOLD : '#ffffff', [0,.53,z], [.7,.02,.08]); add('box','#a5713f',[.3,.2,0],[.06,.06,.5]); break;
@@ -5544,32 +5676,38 @@ function facModel(f){
     case 'range': rangeModel(add, lv, person, f, g); break;
     case 'scoreboard': makeScoreboard(g, add); break;
     case 'grandstand': makeGrandstand(g, add, f); break;
-    case 'windmill': {
-      add('cyl','#f1e6d0',[0,.6,0],[.36,1.2,.36]); add('cone','#8a4a32',[0,1.36,0],[.42,.36,.42]);
-      add('box','#6b4a2f',[.37,.28,0],[.02,.34,.18]);
-      const hub = new TH.Group(); hub.position.set(.4, 1.02, 0); g.add(hub);
-      for (let i=0; i<4; i++) { const arm = new TH.Group(); arm.rotation.x = i*Math.PI/2; hub.add(arm);
-        const sail = new TH.Mesh(GEO.box, mat('#efe7d6')); sail.position.set(0, .42, .05); sail.scale.set(.02, .74, .16); sail.castShadow = true; arm.add(sail);
-        const spar = new TH.Mesh(GEO.box, mat('#6b4a2f')); spar.position.set(.01, .4, 0); spar.scale.set(.03, .8, .03); arm.add(spar); }
-      add('sphere','#4a3a2a',[.4,1.02,0],[.06,.06,.06]); g.userData.spin = hub; break; }
-    case 'lighthouse': {
-      for (let i=0; i<5; i++) add('cyl', i % 2 ? '#ffffff' : '#d23c32', [0,.15 + i*.27,0], [.2 - i*.018, .27, .2 - i*.018]);
-      add('cyl','#3a3a3a',[0,1.5,0],[.17,.04,.17]); add('cyl','#ffe9a0',[0,1.62,0],[.1,.2,.1]); add('cone','#3a3a3a',[0,1.8,0],[.14,.16,.14]);
-      add('box','#f6efe0',[.22,.12,0],[.18,.24,.22]); break; }
+    case 'windmill': {   // v162: tapered tower on a stone foot, gallery, cap and lattice sails
+      const rw = (geo, m, p, r) => { const e = add('box', '#ffffff', p, [1, 1, 1], r); e.geometry = geo; e.material = m; return e; };
+      rw(latheGeo([[.47, 0], [.47, .05], [.43, .3], [.42, .3], [.42, .34], [.0, .34]]), sdMat('#b7ada0', 'stone'), [0, 0, 0]); rw(latheGeo([[.395, .3], [.36, .62], [.32, .96], [.285, 1.22], [.0, 1.22]]), sdMat('#f3e8d2', 'siding'), [0, 0, 0]);
+      add('cylS', '#a5713f', [0, .62, 0], [.5, .025, .5]); for (let k = 0; k < 16; k++) { const a = k/16*Math.PI*2; add('cyl', '#f4f1e8', [Math.cos(a)*.48, .69, Math.sin(a)*.48], [.008, .13, .008]); if (k % 2) add('box', '#8a5a34', [Math.cos(a)*.43, .57, Math.sin(a)*.43], [.12, .02, .02], [0, -a, .7]); } { const t = new TH.TorusGeometry(.48, .009, 5, 32); t.rotateX(Math.PI/2); rw(bakeGeo(t), mat('#f4f1e8'), [0, .755, 0]); }
+      rw(latheGeo([[.325, 1.2], [.335, 1.24], [.3, 1.34], [.2, 1.47], [.08, 1.55], [.0, 1.56]]), sdMat('#8a4a32', 'shingle'), [0, 0, 0]); add('sphere', '#f2bd44', [0, 1.59, 0], [.028, .028, .028]);
+      add('box', '#f4f1e8', [.425, .2, 0], [.03, .34, .22]); add('box', '#7a4a2a', [.436, .19, 0], [.03, .3, .17]); add('sphere', '#f2bd44', [.455, .19, .055], [.011, .011, .011]);
+      for (const [a, y, r] of [[1.2, .85, .335], [-1.2, .85, .335], [2.6, .5, .372], [-2.6, .5, .372], [0, .88, .33]]) { add('box', '#f4f1e8', [Math.cos(a)*r, y, Math.sin(a)*r], [.03, .15, .13], [0, -a, 0]); add('box', '#4f7896', [Math.cos(a)*(r + .006), y, Math.sin(a)*(r + .006)], [.03, .11, .09], [0, -a, 0]); add('box', '#f4f1e8', [Math.cos(a)*(r + .01), y, Math.sin(a)*(r + .01)], [.03, .11, .01], [0, -a, 0]); }
+      add('cyl', '#6b4a2f', [.33, 1.3, 0], [.035, .2, .035], [0, 0, Math.PI/2]); const hub = new TH.Group(); hub.position.set(.44, 1.3, 0); g.add(hub); const hm = (geo, c, p, q, r) => { const e = new TH.Mesh(GEO[geo], mat(c)); e.position.set(...p); e.scale.set(...q); if (r) e.rotation.set(...r); e.castShadow = true; return e; };
+      for (let i = 0; i < 4; i++) { const arm = new TH.Group(); arm.rotation.x = i*Math.PI/2; hub.add(arm); arm.add(hm('box', '#7a5230', [0, .43, 0], [.022, .84, .026])); for (let k = 0; k < 9; k++) arm.add(hm('box', '#8a6040', [.004, .16 + k*.083, .075], [.01, .011, .15])); for (const z of [.075, .15]) arm.add(hm('box', '#8a6040', [.004, .49, z], [.01, .69, .01])); arm.add(hm('box', '#fbf4e4', [-.004, .5, .078], [.006, .66, .14])); }
+      hub.add(hm('sphere', '#5a4030', [.02, 0, 0], [.055, .055, .055])); g.userData.spin = hub; for (const [x, z] of [[.5, .3], [.5, -.3], [-.42, .4], [-.42, -.4]]) add('ico1', x > 0 ? '#e85d9a' : '#3e8a3a', [x, .08, z], [.09, .08, .09]); break; }
+    case 'lighthouse': {   // v162: tapered tower with painted bands, gallery, lantern room and keeper's hut
+      const rw = (geo, m, p, r) => { const e = add('box', '#ffffff', p, [1, 1, 1], r); e.geometry = geo; e.material = m; return e; }, rad = y => .235 - .085*Math.pow(y/1.42, .8), N = 6;
+      rw(latheGeo([[.33, 0], [.33, .05], [.27, .1], [.0, .1]]), sdMat('#a9a296', 'stone'), [0, 0, 0]); for (let i = 0; i < N; i++) { const a = .08 + i*(1.36/N), b = .08 + (i + 1)*(1.36/N), m2 = (a + b)/2; rw(latheGeo([[rad(a), a], [rad(m2), m2], [rad(b), b]], 28), sdMat(i % 2 ? '#fbfaf4' : '#d63a30', 'stucco'), [0, 0, 0]); }
+      rw(latheGeo([[.15, 1.42], [.215, 1.47], [.215, 1.495], [.0, 1.495]]), mat('#2f3338'), [0, 0, 0]); for (let k = 0; k < 12; k++) { const a = k/12*Math.PI*2; add('cyl', '#f4f4ef', [Math.cos(a)*.2, 1.55, Math.sin(a)*.2], [.006, .12, .006]); } for (const y of [1.57, 1.61]) { const t = new TH.TorusGeometry(.2, .006, 5, 28); t.rotateX(Math.PI/2); rw(bakeGeo(t), mat('#f4f4ef'), [0, y, 0]); }
+      add('cylS', '#ffe9a0', [0, 1.6, 0], [.075, .2, .075]); for (let k = 0; k < 8; k++) { const a = k/8*Math.PI*2; add('box', '#2f3338', [Math.cos(a)*.112, 1.6, Math.sin(a)*.112], [.012, .21, .012], [0, -a, 0]); } add('cylS', '#2f3338', [0, 1.715, 0], [.135, .02, .135]); rw(latheGeo([[.145, 1.72], [.12, 1.78], [.07, 1.84], [.02, 1.87], [.0, 1.875]]), mat('#c4342b'), [0, 0, 0]); add('sphere', '#f2bd44', [0, 1.89, 0], [.02, .02, .02]); add('cyl', '#2f3338', [0, 1.95, 0], [.004, .12, .004]);
+      for (const [y, a] of [[.45, 0], [.8, 1.6], [1.15, -.8]]) { const r = rad(y); add('box', '#fbfaf4', [Math.cos(a)*r, y, Math.sin(a)*r], [.03, .12, .09], [0, -a, 0]); add('box', '#4f7896', [Math.cos(a)*(r + .006), y, Math.sin(a)*(r + .006)], [.03, .085, .055], [0, -a, 0]); }
+      add('box', '#f6efe0', [.3, .16, .02], [.26, .26, .3]); add('pyr', '#c4342b', [.3, .36, .02], [.21, .14, .24]); add('box', '#7a4a2a', [.435, .13, .02], [.012, .19, .1]); add('box', '#a9a296', [.3, .03, .02], [.32, .05, .36]); break; }
     case 'gazebo': {
       add('cylS', C.base, [0,.03,0],[.9,.06,.9]); add('cylS','#b98a5c',[0,.08,0],[.8,.04,.8]);
       for (let i=0; i<8; i++) { const a = i/8*Math.PI*2, b = (i + .5)/8*Math.PI*2; add('cyl', C.trim, [Math.cos(a)*.7,.45,Math.sin(a)*.7],[.03,.72,.03]); if (i !== 2) add('box', C.trim, [Math.cos(b)*.65,.3,Math.sin(b)*.65],[.02,.02,.5],[0,-b,0]); }
       add('cylS', C.trim, [0,.82,0],[.82,.04,.82]); add('cone8', C.roof, [0,1.02,0],[.92,.38,.92]); add('sphere', C.trim, [0,1.24,0],[.045,.045,.045]);
       for (let i=0; i<2; i++) add('box','#8a5a34',[-.3+i*.6,.2,0],[.4,.04,.14]); break; }
-    case 'fountain': {
-      add('cylS','#d6d0c4',[0,.08,0],[.46,.16,.46]); add('cylS','#e4dfd5',[0,.165,0],[.47,.02,.47]); add('cylS','#5aaedf',[0,.15,0],[.41,.02,.41]);
-      add('cylS','#d6d0c4',[0,.32,0],[.06,.34,.06]); add('cylS','#d6d0c4',[0,.48,0],[.2,.05,.2]); add('cylS','#5aaedf',[0,.51,0],[.17,.01,.17]);
-      add('cone','#bfe6ff',[0,.62,0],[.05,.2,.05]); for (let i=0; i<6; i++) { const a = i/6*Math.PI*2; add('sphere','#cfeeff',[Math.cos(a)*.13,.42,Math.sin(a)*.13],[.025,.06,.025]); }
+    case 'fountain': {   // v162: carved two-tier stone fountain
+      const rw = (geo, m) => { const e = add('box', '#ffffff', [0, 0, 0], [1, 1, 1]); e.geometry = geo; e.material = m; return e; }, st = sdMat('#ddd6c8', 'stucco'); add('cylS', '#cfc6b4', [0, .02, 0], [.49, .04, .49]);
+      rw(latheGeo([[.45, .03], [.46, .06], [.42, .08], [.43, .14], [.47, .165], [.47, .185], [.41, .185], [.4, .1], [.0, .1]], 32), st); rw(latheGeo([[.14, .1], [.12, .14], [.06, .18], [.05, .26], [.075, .3], [.05, .34], [.06, .4], [.16, .44], [.225, .485], [.23, .5], [.2, .5], [.16, .47], [.05, .46], [.035, .5], [.035, .58], [.06, .6], [.09, .625], [.085, .635], [.0, .625]], 28), st);
+      add('cylS', '#58b4e6', [0, .155, 0], [.405, .02, .405]); add('cylS', '#7cc9f0', [0, .488, 0], [.195, .012, .195]); add('cone', '#d8f1ff', [0, .7, 0], [.03, .16, .03]);
+      for (let i = 0; i < 10; i++) { const a = i/10*Math.PI*2; add('cyl', '#c4e8fb', [Math.cos(a)*.235, .33, Math.sin(a)*.235], [.011, .32, .011]); add('sphere', '#eefaff', [Math.cos(a)*.24, .172, Math.sin(a)*.24], [.026, .01, .026]); }
       for (let i=0; i<12; i++) { const d = add('sphere','#d8f2ff',[0,.6,0],[.022,.022,.022]); d.castShadow = false; FAC_ANIM.push({ m:d, kind:'spray', ang:i/12*Math.PI*2 + (i % 2)*.26, ph:(i*.37) % 1, dead:0 }); } break; }
-    case 'statue': {
-      add('box','#b9b2a6',[0,.18,0],[.36,.36,.36]); add('box','#a8a194',[0,.38,0],[.42,.05,.42]);
-      add('cyl','#8a6a3a',[0,.6,0],[.07,.36,.07]); add('sphere','#8a6a3a',[0,.84,0],[.07,.08,.07]);
-      add('cyl','#8a6a3a',[.09,.66,0],[.02,.22,.02],[0,0,-.9]); add('cyl','#9aa3ad',[.2,.6,0],[.01,.3,.01],[0,0,.4]); break; }
+    case 'statue': {   // v162: the founder in bronze, at the top of the backswing, on a stepped stone base
+      add('box', '#c3bbab', [0, .03, 0], [.6, .06, .6]); add('box', '#b9b2a6', [0, .09, 0], [.5, .07, .5]); add('box', '#cfc8ba', [0, .26, 0], [.36, .28, .36]); add('box', '#b9b2a6', [0, .41, 0], [.42, .04, .42]); for (const [x, z, a, b] of [[.183, 0, .006, .2], [-.183, 0, .006, .2], [0, .183, .2, .006], [0, -.183, .2, .006]]) add('box', '#b8893a', [x, .27, z], [a, .1, b]);
+      try { const rec = makePerson(resolveLook({ ...autoLook('founder'), hat:'flat', glasses:'none', bag:'none' }, null)), bz = new TH.MeshPhongMaterial({ color:'#a5763a', specular:0xffd9a0, shininess:42, emissive:0x3a2410, emissiveIntensity:.5 }), w = new TH.Group(); poseSwing(rec, { swing:true, swingA:1.7 }); scene.remove(rec.root); const kill = []; rec.root.traverse(q => { if (!q.isMesh) return; if (q.material === OUTLINE_MAT || q === rec.ball) kill.push(q); else q.material = bz; }); for (const q of kill) q.parent.remove(q); rec.root.position.set(0, 0, 0); rec.root.rotation.set(0, Math.PI/2, 0); w.add(rec.root); w.position.y = .43; w.scale.setScalar(.95); g.add(w); } catch (e) { add('cyl','#8a6a3a',[0,.6,0],[.07,.36,.07]); add('sphere','#8a6a3a',[0,.84,0],[.07,.08,.07]); }
+      break; }
     case 'carts': shell(0, -.15, 1.6, .55, 1.2, lv >= 4 ? UPG_CLUB : C.roof, .42, '#a33b2f'); add('box', C.trim, [0,.27,.452],[.86,.46,.02]); add('box','#f4f4ef',[0,.25,.462],[.8,.42,.01]); for (const x of [-.2,0,.2]) add('box', '#d9d4c7', [x,.25,.47],[.015,.42,.01]);
       for (const x of [-.45,.45]) { add('box','#f4f4ef',[x,.12,.75],[.24,.12,.4]); add('box','#1f5c35',[x,.42,.75],[.27,.02,.42]); } break;
   }
@@ -8015,6 +8153,9 @@ function makeGrandstand(g, add, f){
     add('box', '#9aa3ad', [0, y/2, z], [2.9, y, .4]);
     add('box', i % 2 ? '#2e6b3e' : '#1f5c35', [0, y + .015, z + .08], [2.8, .03, .18]);
   }
+  for (let i=0; i<4; i++) for (let j=0; j<17; j++) { const z = .62 - i*.4, y = (i + 1)*.17; add('box', (j + i) % 6 === 5 ? '#f4f4ef' : '#2f7a4a', [-1.33 + j*.166, y + .05, z + .02], [.125, .02, .12]); add('box', (j + i) % 6 === 5 ? '#f4f4ef' : '#256a3e', [-1.33 + j*.166, y + .1, z - .045], [.125, .1, .016]); }
+  for (const x of [-.7, .7]) for (let i=0; i<4; i++) add('box', '#c9ced4', [x, (i + 1)*.17 + .01, .8 - i*.4], [.1, .03, .1]); for (const y of [.3, .24]) add('box', '#f4f4ef', [0, y, .84], [2.9, .012, .012]); for (let k = 0; k < 9; k++) add('box', '#f4f4ef', [-1.44 + k*.36, .16, .84], [.014, .3, .014]);
+  for (let k = 0; k < 5; k++) { add('cyl', '#d8d8d2', [-1.4 + k*.7, 1.28, -.9], [.008, .3, .008]); add('box', ['#e2483d', '#f2bd44', '#1f5c35'][k % 3], [-1.31 + k*.7, 1.38, -.9], [.17, .09, .008]); }
   add('box', '#7d868f', [0, .55, -.95], [2.95, 1.1, .08]);
   for (const x of [-1.47, 1.47]) add('box', '#7d868f', [x, .4, -.15], [.06, .8, 1.7]);
   add('box', '#f4f4ef', [0, 1.12, -.35], [3.05, .05, 1.35]);
@@ -8839,9 +8980,9 @@ function upgradeHouse(){
   S.money -= nx.cost; book('build', -nx.cost); S.houseLv = lv + 1; buildProps(); saveGame(); updateHUD(); toast(`🏠 ${nx.name} open! ${nx.txt}`, 4000); openHouseEd(); buildTools();
 }
 function houseExtras(add, lv){
-  const WALL = '#f3ead6', ROOF = '#8e3a30', WIN = '#9fd3f0';
+  const CS = chStyle(), WALL = CS.wall, ROOF = CS.roof, WIN = '#9fd3f0';
   if (lv >= 2) { add('box', WALL, [-.95, .3, -.45], [.55, .5, .7]); add('pyr', ROOF, [-.95, .7, -.45], [.45, .3, .56]); for (const z of [-.6, -.3]) add('box', WIN, [-.95, .35, z], [.56, .14, .1]); }
-  if (lv >= 3) { add('box', '#ffffff', [-.75, .26, 1.25], [1.0, .44, .6]); add('pyr', '#f4f4ef', [-.75, .62, 1.25], [.86, .28, .52]); for (let i=0; i<8; i++) add('sphere', '#ffd76a', [-1.2 + i*.13, .5, 1.58], [.02, .02, .02]); }
+  if (lv >= 3) { for (const x of [-1, -.5]) { const e = add('box', '#ffffff', [x, .5, 1.42], [1, 1, 1]); e.geometry = tentGeo(.52, .34, .66); e.material = sdMat('#fffdf6', 'none'); add('cyl', '#d8d8d2', [x, .45, 1.42], [.012, .86, .012]); add('sphere', '#f2bd44', [x, .87, 1.42], [.018, .018, .018]); add('cylS', '#ffffff', [x, .15, 1.42], [.15, .02, .15]); add('cylS', '#f1ece0', [x, .09, 1.42], [.13, .11, .13]); add('ico1', '#e85d9a', [x, .19, 1.42], [.06, .05, .06]); } for (const x of [-1.25, -.75, -.25]) for (const z of [1.1, 1.74]) add('cyl', '#ffffff', [x, .25, z], [.018, .5, .018]); for (const z of [1.1, 1.74]) add('box', '#fffdf6', [-.75, .475, z], [1.02, .06, .012]); for (const x of [-1.26, -.24]) add('box', '#fffdf6', [x, .475, 1.42], [.012, .06, .64]); for (let i=0; i<8; i++) add('sphere', '#ffd76a', [-1.2 + i*.13, .44, 1.755], [.02, .02, .02]); }
   if (lv >= 4) { add('box', WALL, [.7, .55, -1.45], [1.3, 1.0, .5]); add('pyr', ROOF, [.7, 1.2, -1.45], [1.1, .4, .42]); for (const x of [.25, .55, .85, 1.15]) for (const y of [.35, .75]) add('box', WIN, [x, y, -1.19], [.14, .14, .01]); }
 }
 
@@ -9399,8 +9540,9 @@ function trackFx3(f, m){
   const now = performance.now(), b = BORN.get(f), u = UPGR.get(f);
   const kind = b && now - b.at < 2500 ? 'build' : u && now - u.at < 2500 ? 'up' : null; if (!kind) return;
   const rec = kind === 'build' ? b : u; if (rec.t0 == null) rec.t0 = now;
+  const s0 = m.userData.fullS || (m.userData.fullS = m.scale.clone());   /* v162: remember the full size, so a redraw during the pop-up can't leave a building squashed */
   for (let i = FX3.length - 1; i >= 0; i--) if (FX3[i].f === f) FX3.splice(i, 1);
-  FX3.push({ f, m, t0:rec.t0, kind, s:m.scale.clone() });
+  FX3.push({ f, m, t0:rec.t0, kind, s:s0 });
 }
 const easeOutBack = t => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3*Math.pow(t - 1, 3) + c1*Math.pow(t - 1, 2); };
 function stepFx3(now){
