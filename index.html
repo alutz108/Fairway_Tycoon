@@ -1978,6 +1978,12 @@ vec3 ftPal(float i){ return texture2D(uPal, vec2((i + 0.5)/32.0, 0.25)).rgb; }
 vec4 ftRim(float i){ return texture2D(uPal, vec2((i + 0.5)/32.0, 0.75)); }
 float ftEq(float a, float b){ return step(abs(a - b), 0.5); }
 float ftVN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0 - 2.0*f); return mix(mix(ftH(i), ftH(i + vec2(1.0, 0.0)), f.x), mix(ftH(i + vec2(0.0, 1.0)), ftH(i + vec2(1.0, 1.0)), f.x), f.y); }   // v155: smooth value noise
+float ftSt(float u, float w){ float f = fract(u), d = min(min(f, 1.0 - f), abs(f - 0.5)); return mix(0.5, step(0.5, f), smoothstep(0.0, w, d)); }   // v158: anti-aliased mowing stripes
+vec4 ftBi(sampler2D t, vec2 uv){   // v158: bicubic, so course edges curve smoothly up close instead of showing the mask's texels
+  vec2 sz = uSize*4.0, st = uv*sz - 0.5, i = floor(st), f = st - i, f2 = f*f, f3 = f2*f;
+  vec2 w0 = (1.0 - f)*(1.0 - f)*(1.0 - f)/6.0, w1 = (4.0 - 6.0*f2 + 3.0*f3)/6.0, w3 = f3/6.0, w2 = 1.0 - w0 - w1 - w3, g0 = w0 + w1, g1 = w2 + w3;
+  vec2 p0 = (i - 0.5 + w1/g0)/sz, p1 = (i + 1.5 + w3/g1)/sz;
+  return (texture2D(t, p0)*g0.x + texture2D(t, vec2(p1.x, p0.y))*g1.x)*g0.y + (texture2D(t, vec2(p0.x, p1.y))*g0.x + texture2D(t, p1)*g1.x)*g1.y; }
 float ftPat(float t, float pad, float fr, vec2 p){
   float n = ftH(floor(p*8.0));
   float s = uClean > 0.5 ? 1.0 : 0.97 + 0.05*n;
@@ -2003,19 +2009,22 @@ const TERRAIN_FRAG_BODY = `
     float d = length(c + 0.5 - vTile);
     W[k] = pow(max(0.0, 1.0 - d/1.05), 2.0) + X[k].a*0.00005;
   }
-  float bS = -1.0, bW = -1.0, bT = -1.0; vec4 bX = X[4];
+  float bS = -1.0, bW = -1.0, bT = -1.0; vec4 bX = X[4]; float sS = 0.0, sT = TY[4]; vec4 sX = X[4];
+  float same = 1.0; for (int k = 0; k < 9; k++) same *= ftEq(TY[k], TY[4]);
+  if (same > 0.5) { bT = TY[4]; bS = 1.0; } else {   // v158: most of the map is one surface: skip the search there
   for (int a = 0; a < 9; a++) {
     float sc = 0.0;
     for (int b = 0; b < 9; b++) sc += ftEq(TY[b], TY[a])*W[b];
     if (sc > bS + 0.00001 || (ftEq(TY[a], bT) > 0.5 && W[a] > bW)) { bS = max(sc, bS); bT = TY[a]; bW = W[a]; bX = X[a]; }
   }
-  float sS = 0.0, sT = bT; vec4 sX = bX;
+  sT = bT; sX = bX;
   for (int a = 0; a < 9; a++) {
     if (ftEq(TY[a], bT) < 0.5) {
       float sc = 0.0;
       for (int b = 0; b < 9; b++) sc += ftEq(TY[b], TY[a])*W[b];
       if (sc > sS) { sS = sc; sT = TY[a]; sX = X[a]; }
     }
+  }
   }
   float m = sS > 0.0 ? (bS - sS)/(bS + sS + 0.0001) : 1.0;
   float bi = ftIdx(bX, bT), si = ftIdx(sX, sT);
@@ -2027,32 +2036,36 @@ const TERRAIN_FRAG_BODY = `
   if (uClean > 0.5) {   // v127 clean look: smooth fairway, fringe, green and bunker shapes over calm grass
     vec2 P = vTile;
     vec2 wob = vec2(sin(P.y*1.9 + sin(P.x*1.1)*1.4), cos(P.x*1.7 + sin(P.y*1.3)*1.2))*0.16;
-    vec4 mk = texture2D(uMask, (P + wob)/uSize);
-    vec4 m2 = texture2D(uMask2, (P + wob*0.6)/uSize);
+    vec4 mk = ftBi(uMask, (P + wob)/uSize);
+    vec4 m2 = ftBi(uMask2, (P + wob*0.6)/uSize);
+    float pxs = max(length(dFdx(P)), length(dFdy(P)));   // v158: how much ground one pixel covers: fine detail appears only where it can be drawn cleanly
+    float dA = (ftVN(P*vec2(34.0, 26.0)) - 0.5)*(1.0 - smoothstep(0.25, 0.8, pxs*34.0)), dB = (ftVN(P*vec2(96.0, 72.0) + 9.0) - 0.5)*(1.0 - smoothstep(0.25, 0.8, pxs*96.0)), dC = (ftVN(P*210.0 + 4.0) - 0.5)*(1.0 - smoothstep(0.25, 0.8, pxs*210.0)), dD = (ftVN(P*vec2(430.0, 340.0) + 2.0) - 0.5)*(1.0 - smoothstep(0.25, 0.8, pxs*430.0));
+    mk.rgb += (dA*0.035 + dB*0.02);   // edges are grown, not cut with a knife
+    m2 += vec4(dA*0.02);
     float cB = ftEq(bT, 1.0) + ftEq(bT, 2.0) + ftEq(bT, 3.0) + ftEq(bT, 4.0) + ftEq(bT, 12.0) + ftEq(bT, 14.0) + ftEq(bT, 11.0) + ftEq(bT, 13.0) + ftEq(bT, 10.0) + ftEq(bT, 17.0);
     float cS = ftEq(sT, 1.0) + ftEq(sT, 2.0) + ftEq(sT, 3.0) + ftEq(sT, 4.0) + ftEq(sT, 12.0) + ftEq(sT, 14.0) + ftEq(sT, 11.0) + ftEq(sT, 13.0) + ftEq(sT, 10.0) + ftEq(sT, 17.0);
     vec3 rough = ftPal(ftEq(sT, 16.0) > 0.5 ? 16.0 : 0.0);
-    if (cB > 0.5 && floor(bX.b*255.0 + 0.5) < 0.5) ground = (sS > 0.0 && cS < 0.5) ? colS : rough;
+    if (cB > 0.5 && floor(bX.b*255.0 + 0.5) < 0.5) ground = (sS > 0.0 && cS < 0.5 && ftEq(sT, 6.0) + ftEq(sT, 18.0) + ftEq(sT, 8.0) < 0.5) ? colS : rough;
     else if (bX.g > 0.75 && floor(bX.b*255.0 + 0.5) < 0.5) ground = rough;
     else if (ftEq(bT, 6.0) + ftEq(bT, 18.0) + ftEq(bT, 8.0) > 0.5) ground = rough*(ftEq(bT, 8.0) > 0.5 ? 1.0 : 0.9);   // grass under trees and shrubs instead of square dirt patches
     else if (cS > 0.5) ground = colB;   // no thin seam where a course surface tile meets the grass   // the clean fringe ring replaces the old square fringe tiles
-    float e = 0.035;
-    float fw = smoothstep(0.5 - e, 0.5 + e, mk.r), gr = smoothstep(0.5 - e, 0.5 + e, mk.g), fr = smoothstep(0.188, 0.212, mk.g), sd = smoothstep(0.5 - e, 0.5 + e, mk.b);
+    vec4 ew = clamp(pxs*vec4(0.75), vec4(0.004), vec4(0.035)); float e = ew.x;   // v158: edges one or two pixels wide at any distance
+    float fw = smoothstep(0.5 - e, 0.5 + e, mk.r), gr = smoothstep(0.5 - e, 0.5 + e, mk.g), fr = smoothstep(0.2 - e, 0.2 + e, mk.g), sd = smoothstep(0.5 - e, 0.5 + e, mk.b);
     vec4 tf = texture2D(uTurf, (floor(P) + 0.5)/uSize);   // v144: mowing pattern along each hole
     float pat = floor(tf.r*255.0/40.0 + 0.5) - 1.0, an = tf.g*3.14159;
     vec2 dv = vec2(cos(an), sin(an)); float ua = dot(P, vec2(-dv.y, dv.x))*0.85, ub = dot(P, dv)*0.85;
-    float s1 = step(0.5, fract(ua)), s2 = step(0.5, fract(ub)), q1 = step(0.5, fract((ua + ub)*0.7071)), q2 = step(0.5, fract((ua - ub)*0.7071));
+    float sw = clamp(pxs*0.85, 0.004, 0.24), s1 = ftSt(ua, sw), s2 = ftSt(ub, sw), q1 = ftSt((ua + ub)*0.7071, sw), q2 = ftSt((ua - ub)*0.7071, sw);
     float mw = pat < -0.5 ? step(0.5, fract((P.x - P.y)*0.19)) : pat < 0.5 ? s1 : pat < 1.5 ? s2 : pat < 2.5 ? q1 : pat < 3.5 ? abs(s1 - s2) : pat < 4.5 ? abs(q1 - q2) : 0.5;
-    vec3 fair = ftPal(1.0)*(1.0 + uStripe*(mw - 0.5)*2.0);
-    vec3 grn = ftPal(2.0)*(mod(floor((P.x + P.y)*0.95) + floor((P.x - P.y)*0.95), 2.0) > 0.5 ? 1.022 : 0.978)*(0.99 + 0.02*smoothstep(0.6, 1.0, mk.g));   // v143: softer checks
+    vec3 fair = ftPal(1.0)*vec3(0.76, 0.83, 0.68)*(1.0 + uStripe*1.5*(mw - 0.5)*2.0);   // v158: rich, not neon
+    vec3 grn = ftPal(2.0)*vec3(0.7, 0.8, 0.64)*(mod(floor((P.x + P.y)*0.95) + floor((P.x - P.y)*0.95), 2.0) > 0.5 ? 1.022 : 0.978)*(0.99 + 0.02*smoothstep(0.6, 1.0, mk.g));   // v143: softer checks
     vec3 sand = ftPal(4.0)*vec3(1.0, 0.955, 0.85)*mix(0.8, 1.02, smoothstep(0.5, 0.85, mk.b))*(0.975 + 0.025*sin((P.x*0.83 + P.y*0.55)*26.0 + sin(P.y*1.7)*2.0));   // v143: rake lines
-    ground = mix(ground, fair, fw); ground = mix(ground, ftPal(20.0), fr*(1.0 - gr)); ground = mix(ground, grn, gr);
+    ground = mix(ground, fair, fw); ground = mix(ground, ftPal(20.0)*vec3(0.66, 0.77, 0.6), fr*(1.0 - gr)); ground = mix(ground, grn, gr);
     ground *= 1.0 - 0.07*smoothstep(0.32, 0.47, mk.b)*(1.0 - sd);   // v143: shaded grass lip round each bunker
     ground *= 1.0 - 0.05*smoothstep(0.38, 0.5, mk.g)*(1.0 - smoothstep(0.5, 0.62, mk.g));   // v143: collar line at the green's edge
     ground = mix(ground, sand, sd);
     float nt = (ftEq(bT, 13.0) + ftEq(sT, 13.0) > 0.5) ? 13.0 : (ftEq(bT, 17.0) + ftEq(sT, 17.0) > 0.5) ? 17.0 : 10.0;
     ground = mix(ground, ftPal(nt)*(0.97 + 0.04*sin(P.x*1.3 + sin(P.y*0.9)*2.0)*cos(P.y*1.1 - P.x*0.4)), smoothstep(0.5 - e, 0.5 + e, m2.b));   // waste, native and fescue areas
-    ground = mix(ground, vec3(0.66, 0.64, 0.6), smoothstep(0.3, 0.33, m2.a)); ground = mix(ground, vec3(0.3, 0.21, 0.15)*(0.92 + 0.16*ftH(floor(P*14.0))), smoothstep(0.37, 0.4, m2.a));   // v155: dark mulch, thin stone edge   // flower beds: pale edging, then soil
+    ground = mix(ground, vec3(0.66, 0.64, 0.6), smoothstep(0.3, 0.33, m2.a)); ground = mix(ground, vec3(0.3, 0.21, 0.15)*(0.9 + 0.22*ftVN(P*9.0) + 0.9*dB + 0.7*dC), smoothstep(0.37, 0.4, m2.a));   // v155: dark mulch, thin stone edge   // flower beds: pale edging, then soil
     float pw = smoothstep(0.405, 0.435, m2.g);   // cart paths: smooth, light concrete with a soft darker edge
     float pk = floor(tf.b*255.0/50.0);   // v144: path material: 0 concrete, 1 asphalt, 2 crushed shell, 3 brick, 4 boardwalk
     float nz = fract(sin(dot(floor(P*26.0), vec2(12.9898, 78.233)))*43758.5453);
@@ -2068,6 +2081,7 @@ const TERRAIN_FRAG_BODY = `
     ground *= mix(vec3(1.0), vec3(0.84, 0.88, 0.8)*(0.8 + 0.36*n1 + 0.07*(n2 - 0.5) + 0.04*(n3 - 0.5)), gw);   // deeper, less candy-green rough
     ground = mix(ground, ground*vec3(1.1, 1.05, 0.8), gw*smoothstep(0.5, 0.9, n1)*0.7);
     ground = mix(ground, ground*vec3(0.9, 0.98, 1.06), gw*(1.0 - smoothstep(0.1, 0.45, n1))*0.5);
+    { float fA = fw*(1.0 - gr); vec4 gd = gw*vec4(0.34, 0.38, 0.3, 0.2) + fA*vec4(0.1, 0.17, 0.26, 0.26) + gr*vec4(0.03, 0.06, 0.13, 0.2); ground *= 1.0 + dot(gd, vec4(dA, dB, dC, dD)); ground *= 1.0 + max(sd, smoothstep(0.5 - e, 0.5 + e, m2.b)*(1.0 - max(fw, gr)))*(0.05*dA + 0.08*dB + 0.18*dC + 0.2*dD); }   // v158: blades and sand grains up close
     float cs = max(fw, gr);   // fairway and green get a fine mown grain
     ground *= 1.0 + (n3 - 0.5)*0.035*cs;
     ground *= 1.0 - 0.06*smoothstep(0.38, 0.5, mk.r)*(1.0 - fw)*(1.0 - gr);   // first-cut edge round the fairway
@@ -2077,7 +2091,7 @@ const TERRAIN_FRAG_BODY = `
   { float lu = dot(ground, vec3(0.3, 0.59, 0.11)); ground = mix(vec3(lu), ground, 0.9); ground = (ground - 0.5)*1.06 + 0.5; }   // v155: calmer colour, a touch more contrast
   vec4 diffuseColor = vec4( ground, opacity );
 `;
-const terrainMat = new TH.MeshPhongMaterial({ color:0xffffff, shininess:8, specular:0x0d0d0b });   // v155: lit per pixel, so every slope reads
+const terrainMat = new TH.MeshPhongMaterial({ color:0xffffff, shininess:8, specular:0x0d0d0b }); terrainMat.extensions = { derivatives:true };   // v155: lit per pixel, so every slope reads
 terrainMat.onBeforeCompile = sh => {
   sh.uniforms.uTiles = { value: tileTex }; sh.uniforms.uPal = { value: palTex }; sh.uniforms.uMask = { value: maskTex }; sh.uniforms.uMask2 = { value: mask2Tex }; sh.uniforms.uClean = U_CLEAN; sh.uniforms.uTurf = { value: turfTex }; sh.uniforms.uStripe = U_STRIPE; sh.uniforms.uSize = { value: new TH.Vector2(COLS, ROWS) };
   sh.vertexShader = 'varying vec2 vTile;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n  vTile = vec2(position.x + ${(COLS/2).toFixed(1)}, position.z + ${(ROWS/2).toFixed(1)});`);
@@ -2092,13 +2106,33 @@ const water = new TH.Mesh(new TH.PlaneGeometry(COLS + RING*2, ROWS + RING*2), ne
 water.rotation.x = -Math.PI/2; water.position.y = -.1; water.receiveShadow = true; scene.add(water);
 // ---------- graphics: play-mode sky, haze, focused shadows, tree sway, water ripples ----------
 const DPR_MAX = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
-let dprCap = 2, fpsN = 0, fpsT = 0, fpsVal = 60, lowN = 0, highN = 0, lastDtp = 1/60;
+const DPR_MIN = Math.min(DPR_MAX, 1.75); let dprCap = Math.min(DPR_MAX, 2.5), dropFrom = 0, dropFps = 0, dprLock = false, fpsN = 0, fpsT = 0, fpsVal = 60, lowN = 0, highN = 0, lastDtp = 1/60;
 const SKY_TOP = { sunny:'#2f78cf', cloudy:'#8ea4b8', windy:'#5b93cf', rain:'#7a8994' }, SKY_HOR = { sunny:'#c4dde9', cloudy:'#d3dbe0', windy:'#c8dde9', rain:'#c4ccd1' };
 const sunDir = new TH.Vector3(-.5, .42, -.75).normalize();
-const skyU = { top:{ value:new TH.Color(SKY_TOP.sunny) }, hor:{ value:new TH.Color(SKY_HOR.sunny) }, sun:{ value:sunDir }, glow:{ value:1 } };
-const skyDome = new TH.Mesh(new TH.SphereGeometry(500, 32, 16), new TH.ShaderMaterial({ side:TH.BackSide, depthWrite:false, fog:false, uniforms:skyU,
-  vertexShader:'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-  fragmentShader:'uniform vec3 top; uniform vec3 hor; uniform vec3 sun; uniform float glow; varying vec3 vP; void main(){ float h = clamp(vP.y*1.6,0.,1.); vec3 c = mix(hor, top, pow(h,.7)); float s = max(dot(vP, sun),0.); c += vec3(1.,.86,.62)*(pow(s,220.)*2.*glow + pow(s,8.)*.22*glow); gl_FragColor = vec4(c,1.); }' }));
+const skyU = { top:{ value:new TH.Color(SKY_TOP.sunny) }, hor:{ value:new TH.Color(SKY_HOR.sunny) }, sun:{ value:sunDir }, glow:{ value:1 }, cov:{ value:.45 }, uT:{ value:0 }, hill:{ value:1 } };
+// v158: the dome used to sit past the camera's far plane, so it was clipped away and the page background showed instead. It is now pinned to the far plane.
+const skyDome = new TH.Mesh(new TH.SphereGeometry(100, 32, 20), new TH.ShaderMaterial({ side:TH.BackSide, depthWrite:false, fog:false, uniforms:skyU,
+  vertexShader:'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z = gl_Position.w*.99999; }',
+  fragmentShader:`uniform vec3 top; uniform vec3 hor; uniform vec3 sun; uniform float glow; uniform float cov; uniform float uT; uniform float hill; varying vec3 vP;
+    float h2(vec2 p){ p = fract(p*vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.x); }
+    float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + vec2(1., 1.)), f.x), f.y); }
+    float fbm(vec2 p){ float a = .5, r = 0.; for (int i = 0; i < 5; i++) { r += a*vn(p); p = p*2.03 + vec2(17.3, 9.1); a *= .5; } return r; }
+    void main(){
+      vec3 d = normalize(vP); float h = clamp(d.y, 0., 1.);
+      vec3 c = mix(hor, top, 1. - exp(-h*4.2));
+      float s = max(dot(d, sun), 0.); c += vec3(1., .86, .62)*(pow(s, 900.)*2. + pow(s, 60.)*.25 + pow(s, 6.)*.13)*glow;
+      if (d.y > .015) {
+        vec2 q = d.xz/(d.y + .16)*1.15 + vec2(uT*.006, uT*.002) + 40.;
+        float n = fbm(q), n2 = fbm(q + sun.xz*.16), m = smoothstep(1. - cov, 1.22 - cov, n + .18);
+        vec3 cl = mix(vec3(.74, .8, .88), vec3(1.), clamp(.62 + (n - n2)*3.2, 0., 1.));
+        c = mix(c, mix(hor, cl, .35 + .65*smoothstep(.02, .22, d.y)), m*smoothstep(.015, .13, d.y)*.92);
+      }
+      if (hill > .5) { vec2 az = normalize(d.xz + vec2(1e-5, 0.));
+        float a1 = .026 + .03*vn(az*3.1 + 5.) + .008*vn(az*13. + 30.), a2 = .008 + .028*vn(az*4.7 + 20.) + .007*vn(az*19. + 50.);
+        c = mix(c, mix(hor, vec3(.36, .52, .6), .42), 1. - smoothstep(a1 - .0012, a1 + .0012, d.y));
+        c = mix(c, mix(hor, vec3(.25, .45, .4), .6), 1. - smoothstep(a2 - .0012, a2 + .0012, d.y)); }
+      gl_FragColor = vec4(c, 1.);
+    }` })); skyDome.frustumCulled = false;
 skyDome.visible = false; skyDome.renderOrder = -10; scene.add(skyDome);
 const cloudGroup = new TH.Group(); cloudGroup.visible = false; scene.add(cloudGroup);
 { const cc = document.createElement('canvas'); cc.width = cc.height = 256; const cx = cc.getContext('2d');
@@ -2110,11 +2144,11 @@ const playFog = new TH.Fog(0xd6e7ee, 40, 150);
 let playLook = false;
 function setPlayLook(on){
   if (on === playLook) return; playLook = on;
-  skyDome.visible = cloudGroup.visible = on; scene.fog = on ? playFog : null;
+  skyDome.visible = on; cloudGroup.visible = false; $('vig').style.opacity = on ? .45 : 1; scene.fog = on ? playFog : null;
   water.material.shininess = on ? 80 : 110; water.material.specular.set(on ? 0x6d93ba : 0x2c4458); water.material.bumpScale = on ? .16 : .035;
   Object.assign(sun.shadow.camera, on ? { left:-14, right:14, top:14, bottom:-14, near:1, far:90 } : { left:-60, right:60, top:60, bottom:-60, near:1, far:220 });
   sun.shadow.camera.updateProjectionMatrix();
-  if (!on) { sun.position.set(-14, 26, -6); sun.target.position.set(0, 0, 0); }
+  if (!on) { sun.position.set(-14, 26, -6); sun.target.position.set(0, 0, 0); shExt = 60; }
 }
 let shExt = 60;
 const buildFog = new TH.Fog(0xcfe2e8, 200, 600);   // v155: far parts of the map fade into a light haze
@@ -2125,18 +2159,59 @@ function stepBuildShadow(){
   if (ext !== shExt) { shExt = ext; Object.assign(sun.shadow.camera, { left:-ext, right:ext, top:ext, bottom:-ext }); sun.shadow.camera.updateProjectionMatrix(); }
   sun.target.position.set(view.tx, 0, view.tz); sun.position.set(view.tx - 14, 26, view.tz - 6);
 }
+// v158: thousands of grass tufts in the rough around the player (they follow the ball). Off course surfaces, sand, water, beds and paths.
+const GRASS_N = SMALLSCREEN ? 5200 : 9000, GRASS_R = 9;
+let GRASS = null, grassKey = '';
+function grassMesh(){
+  if (GRASS) return GRASS;
+  const pos = [], col = [], nor = [], B = 6;
+  for (let i = 0; i < B; i++) { const a = i/B*Math.PI*2 + (i % 2)*.5, r = .012 + (i % 3)*.012, w = .0085, hh = .75 + (i*37 % 10)/20, lx = Math.cos(a)*(.022 + r), lz = Math.sin(a)*(.022 + r), bx = Math.cos(a)*r, bz = Math.sin(a)*r, px = -Math.sin(a)*w, pz = Math.cos(a)*w;
+    const m = [bx + lx*.35, .55*hh, bz + lz*.35], t = [bx + lx, hh, bz + lz], L = [bx - px, 0, bz - pz], Q = [bx + px, 0, bz + pz], ML = [m[0] - px*.8, m[1], m[2] - pz*.8], MR = [m[0] + px*.8, m[1], m[2] + pz*.8];
+    for (const v of [L, Q, ML, Q, MR, ML, ML, MR, t]) { pos.push(...v); nor.push(0, 1, 0); const k = .62 + .62*v[1]; col.push(k, k, k*.94); } }
+  const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new TH.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new TH.Float32BufferAttribute(col, 3));
+  const m = new TH.MeshLambertMaterial({ vertexColors:true, side:TH.DoubleSide });
+  m.onBeforeCompile = sh => { sh.uniforms.uT = SWAY.time; sh.uniforms.uA = SWAY.amp; sh.vertexShader = 'uniform float uT; uniform float uA;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);').replace('#include <begin_vertex>', `#include <begin_vertex>
+    { float gp = instanceMatrix[3].x*2.1 + instanceMatrix[3].z*1.7; transformed.x += sin(uT*2.2 + gp)*uA*.35*position.y*position.y; transformed.z += cos(uT*1.7 + gp)*uA*.25*position.y*position.y; }`);
+    sh.fragmentShader = sh.fragmentShader.replace(/gl_FrontFacing/g, 'true'); };
+  m.customProgramCacheKey = () => 'playgrass';
+  GRASS = new TH.InstancedMesh(g, m, GRASS_N); GRASS.instanceColor = new TH.InstancedBufferAttribute(new Float32Array(GRASS_N*3), 3); GRASS.frustumCulled = false; GRASS.receiveShadow = true; GRASS.visible = false; scene.add(GRASS); return GRASS;
+}
+function stepGrass(){
+  const on = playLook; if (!on) { if (GRASS) GRASS.visible = false; grassKey = ''; return; }
+  const late = P.fl && !P.fl.putting && P.fl.t > P.fl.T*.45, gx = late ? P.fl.tx : P.fl ? P.fl.fx : P.bx, gy = late ? P.fl.ty : P.fl ? P.fl.fy : P.by, key = S.level + ':' + Math.round(gx*1.2) + ',' + Math.round(gy*1.2) + ':' + Math.round((P.aim || 0)*2);
+  if (key === grassKey) return; grassKey = key;
+  const M = grassMesh(), r = rng(7919), mx = new TH.Matrix4(), q = new TH.Quaternion(), up = new TH.Vector3(0, 1, 0), v = new TH.Vector3(), sc = new TH.Vector3(), c = new TH.Color(), base = new TH.Color(PAL_DATA[0]/255, PAL_DATA[1]/255, PAL_DATA[2]/255);
+  const cx = gx + Math.cos(P.aim || 0)*3.5, cy = gy + Math.sin(P.aim || 0)*3.5; let n = 0;
+  const th = S.holes[P.hole], ta = th.bend || th.pin, tan = Math.atan2(ta.y - th.tee.y, ta.x - th.tee.x), ts = teeSpots(th), tf = ts.fwd || ts.mid, tb = { x:ts.back.x, y:ts.back.y, c:Math.cos(tan), s:Math.sin(tan), l:(tf ? Math.hypot(tf.x - ts.back.x, tf.y - ts.back.y) : .3) + .6 };
+  for (let i = 0; i < GRASS_N*3 && n < GRASS_N; i++) { const a = r()*Math.PI*2, d = Math.sqrt(r())*GRASS_R, x = cx + Math.cos(a)*d, y = cy + Math.sin(a)*d, k0 = r(), k1 = r(), k2 = r(); if (x < .1 || y < .1 || x > COLS - .1 || y > ROWS - .1) continue;
+    const t = at(x, y); if (t !== T.ROUGH && t !== T.DEEP && t !== T.TREES && t !== T.SHRUB) continue;
+    if (mkAt(MK_A[0], x, y) > .4 || mkAt(MK_A[1], x, y) > .15 || mkAt(MK_A[2], x, y) > .4 || mkAt(MK_W, x, y) > .28 || mkAt(MK_P, x, y) > .36 || mkAt(MK_X, x, y) > .44 || mkAt(MK_F, x, y) > .26) continue;
+    if (Math.hypot(x - P.bx, y - P.by) < .16) continue;
+    { const dx = x - tb.x, dy = y - tb.y, u = dx*tb.c + dy*tb.s; if (u > -.6 && u < tb.l && Math.abs(dy*tb.c - dx*tb.s) < .46) continue; }   // not on the tee box
+    const e = clamp((GRASS_R - d)/2.5, 0, 1), h = (.05 + k0*.045)*(t === T.DEEP ? 1.7 : 1)*(.25 + .75*e); v.set(W2(x), heightAt(x, y) - .004, Z2(y)); q.setFromAxisAngle(up, k1*6.283); sc.set(.75 + k2*.5, h, .75 + k2*.5); mx.compose(v, q, sc); M.setMatrixAt(n, mx);
+    const w = .74 + k2*.22; c.copy(base); M.setColorAt(n, c.setRGB(base.r*.92*w*(1 + k0*.16), base.g*.94*w, base.b*.8*w)); n++; }
+  M.count = n; M.visible = n > 0; M.instanceMatrix.needsUpdate = true; M.instanceColor.needsUpdate = true;
+}
 function stepPlayLook(){
   const on = S.mode === 'play' && !P.overview && !!S.holes[P.hole]; setPlayLook(on); if (!on) return;
   const k = (S.weather && S.weather.k) || 'sunny';
   skyU.top.value.set(SKY_TOP[k] || SKY_TOP.sunny); skyU.hor.value.set(SKY_HOR[k] || SKY_HOR.sunny); playFog.color.set(SKY_HOR[k] || SKY_HOR.sunny); skyU.glow.value = k === 'sunny' ? 1 : k === 'windy' ? .7 : .15;
   playFog.near = k === 'rain' ? 32 : 46; playFog.far = k === 'rain' ? 125 : 175;
-  skyDome.position.copy(camera.position); cloudGroup.position.set(camera.position.x, 0, camera.position.z);
+  skyDome.position.copy(camera.position); skyU.uT.value = performance.now()/1000; skyU.cov.value = k === 'sunny' ? .42 : k === 'windy' ? .5 : k === 'cloudy' ? .72 : .86;
+  { const L = LEVELS[S.level] || {}; skyU.hill.value = L.coast || L.coast2 || L.alt || L.city ? 0 : 1; }
   const bx = P.fl ? lerp(P.fl.fx, P.fl.tx, clamp(P.fl.t/P.fl.T, 0, 1)) : P.bx, by = P.fl ? lerp(P.fl.fy, P.fl.ty, clamp(P.fl.t/P.fl.T, 0, 1)) : P.by;
-  sun.target.position.set(W2(bx), 0, Z2(by)); sun.position.set(W2(bx) - 14, 26, Z2(by) - 6);
+  const putt = !!(CLUBS[P.club] && CLUBS[P.club].putter) && !P.fl, ext = putt ? 4.5 : 15, sh = putt || P.fl || P.rl ? 0 : 8, sx = W2(bx) + Math.cos(P.aim || 0)*sh, sz = Z2(by) + Math.sin(P.aim || 0)*sh;   // v158
+  if (sun.shadow.camera.right !== ext) { Object.assign(sun.shadow.camera, { left:-ext, right:ext, top:ext, bottom:-ext }); sun.shadow.camera.updateProjectionMatrix(); }
+  sun.target.position.set(sx, 0, sz); sun.position.set(sx - 14, 26, sz - 6);
 }
 // trees sway in the wind
 const SWAY = { time:{ value:0 }, amp:{ value:.06 } }, SWAYM = new Map();
 // v138: a palm frond: a long arched leaf with a folded midrib, drawn on both sides
+// v158: smooth leaf mound and a tulip cup with a scalloped rim
+GEO.mound = new TH.SphereGeometry(1, 14, 10);
+GEO.tulip = (() => { const pr = [[.004, 0], [.026, .006], [.04, .026], [.044, .05], [.038, .078]], g = new TH.LatheGeometry(pr.map(([x, y]) => new TH.Vector2(x, y)), 12), a = g.attributes.position, n = pr.length;
+  for (let i = 0; i < a.count; i++) if (i % n === n - 1) { const k = Math.floor(i/n) % 4; a.setY(i, k === 2 ? .094 : k === 0 ? .064 : .08); }
+  const ix = Array.from(g.index.array), L = ix.length; for (let i = 0; i < L; i += 3) ix.push(ix[i], ix[i + 2], ix[i + 1]); g.setIndex(ix); return g; })();
 GEO.frond = (() => { const N = 10, P = [], I = [];
   for (let side = 0; side < 2; side++) { const o = P.length/3;
     for (let i = 0; i <= N; i++) { const t = i/N, y = .32*t - .8*t*t, w = .15*Math.pow(Math.sin(Math.PI*Math.min(1, t*1.04)), .65) + .004, f = w*.5; P.push(t, y - f, -w, t, y, 0, t, y - f, w); }
@@ -2183,9 +2258,12 @@ function stepFps(dtRaw){
   fpsVal = fpsN/fpsT; fpsN = 0; fpsT = 0;
   const el = $('fpsChip'); if (el) { const on = !!(store.opts && store.opts.fps); el.classList.toggle('hidden', !on); if (on) el.textContent = `${Math.round(fpsVal)} fps · ${dprCap.toFixed(2).replace(/0$/, '')}×`; }
   if (!(S.mode === 'play' || S.speed > 0)) return;
-  if (fpsVal < 45 && dprCap > 1.25) { if (++lowN >= 2) { dprCap = Math.max(1.25, dprCap - .25); lowN = 0; layout(); } } else lowN = 0;
+  if (document.hidden || dtRaw > .5) return;
+  if (fpsVal < 45 && !dprLock) { if (++lowN >= 2) { lowN = 0;   // v158: if two steps down didn't make it faster, the picture size isn't the problem: go back to sharp and stay there
+    if (!dropFrom) { dropFrom = dprCap; dropFps = fpsVal; }
+    if (dropFrom - dprCap >= .5 && fpsVal < dropFps*1.12) { dprCap = dropFrom; dprLock = true; layout(); } else if (dprCap > DPR_MIN) { dprCap = Math.max(DPR_MIN, dprCap - .25); layout(); } } } else lowN = 0;
   // sharper when the phone keeps up: climbs to the screen's full pixel density (3× on most iPhones), backs off when frames drop
-  if (fpsVal > 58 && dprCap < DPR_MAX) { if (++highN >= 8) { dprCap = Math.min(DPR_MAX, dprCap + .25); highN = 0; layout(); } } else highN = 0;
+  if (fpsVal > 56 && dprCap < DPR_MAX) { if (++highN >= 4) { dprCap = Math.min(DPR_MAX, dprCap + .25); highN = 0; layout(); } } else highN = 0;
 }
 // shot effects: tracer and landing puffs
 function drawTracer(now){
@@ -2387,9 +2465,9 @@ const STYLE = {
     { g:'cone', c:'#a9ad9a', p:[.16,.66,.05], s:[.04,.24,.04], r:[Math.PI,0,0] }, { g:'cone', c:'#9ea28f', p:[-.14,.7,-.06], s:[.035,.2,.035], r:[Math.PI,0,0] }, { g:'cone', c:'#b3b6a4', p:[.02,.68,.17], s:[.03,.18,.03], r:[Math.PI,0,0] } ],
   jungle: [ { g:'trunk', c:'#5a4632', p:[0,.32,0], s:[.06,.64,.06] }, ...CROWN(['#1f7a3a','#26883f'], ['#196b32','#1c7034'], ['#2f9a48','#35a24d'], .86, .4) ],
   lavarock: [ { g:'dode', cols:['#2f2b2c','#3a3435','#262223'], p:[0,.07,0], s:[.24,.14,.22], flat:true }, { g:'dode', cols:['#3a3435','#2f2b2c'], p:[.17,.04,.08], s:[.11,.07,.1], r:[.4,.8,0], flat:true } ],
-  bush: [ { g:'ico1', cols:['#4fae3a','#56b23f','#47a035'], p:[0,.08,0], s:[.15,.1,.15] }, { g:'ico1', cols:['#5cbf3a','#64c442'], p:[.07,.11,.03], s:[.08,.07,.08] } ],   // v140: leafy mound
+  bush: [ { g:'mound', cols:['#4fae3a','#56b23f','#47a035'], p:[0,.08,0], s:[.15,.1,.15] }, { g:'mound', cols:['#5cbf3a','#64c442'], p:[.07,.11,.03], s:[.08,.07,.08] } ],   // v140: leafy mound
   rock: [ { g:'dode', cols:['#8d877d','#7d776d','#9a958c'], p:[0,.08,0], s:[.22,.16,.2], r:[.2,0,.1], flat:true }, { g:'dode', cols:['#9a958c','#8d877d'], p:[.16,.04,.09], s:[.1,.07,.09], r:[.5,1,0], flat:true }, { g:'ico0', c:'#a39e95', p:[-.12,.025,.1], s:[.045,.03,.04], flat:true } ],   // v140: a main boulder, a smaller one and a stone
-  shrub: [ { g:'ico1', cols:['#3f8f34','#4a9a3a','#357f2e'], p:[0,.11,0], s:[.19,.15,.19] }, { g:'ico1', cols:['#4fae3a','#5cbf3a','#45a334'], p:[.1,.09,.05], s:[.12,.1,.12] }, { g:'ico1', cols:['#5cbf3a','#6cc444'], p:[-.06,.15,-.04], s:[.1,.08,.1] }, { g:'ico1', cols:['#357f2e','#3f8f34'], p:[-.08,.06,.1], s:[.09,.06,.09] } ],
+  shrub: [ { g:'mound', cols:['#3f8f34','#4a9a3a','#357f2e'], p:[0,.11,0], s:[.19,.15,.19] }, { g:'mound', cols:['#4fae3a','#5cbf3a','#45a334'], p:[.1,.09,.05], s:[.12,.1,.12] }, { g:'mound', cols:['#5cbf3a','#6cc444'], p:[-.06,.15,-.04], s:[.1,.08,.1] }, { g:'mound', cols:['#357f2e','#3f8f34'], p:[-.08,.06,.1], s:[.09,.06,.09] } ],
   tuft: c => [ { g:'blade', c, p:[0,.11,0], s:[.042,.24,.042], r:[0,0,.18] }, { g:'blade', c, p:[.03,.09,.012], s:[.038,.2,.038], r:[.25,0,-.42] }, { g:'blade', c, p:[-.025,.085,-.025], s:[.036,.19,.036], r:[-.38,1,.15] }, { g:'blade', c, p:[.006,.08,.03], s:[.034,.17,.034], r:[.45,2,0] }, { g:'blade', c, p:[-.03,.08,.02], s:[.032,.16,.032], r:[.2,3,.4] } ],
 };
 let propGroup = new TH.Group(); scene.add(propGroup);
@@ -2584,6 +2662,10 @@ function buildProps(){
     bushes.push({ x:bx, y:by, s, r:hash(x,y+k)*6.28, h:0 });
     for (let b=0; b<6; b++) { const a = b*1.05 + k, d = .06 + (b%2)*.05; blooms.push({ x: bx + Math.cos(a)*d*s, y: by + Math.sin(a)*d*s, dy: .14*s - (b%2)*.03, s: .028, r:0, c:col }); }
   } });
+  // v158: nothing grows through a tee box, and plants stay inside the bed's drawn edge
+  { const TB = S.holes.map(h => { const aim = h.bend || h.pin, a = Math.atan2(aim.y - h.tee.y, aim.x - h.tee.x), sp = teeSpots(h), f = sp.fwd || sp.mid || { x:sp.back.x + Math.cos(a)*.3, y:sp.back.y + Math.sin(a)*.3 }; return { x:(sp.back.x + f.x)/2, y:(sp.back.y + f.y)/2, c:Math.cos(a), s:Math.sin(a), l:Math.hypot(f.x - sp.back.x, f.y - sp.back.y)/2 + .62 }; });
+    const ok = o => { if (mkAt(MK_F, o.x, o.y) < .36) return false; for (const b of TB) { const dx = o.x - b.x, dy = o.y - b.y; if (Math.abs(dx*b.c + dy*b.s) < b.l && Math.abs(dy*b.c - dx*b.s) < .5) return false; } return true; };
+    for (const L of [tStem, tCup, dMound, dDisc, dEye, lBush, lSpike, bushes, blooms]) { let n = 0; for (const o of L) if (ok(o)) L[n++] = o; L.length = n; } }
   const inSpan = buildBridgeMeshes();
   for (let i=0; i<BR.length; i++) if (BR[i] && G[i] === T.WATER && !inSpan.has(i)) {
     const x = i % COLS, y = Math.floor(i/COLS), wx = W2(x+.5), wz = Z2(y+.5), along = tile(x-1,y) !== T.WATER || tile(x+1,y) !== T.WATER || BR[i-1] || BR[i+1];
@@ -2596,11 +2678,12 @@ function buildProps(){
   leafSources(); buildLeaves();
   for (const part of STYLE.bush) instanced(bushes, part, undefined, true);
   instanced(blooms, { g:'ico0', p:[0,0,0], s:[1,1,1] });   // tiny blooms: 20 triangles each is plenty
-  instanced(tStem, { g:'cone', c:'#4f8a34', p:[0,.11,0], s:[.012,.22,.012] }, undefined, true); instanced(tStem, { g:'blade', c:'#5a9a3a', p:[.025,.07,0], s:[.03,.14,.016], r:[0,0,-.35] }, undefined, true);
-  instanced(tCup, { g:'cone8', p:[0,.25,0], s:[.048,.075,.048], r:[Math.PI,0,0] }, undefined, true);
-  instanced(dMound, { g:'ico1', cols:['#4f9a3a','#58a640'], p:[0,.07,0], s:[.15,.1,.15] }, undefined, true);
-  instanced(dDisc, { g:'cylS', c:'#fbfbf6', p:[0,0,0], s:[.042,.008,.042] });   // not #ffffff: that material is shared with per-instance-colored meshes instanced(dEye, { g:'sphere', c:'#f2bd44', p:[0,.002,0], s:[.016,.01,.016] });
-  instanced(lBush, { g:'ico1', cols:['#8aa08a','#94a894'], p:[0,.07,0], s:[.11,.09,.11] }, undefined, true); instanced(lSpike, { g:'cone', p:[0,.04,0], s:[.02,.15,.02] }, undefined, true);
+  instanced(tStem, { g:'cyl', c:'#5a9a3a', p:[0,.108,0], s:[.0075,.216,.0075] }, undefined, true); instanced(tStem, { g:'blade', c:'#5a9a3a', p:[.025,.07,0], s:[.03,.14,.016], r:[0,0,-.35] }, undefined, true);
+  instanced(tCup, { g:'tulip', p:[0,.21,0], s:[1,1,1] }, undefined, true);
+  instanced(dMound, { g:'mound', cols:['#4f9a3a','#58a640'], p:[0,.07,0], s:[.15,.1,.15] }, undefined, true);
+  instanced(dDisc, { g:'cylS', c:'#fbfbf6', p:[0,0,0], s:[.042,.008,.042] });   // not #ffffff: that material is shared with per-instance-colored meshes
+  instanced(dEye, { g:'sphere', c:'#f2bd44', p:[0,.002,0], s:[.016,.01,.016] });
+  instanced(lBush, { g:'mound', cols:['#8aa08a','#94a894'], p:[0,.07,0], s:[.11,.09,.11] }, undefined, true); instanced(lSpike, { g:'cone', p:[0,.04,0], s:[.02,.15,.02] }, undefined, true);
   for (const part of STYLE[LEVELS[S.level].lava ? 'lavarock' : 'rock']) instanced(rocks, part);
   // shrubs: rounded bushes on mulch
   const shrubs = [];   // v140: clumpy shrubs that sway a little
@@ -2758,28 +2841,49 @@ FLAG_MAT.onBeforeCompile = sh => { sh.uniforms.uT = FLAG_U.uT; sh.vertexShader =
   transformed.z += (sin(position.x*22.0 - uT*7.0 + ph)*0.03 + sin(position.x*9.0 - uT*3.1 + ph)*0.015)*fk;
   transformed.y -= fk*fk*0.018;`); };
 FLAG_MAT.customProgramCacheKey = () => 'flagwave';
+// v158: rounded tee box with a soft grass bank, draped over the ground; mown in cross stripes
+let TEE_MAT = null;
+function teeMat(){
+  if (TEE_MAT) return TEE_MAT;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d'), im = x.createImageData(128, 64);
+  for (let j = 0; j < 64; j++) for (let i = 0; i < 128; i++) { const o = (j*128 + i)*4, k = (i < 64 ? 1.04 : .93)*(.94 + Math.random()*.12); im.data[o] = 122*k; im.data[o + 1] = 182*k; im.data[o + 2] = 72*k; im.data[o + 3] = 255; }
+  x.putImageData(im, 0, 0); const t = new TH.CanvasTexture(c); t.wrapS = t.wrapT = TH.RepeatWrapping; t.anisotropy = 8;
+  TEE_MAT = new TH.MeshLambertMaterial({ map:t }); return TEE_MAT;
+}
+function teeGeo(cx, cy, ang, a, b){
+  const N = 56, rings = [0, .25, .5, .72, .88, .96, 1.0, 1.12], lift = [.02, .02, .02, .02, .02, .019, .008, -.04], pos = [], uv = [], idx = [], ca = Math.cos(ang), sa = Math.sin(ang);
+  rings.forEach((r, ri) => { for (let i = 0; i <= N; i++) { const t = i/N*Math.PI*2, c = Math.cos(t), s = Math.sin(t), k = Math.pow(Math.pow(Math.abs(c), 5) + Math.pow(Math.abs(s), 5), -1/5), bank = r > 1 ? .07 : 0;
+    const u = c*k*(Math.min(r, 1)*a + bank), v = s*k*(Math.min(r, 1)*b + bank), x = cx + u*ca - v*sa, y = cy + u*sa + v*ca;
+    pos.push(W2(x), heightAt(clamp(x, 0, COLS - .01), clamp(y, 0, ROWS - .01)) + lift[ri], Z2(y)); uv.push(u*2.2, v*2.2); } });
+  for (let r = 0; r < rings.length - 1; r++) for (let i = 0; i < N; i++) { const p = r*(N + 1) + i, q = p + N + 1; idx.push(p, p + 1, q, p + 1, q + 1, q); }
+  const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  const n = g.attributes.normal; if (n.getY(N + 5) < 0) { for (let i = 0; i < idx.length; i += 3) { const z = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = z; } g.setIndex(idx); g.computeVertexNormals(); }
+  return g;
+}
 function syncHoles(now){
   const sig = S.holes.map(h => [h.tee.x,h.tee.y,h.pin.x,h.pin.y,h.bend ? h.bend.x+'/'+h.bend.y : '',h.info.par,h.info.plays].join(',')).join('|') + S.mode + P.hole + '|' + nA();
   if (sig !== holeSig) {
-    holeSig = sig; try { buildFurn(); } catch (e) {} scene.remove(holeGroup); holeGroup.traverse(o => { if (o.material && o.material.map) { o.material.map.dispose(); o.material.dispose(); } }); holeGroup = new TH.Group(); scene.add(holeGroup); flags = [];
+    holeSig = sig; try { buildFurn(); } catch (e) {} scene.remove(holeGroup); holeGroup.traverse(o => { if (o.material && o.material === TEE_MAT) { o.geometry.dispose(); return; } if (o.material && o.material.map) { o.material.map.dispose(); o.material.dispose(); } }); holeGroup = new TH.Group(); scene.add(holeGroup); flags = [];
     S.holes.forEach((h,i) => {
       const px = h.pin.x+.5, py = h.pin.y+.5, gy = heightAt(px, py);
-      const pole = new TH.Mesh(GEO.cylS, mat('#f4f4ef')); pole.scale.set(.014,.95,.014); pole.position.set(W2(px), gy+.475, Z2(py)); pole.castShadow = true; holeGroup.add(pole);
-      { const tb = new TH.Mesh(GEO.sphere, mat('#f2bd44')); tb.scale.setScalar(.022); tb.position.set(W2(px), gy+.955, Z2(py)); holeGroup.add(tb);   // v143: ball on top, cup liner
+      const pole = new TH.Mesh(GEO.cylS, mat('#f4f4ef')); pole.scale.set(S.mode === 'play' ? .009 : .014, .95, S.mode === 'play' ? .009 : .014); pole.position.set(W2(px), gy+.475, Z2(py)); pole.castShadow = true; holeGroup.add(pole);
+      { const tb = new TH.Mesh(GEO.sphere, mat('#f2bd44')); tb.scale.setScalar(S.mode === 'play' ? .015 : .022); tb.position.set(W2(px), gy+.955, Z2(py)); holeGroup.add(tb);   // v143: ball on top, cup liner
         const lin = new TH.Mesh(new TH.RingGeometry(.044, .057, 20), mat('#f4f4ef')); lin.rotation.x = -Math.PI/2; lin.position.set(W2(px), gy+.014, Z2(py)); holeGroup.add(lin); }
       const flag = new TH.Mesh(flagGeo, FLAG_MAT); flag.position.set(W2(px), gy+.84, Z2(py)); flag.castShadow = true; holeGroup.add(flag); flags.push(flag);
       const cup = new TH.Mesh(new TH.CircleGeometry(.046, 20), mat('#0d130f')); cup.rotation.x = -Math.PI/2; cup.position.set(W2(px), gy+.012, Z2(py)); holeGroup.add(cup);
-      { const sx = h.tee.x + 1.15, sy = h.tee.y + .5, gy2 = heightAt(sx, sy), cvs = document.createElement('canvas'); cvs.width = 128; cvs.height = 80;
-        const c2 = cvs.getContext('2d'); c2.fillStyle = '#1f5c35'; c2.fillRect(0,0,128,80); c2.strokeStyle = '#f2e8cf'; c2.lineWidth = 4; c2.strokeRect(4,4,120,72);
+      { let sx = h.tee.x + 1.15, sy = h.tee.y + .5, sry = Math.PI/4;
+        if (S.mode === 'play') { const am = h.bend || h.pin, a0 = Math.atan2(am.y - h.tee.y, am.x - h.tee.x), K = typeof KITS !== 'undefined' && KITS[i] && KITS[i].w, tx0 = h.tee.x + .5, ty0 = h.tee.y + .5, sd = K && (K.x - tx0)*-Math.sin(a0) + (K.y - ty0)*Math.cos(a0) > 0 ? -1 : 1;
+          sx = clamp(tx0 + Math.cos(a0)*2 - Math.sin(a0)*1.15*sd, .1, COLS - .1); sy = clamp(ty0 + Math.sin(a0)*2 + Math.cos(a0)*1.15*sd, .1, ROWS - .1); sry = -a0 - Math.PI/2 + .25*sd; }   // v158
+        const gy2 = heightAt(sx, sy), cvs = document.createElement('canvas'); cvs.width = 512; cvs.height = 320;
+        const c2 = cvs.getContext('2d'); c2.scale(4, 4); c2.fillStyle = '#1f5c35'; c2.fillRect(0,0,128,80); c2.strokeStyle = '#f2e8cf'; c2.lineWidth = 4; c2.strokeRect(4,4,120,72);
         c2.fillStyle = '#ffffff'; const hl = holeLabel(i); c2.font = `bold ${hl.length > 2 ? 26 : hl.length > 1 ? 34 : 40}px sans-serif`; c2.textAlign = 'left'; c2.textBaseline = 'middle'; c2.fillText(hl, 8, 40);
         c2.font = 'bold 20px sans-serif'; c2.fillText('Par ' + h.info.par, 58, 28); c2.font = '18px sans-serif'; c2.fillText(h.info.plays + ' yd', 58, 54);
-        const tex = new TH.CanvasTexture(cvs), board = new TH.Mesh(new TH.PlaneGeometry(.46, .29), new TH.MeshBasicMaterial({ map:tex, side:TH.DoubleSide }));
-        board.position.set(W2(sx), gy2 + .5, Z2(sy)); board.rotation.y = Math.PI/4; board.castShadow = true; holeGroup.add(board);
+        const tex = new TH.CanvasTexture(cvs); tex.anisotropy = 8; const board = new TH.Mesh(new TH.PlaneGeometry(.46, .29), new TH.MeshBasicMaterial({ map:tex, side:TH.DoubleSide }));
+        board.position.set(W2(sx), gy2 + .5, Z2(sy)); board.rotation.y = sry; board.castShadow = true; holeGroup.add(board);
         const post = new TH.Mesh(GEO.cyl, mat('#6b4a2f')); post.scale.set(.018, .4, .018); post.position.set(W2(sx), gy2 + .2, Z2(sy)); holeGroup.add(post); }
       { const sp = teeSpots(h), aim = h.bend || h.pin, ang = Math.atan2(aim.y - h.tee.y, aim.x - h.tee.x), px = -Math.sin(ang), py = Math.cos(ang);   // v142: aim at the dogleg corner
         const far = sp.fwd || sp.mid || { x: sp.back.x + Math.cos(ang)*.3, y: sp.back.y + Math.sin(ang)*.3 };
-        if (far) { const b = sp.back, len = Math.hypot(far.x - b.x, far.y - b.y) + .75, cx = (b.x + far.x)/2, cy = (b.y + far.y)/2, strip = new TH.Mesh(GEO.box, mat('#a0dc74'));
-          strip.scale.set(len, .07, .52); strip.rotation.y = -ang; strip.position.set(W2(cx), (heightAt(b.x, b.y) + heightAt(far.x, far.y) + heightAt(cx, cy))/3 + .02, Z2(cy)); strip.receiveShadow = true; holeGroup.add(strip); }
+        if (far) { const b = sp.back, len = Math.hypot(far.x - b.x, far.y - b.y) + .75, cx = (b.x + far.x)/2, cy = (b.y + far.y)/2, strip = new TH.Mesh(teeGeo(cx, cy, ang, len/2 + .06, .34), teeMat()); strip.receiveShadow = true; holeGroup.add(strip); }   // v158
         for (const [k, t] of Object.entries(sp)) {
           for (const sgn of [-1, 1]) { const tm = new TH.Mesh(GEO.sphere, mat(TEE_COL[k])); tm.scale.setScalar(.035); const mx = t.x + px*.22*sgn, my = t.y + py*.22*sgn; tm.position.set(W2(mx), heightAt(mx, my) + .055, Z2(my)); tm.castShadow = true; holeGroup.add(tm); }
         } }
@@ -3047,7 +3151,7 @@ function buildGolferGroup(l, det, logos, cc){
 // v157: inverted-hull outline: the back faces pushed out along the normal by a fixed number of screen pixels
 const OUTLINE_U = { uW:{ value:.0005 } };
 const OUTLINE_MAT = new TH.ShaderMaterial({ side:TH.BackSide, uniforms:OUTLINE_U,
-  vertexShader:'uniform float uW; void main(){ vec4 mv = modelViewMatrix*vec4(position, 1.0); vec3 n = normalize(normalMatrix*normal); mv.xyz += n*uW*(-mv.z); gl_Position = projectionMatrix*mv; }',
+  vertexShader:'uniform float uW; void main(){ vec4 mv = modelViewMatrix*vec4(position, 1.0); vec3 n = normalize(normalMatrix*normal); mv.xyz += n*uW*(-mv.z); gl_Position = projectionMatrix*mv; vec4 bk = projectionMatrix*vec4(mv.xy, mv.z - .045, 1.0); gl_Position.z = bk.z/bk.w*gl_Position.w; }',
   fragmentShader:'void main(){ gl_FragColor = vec4(0.11, 0.15, 0.1, 1.0); }' });
 OUTLINE_MAT.visible = false;
 const GV2_MAT = charRim(new TH.MeshStandardMaterial({ vertexColors:true, roughness:.62 }));   // v148; v156 rim light
@@ -3064,7 +3168,7 @@ function chunky(B){
   B.head.scale.multiplyScalar(1.1);
   B.root.traverse(m => { if (!m.isMesh) return; const p = m.userData.part || '', g = m.geometry && m.geometry.type;
     const limb = p === 'arms' || p === 'grip' || p.startsWith('leg') || p.startsWith('shin'); if (!limb) return;
-    if (g === 'CylinderGeometry') { m.scale.x *= 1.28; m.scale.z *= 1.28; } else if (g === 'SphereGeometry') m.scale.multiplyScalar(1.16); });
+    if (g === 'CylinderGeometry') { m.scale.x *= 1.28; m.scale.z *= 1.28; } else if (g === 'SphereGeometry') { const r = m.geometry.parameters.radius; m.scale.multiplyScalar(r > .05 && r < .1195 && r !== .08 && r !== .112 ? 1.285 : 1.16); } });   // v158
 }
 function makeCourseGolfer(l, split){
   const B = buildGolferGroup(l, .6, false); chunky(B); B.root.updateMatrixWorld(true);   // v132: smoother course golfers
@@ -3569,7 +3673,7 @@ function draw(now){
   stepFly(now);
   if (Math.abs(view.yawT - view.yaw) > .001) view.yaw += (view.yawT - view.yaw)*.18;
   playCamStep(); updateCamera(); stepPlayLook(); stepBuildShadow();
-  OUTLINE_MAT.visible = S.mode === 'play' || view.dist < view.fitDist/5; OUTLINE_U.uW.value = 1.6/(Math.max(200, SH)*.5)/(1/Math.tan(camera.fov*Math.PI/360)); /* v157 */
+  stepGrass(); OUTLINE_MAT.visible = S.mode === 'play' || view.dist < view.fitDist/5; OUTLINE_U.uW.value = 1.6/(Math.max(200, SH)*.5)/(1/Math.tan(camera.fov*Math.PI/360)); /* v157 */
   syncHoles(now); syncGolfers();
   water.material.opacity = .9 + Math.sin(now/900)*.025;
   for (const sp of spinners) sp.rotation.x = now/1000*(.6 + (S.weather ? S.weather.mph : 6)/12);
@@ -4240,7 +4344,7 @@ function drawWeather(now){
   const w = S.weather; if (!w) return;
   const ws = windScreen(now), big = Math.max(SW, SH), mph = w.mph || 0, still = REDUCED_MOTION;
   // cloud shadows sliding across the course
-  const nC = w.k === 'sunny' ? 2 : w.k === 'windy' ? 4 : w.k === 'cloudy' ? 6 : 7, aC = w.k === 'sunny' ? .05 : w.k === 'rain' ? .09 : .08;
+  const nC = S.mode === 'play' ? 0 : w.k === 'sunny' ? 2 : w.k === 'windy' ? 4 : w.k === 'cloudy' ? 6 : 7, aC = w.k === 'sunny' ? .05 : w.k === 'rain' ? .09 : .08;
   const drift = still ? 0 : now*(.006 + mph*.0009);
   for (let i=0; i<nC; i++) {
     const c = CLOUDS[i], r = c.r*big, span = SW + r*2, spanY = SH + r*2;
