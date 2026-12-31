@@ -2338,7 +2338,7 @@ function treeHit(x0, y0, x1, y1, apexW){
   }
   return null;
 }
-const TREE_TOP = 1.02;   // v159: how tall trees stand for the ball; a high shot clears them
+const TREE_TOP = 1.12;   // v159: how tall trees stand for the ball; a high shot clears them
 function treeHit3(p3){   /* Play mode: the real path (simulated golfers use treeHit) */
   const n = p3.length - 1, A = p3[0], Z = p3[n]; if (Math.hypot(Z.x - A.x, Z.y - A.y) < .6) return null; let tk = -1;
   for (let i = 1; i < n; i++) { const { x, y, h } = p3[i]; if (Math.hypot(x - A.x, y - A.y) < .35 || at(x, y) !== T.TREES) continue; const k = Math.floor(y)*COLS + Math.floor(x); if (k === tk) continue;
@@ -2530,6 +2530,165 @@ const STYLE = {
 };
 let propGroup = new TH.Group(); scene.add(propGroup);
 const _M = new TH.Matrix4(), _L = new TH.Matrix4(), _q = new TH.Quaternion(), _e = new TH.Euler(), _v = new TH.Vector3(), _s = new TH.Vector3(), _c = new TH.Color();
+// ---------- trees (v160) ----------
+// Each kind of tree is one merged shape: a real trunk and limbs, a dark core, and leaf clusters cut out of a drawn leaf sheet.
+// Leaves take their light from the shape of the whole crown, so trees read as soft and full instead of as balls.
+const LEAFC = { broad:0, maple:1, bough:2, frond:3, strand:4, blossom:5, small:6, moss:7, needle:8, bark:9, birch:10, solid:11 };
+let LEAF_TEX = null;
+function leafTex(){   // red = light and dark, green = cut-out shape
+  if (LEAF_TEX) return LEAF_TEX;
+  const Q = 512, c = document.createElement('canvas'); c.width = Q*4; c.height = Q*3; const x = c.getContext('2d'), R = rng(4711), TAU = Math.PI*2;
+  x.fillStyle = 'rgb(120,0,0)'; x.fillRect(0, 0, c.width, c.height);
+  const col = v => `rgb(${Math.round(clamp(v, 0, 1)*255)},255,0)`;
+  const cell = (k, fn) => { x.save(); x.beginPath(); x.rect((k % 4)*Q, Math.floor(k/4)*Q, Q, Q); x.clip(); x.translate((k % 4)*Q + Q/2, Math.floor(k/4)*Q + Q/2); fn(); x.restore(); };
+  const leaf = (px, py, a, L, w, v, o = 0) => { x.save(); x.translate(px, py); x.rotate(a); x.translate(-L*o, 0); const g = x.createLinearGradient(0, -w, 0, w); g.addColorStop(0, col(v + .1)); g.addColorStop(.5, col(v)); g.addColorStop(.52, col(v - .13)); g.addColorStop(1, col(v - .06)); x.fillStyle = g; x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(L*.25, -w*1.25, L*.75, -w, L, 0); x.bezierCurveTo(L*.75, w, L*.25, w*1.25, 0, 0); x.fill();
+    x.strokeStyle = col(v + .2); x.lineWidth = 2; x.beginPath(); x.moveTo(L*.08, 0); x.lineTo(L*.9, 0); x.stroke(); x.restore(); };
+  const mapleL = (px, py, a, L, v) => { x.save(); x.translate(px, py); x.rotate(a); x.translate(-L*.3, 0); x.fillStyle = col(v); x.beginPath(); const tips = [[0, 1], [.95, .78], [-.95, .78], [1.9, .5], [-1.9, .5]].sort((p, q) => p[0] - q[0]); x.moveTo(0, 0); tips.forEach(([t, l], i) => { const n = tips[i + 1]; x.lineTo(Math.cos(t - .2)*L*l*.62, Math.sin(t - .2)*L*l*.62); x.lineTo(Math.cos(t)*L*l, Math.sin(t)*L*l); x.lineTo(Math.cos(t + .2)*L*l*.62, Math.sin(t + .2)*L*l*.62); if (n) { const m = (t + n[0])/2; x.lineTo(Math.cos(m)*L*.3, Math.sin(m)*L*.3); } }); x.closePath(); x.fill(); x.strokeStyle = col(v + .18); x.lineWidth = 2.5; for (const [t, l] of tips) { x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(t)*L*l*.85, Math.sin(t)*L*l*.85); x.stroke(); } x.restore(); };
+  const spray = (n, fn, rad = 205) => { const lob = [0, 1, 2, 3, 4].map(k => [k*1.257 + R()*.7, .72 + R()*.4]); for (let i = 0; i < n; i++) { const u = i/n, a = i*2.39996 + R()*.9; let k = .62; for (const [la, lr] of lob) { let d = Math.abs(((a - la) % 6.283 + 9.425) % 6.283 - 3.1416); k = Math.max(k, lr*(1 - d*.55)); } const r = rad*Math.min(1.08, k + .22)*Math.sqrt(1 - u*.97)*(.82 + R()*.22); fn(Math.cos(a)*r, Math.sin(a)*r, a, u); } };   // outside first, middle last, so the front leaves sit on top
+  cell(0, () => spray(84, (px, py, a, u) => leaf(px*.88, py*.88, a + (R() - .5)*3.4, 62 + R()*24, 17 + R()*6, .3 + u*.26 + R()*.24, .5)));
+  cell(1, () => spray(58, (px, py, a, u) => mapleL(px*.86, py*.86, a + (R() - .5)*3.6, 58 + R()*20, .32 + u*.26 + R()*.24)));
+  cell(5, () => spray(120, (px, py, a, u) => { const v = .36 + u*.24 + R()*.24, r = 15 + R()*6; for (let k = 0; k < 5; k++) { const b = k*TAU/5 + a; x.fillStyle = col(v + (k % 2)*.05); x.beginPath(); x.ellipse(px*.92 + Math.cos(b)*r*.72, py*.92 + Math.sin(b)*r*.72, r*.72, r*.5, b, 0, TAU); x.fill(); } x.fillStyle = col(.18); x.beginPath(); x.arc(px*.92, py*.92, 3.5, 0, TAU); x.fill(); }));
+  cell(6, () => spray(150, (px, py, a, u) => leaf(px*.98, py*.98, a + (R() - .5)*4, 36 + R()*14, 13 + R()*4, .32 + u*.3 + R()*.18, .5)));
+  cell(8, () => { for (let i = 0; i < 230; i++) { const a = R()*TAU, u = i/230, L = 235*(.62 + R()*.38)*(1 - u*.42); x.strokeStyle = col(.28 + u*.34 + R()*.14); x.lineWidth = 7 - u*2; x.lineCap = 'round'; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(Math.cos(a)*L*.5, Math.sin(a)*L*.5, Math.cos(a + .12)*L, Math.sin(a + .12)*L); x.stroke(); } });
+  cell(2, () => {   // a conifer bough seen from above: stem from the bottom edge to the tip at the top
+    const twig = (px, py, a, L, d, v) => { const n = Math.floor(L/7); for (let i = 0; i < n; i++) { const u = i/n, qx = px + Math.cos(a)*L*u, qy = py + Math.sin(a)*L*u, nl = (d ? 34 : 25)*(1 - u*.45); for (const sd of [-1, 1]) { x.strokeStyle = col(v + u*.22 + R()*.14 - (sd < 0 ? .05 : 0)); x.lineWidth = 4.2; x.lineCap = 'round'; x.beginPath(); x.moveTo(qx, qy); x.lineTo(qx + Math.cos(a + sd*.75)*nl, qy + Math.sin(a + sd*.75)*nl); x.stroke(); } } };
+    for (let i = 0; i < 7; i++) { const u = i/7, y = 225 - u*380, L = (i % 2 ? 185 : 222)*Math.pow(1 - u, .62) + 26; for (const sd of [-1, 1]) twig(0, y, -Math.PI/2 + sd*(1.02 - u*.25), L, 0, .28 + u*.12); } twig(0, 238, -Math.PI/2, 440, 1, .36); });
+  cell(3, () => {   // a palm frond: midrib up the middle, long blades either side
+    for (let i = 0; i < 25; i++) { const u = i/25, y = 246 - u*470, L = 230*Math.pow(Math.sin(Math.PI*Math.min(1, .16 + u*.84)), .55)*(1 - u*.12); for (const sd of [-1, 1]) { const a = -Math.PI/2 + sd*(1.16 - u*.72); leaf(0, y, a, L*(.88 + R()*.14), 5.6, .34 + u*.12 + R()*.16); } }
+    x.strokeStyle = col(.78); x.lineWidth = 8; x.beginPath(); x.moveTo(0, 252); x.lineTo(0, -215); x.stroke(); });
+  cell(4, () => { for (let k = 0; k < 6; k++) { const px = -200 + k*80 + (R() - .5)*30, L = 300 + R()*195; x.strokeStyle = col(.3); x.lineWidth = 3; x.beginPath(); x.moveTo(px, -250); x.lineTo(px, -250 + L); x.stroke(); for (let y = 0; y < L; y += 13) { const sd = (y/13) % 2 ? 1 : -1; leaf(px, -250 + y, Math.PI/2 - sd*(.55 + R()*.25), 44, 8.5, .36 + y/L*.24 + R()*.12); } } });
+  cell(7, () => { for (let k = 0; k < 34; k++) { const px = (R() - .5)*330, L = (460 - Math.abs(px)*1.3)*(.55 + R()*.45); x.strokeStyle = col(.32 + R()*.36); x.lineWidth = 5 + R()*4; x.lineCap = 'round'; x.beginPath(); x.moveTo(px*.8, -252); x.bezierCurveTo(px + 16, -252 + L*.3, px - 18, -252 + L*.7, px + (R() - .5)*30, -252 + L); x.stroke(); } });
+  cell(9, () => { x.fillStyle = col(.46); x.fillRect(-256, -256, 512, 512); for (let i = 0; i < 150; i++) { const px = (R() - .5)*512, py = (R() - .5)*560, L = 60 + R()*170; x.strokeStyle = col(R() < .55 ? .2 + R()*.14 : .56 + R()*.16); x.lineWidth = 3 + R()*8; x.beginPath(); x.moveTo(px, py); x.bezierCurveTo(px + 9, py + L*.3, px - 9, py + L*.6, px + 4, py + L); x.stroke(); } });
+  cell(10, () => { x.fillStyle = col(.52); x.fillRect(-256, -256, 512, 512); for (let i = 0; i < 60; i++) { const px = (R() - .5)*500, py = (R() - .5)*500, w = 24 + R()*90; x.fillStyle = R() < .5 ? 'rgb(0,255,0)' : col(.3); x.beginPath(); x.ellipse(px, py, w, 3 + R()*8, 0, 0, TAU); x.fill(); } });
+  cell(11, () => { x.fillStyle = col(.5); x.fillRect(-256, -256, 512, 512); });
+  const t = LEAF_TEX = new TH.CanvasTexture(c); t.flipY = false; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = TH.LinearMipmapLinearFilter; return t;
+}
+let TREE_MAT = null, TREE_DEPTH = null;
+function treeMat(){
+  if (TREE_MAT) return TREE_MAT; const gl2 = renderer.capabilities.isWebGL2;
+  const vs0 = 'uniform float uT; uniform float uA; attribute vec2 luv; attribute vec2 aSw; varying vec2 vLuv; varying float vLeaf;\n', vs1 = `#include <begin_vertex>
+    vLuv = luv; vLeaf = aSw.y;
+    #ifdef USE_INSTANCING
+      float ph = instanceMatrix[3].x*.7 + instanceMatrix[3].z*.5;
+      transformed.x += sin(uT*1.6 + ph)*uA*aSw.x; transformed.z += cos(uT*1.3 + ph*1.3)*uA*.6*aSw.x;
+      transformed.y += sin(uT*3.1 + ph + position.x*9. + position.z*7.)*uA*.1*vLeaf;
+    #endif`, u = sh => { sh.uniforms.uT = SWAY.time; sh.uniforms.uA = SWAY.amp; sh.uniforms.uLeaf = { value:leafTex() }; sh.vertexShader = vs0 + sh.vertexShader.replace('#include <begin_vertex>', vs1); };
+  const m = TREE_MAT = new TH.MeshToonMaterial({ color:'#ffffff', gradientMap:TOON_GRAD, vertexColors:true, side:TH.DoubleSide });
+  if (gl2) { m.alphaToCoverage = true; m.blending = TH.CustomBlending; m.blendSrc = TH.OneFactor; m.blendDst = TH.ZeroFactor; m.blendSrcAlpha = TH.OneFactor; m.blendDstAlpha = TH.OneFactor; }
+  m.onBeforeCompile = sh => { u(sh);
+    sh.fragmentShader = 'uniform sampler2D uLeaf; varying vec2 vLuv; varying float vLeaf;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', `vec2 tuv = vLuv*vec2(2048., 1536.); float lod = .5*log2(max(max(dot(dFdx(tuv), dFdx(tuv)), dot(dFdy(tuv), dFdy(tuv))), 1.));
+        vec4 lf = texture2D(uLeaf, vLuv); float la = 1.;
+        if (vLeaf > .5) { float a0 = lf.g*(1. + min(lod, 5.)*.17); la = clamp((a0 - .5)/max(fwidth(a0), .02) + .5, 0., 1.); vec3 gN = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); la *= smoothstep(.08, .34, abs(dot(gN, normalize(vViewPosition)))); if (la < .12) discard; }
+        float nf = smoothstep(.45, 1.5, vViewPosition.z); if (nf < 1. && fract(52.98*fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) > nf) discard;   /* leaves right in front of the camera melt away */
+        diffuseColor.rgb *= .42 + 1.16*lf.r;`)
+      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 geometryNormal = normal; float faceDirection = 1.;')
+      .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
+        #if NUM_DIR_LIGHTS > 0
+          if (vLeaf > .5) { vec3 sd = directionalLights[0].direction; float back = pow(max(dot(normalize(vViewPosition), -sd), 0.), 2.), rim = pow(1. - max(dot(normal, normalize(vViewPosition)), 0.), 3.); outgoingLight += diffuseColor.rgb*(.03 + back*.42 + rim*.2*max(dot(normal, sd) + .4, 0.)); }
+        #endif
+        gl_FragColor = vec4(outgoingLight, la);`); };
+  m.customProgramCacheKey = () => 'tree160';
+  const d = TREE_DEPTH = new TH.MeshDepthMaterial({ depthPacking:TH.RGBADepthPacking, side:TH.DoubleSide });
+  d.onBeforeCompile = sh => { u(sh); sh.fragmentShader = 'uniform sampler2D uLeaf; varying vec2 vLuv; varying float vLeaf;\n' + sh.fragmentShader.replace('#include <map_fragment>', 'if (vLeaf > .5 && texture2D(uLeaf, vLuv, -1.).g < .42) discard;'); }; d.customProgramCacheKey = () => 'treeD160';
+  return m;
+}
+let LOWTREE = 0;   // far-off trees around the property use a lighter version
+// --- building the shapes ---
+const V3 = (x, y, z) => new TH.Vector3(x, y, z), hexC = h => { const c = new TH.Color(h); return [c.r, c.g, c.b]; }, mixC = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+function TreeB(seed){
+  const P = [], N = [], C = [], U = [], W = [], I = [], R = rng(seed), up = V3(0, 1, 0);
+  const vert = (p, n, c, k, u, v, lf) => { P.push(p.x, p.y, p.z); N.push(n.x, n.y, n.z); C.push(c[0], c[1], c[2]); U.push(((k % 4) + .02 + u*.96)/4, (Math.floor(k/4) + .02 + v*.96)/3); W.push(Math.max(0, p.y - .12)*(lf ? 1 : .8), lf ? 1 : 0); return P.length/3 - 1; };
+  const B = { R, P,
+    tube(pts, rad, n, col, k = LEAFC.bark, ribs = 0){ const c0 = hexC(col); let ps = null; const _z = LOWTREE && (n = LOWTREE > 1 ? 4 : Math.min(n, 5), ribs = 0), rows = pts.map((p, i) => { const d = (i < pts.length - 1 ? pts[i + 1].clone().sub(p) : p.clone().sub(pts[i - 1])).normalize(), s = (ps || (Math.abs(d.y) > .9 ? V3(1, 0, 0) : up.clone().cross(d))).clone().addScaledVector(d, -(ps || (Math.abs(d.y) > .9 ? V3(1, 0, 0) : up.clone().cross(d))).dot(d)).normalize(), t = d.clone().cross(s), row = []; ps = s;
+        for (let j = 0; j <= n; j++) { const q = j/n*Math.PI*2, o = s.clone().multiplyScalar(Math.cos(q)).addScaledVector(t, Math.sin(q)), rr = rad[i]*(ribs && j % 2 ? 1 - ribs : 1); row.push(vert(p.clone().addScaledVector(o, rr), o, ribs && j % 2 ? c0.map(v => v*.72) : c0, k, j/n, (i/Math.max(1, pts.length - 1))*.98, false)); } return row; });
+      for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n; j++) I.push(rows[i][j], rows[i + 1][j], rows[i][j + 1], rows[i][j + 1], rows[i + 1][j], rows[i + 1][j + 1]); },
+    ball(c, s, col, det = 0, k = LEAFC.solid, uvn = false){ const g = new TH.IcosahedronGeometry(1, det), a = g.attributes.position, cc = hexC(col); for (let i = 0; i < a.count; i += 3) { const v = [0, 1, 2].map(j => { const n = V3(a.getX(i + j), a.getY(i + j), a.getZ(i + j)); const q = V3(c.x + n.x*s.x, c.y + n.y*s.y, c.z + n.z*s.z); return vert(q, uvn ? V3((q.x - uvn.cc.x)/uvn.cr[0], (q.y - uvn.cc.y)/uvn.cr[1] + .2, (q.z - uvn.cc.z)/uvn.cr[0]).normalize() : n, cc, k, uvn ? n.x*.33 + .5 : .5, uvn ? n.y*.33 + .5 : .5, false); }); I.push(v[0], v[1], v[2]); } },
+    cone(y0, y1, r, n, col){ const cc = hexC(col), b = []; const t = vert(V3(0, y1, 0), up, cc, LEAFC.solid, .5, .5, false); for (let j = 0; j <= n; j++) { const q = j/n*Math.PI*2; b.push(vert(V3(Math.cos(q)*r, y0, Math.sin(q)*r), V3(Math.cos(q), .3, Math.sin(q)).normalize(), cc.map(v => v*.7), LEAFC.solid, .5, .5, false)); } for (let j = 0; j < n; j++) I.push(t, b[j + 1], b[j]); },
+    card(c, right, upv, k, n, cb, ct){ const q = [[-1, 1, 0, 1], [1, 1, 1, 1], [-1, -1, 0, 0], [1, -1, 1, 0]].map(([a, b, u, v]) => vert(c.clone().addScaledVector(right, a).addScaledVector(upv, -b), n, v ? cb : ct, k, u, v, true)); I.push(q[0], q[1], q[2], q[2], q[1], q[3]); },
+    // a strip that starts at p0 and bends along pts (used for boughs, fronds, strands); fold makes a V across it
+    strip(pts, w, side, k, nf, cf, fold = 0){ const M = pts.length - 1, rows = pts.map((p, i) => { const t = i/M, c = cf(t), n = nf(t), s = side.clone().multiplyScalar(w[i]); const dn = V3(0, -fold*w[i], 0); return [vert(p.clone().sub(s).add(dn), n, c, k, 0, 1 - t, true), fold ? vert(p, n, c, k, .5, 1 - t, true) : -1, vert(p.clone().add(s).add(dn), n, c, k, 1, 1 - t, true)]; });
+      for (let i = 0; i < M; i++) { const a = rows[i], b = rows[i + 1]; if (fold) I.push(a[0], a[1], b[0], b[0], a[1], b[1], a[1], a[2], b[1], b[1], a[2], b[2]); else I.push(a[0], a[2], b[0], b[0], a[2], b[2]); } },
+    // a puff of leaf clusters. o = { cell, size, n, pal:[low, mid, high], cc:crown centre, cr:crown radius (x, y) }
+    puff(c, r, sq, o){ if (LOWTREE) { const q = LOWTREE > 1 ? [.26, 1.8] : [.5, 1.3]; o = { ...o, n:Math.max(3, Math.round(o.n*q[0])), size:o.size*q[1], core: LOWTREE > 1 ? false : o.core }; } const [lo, md, hi] = o.pal.map(hexC); if (o.core !== false) B.ball(c, V3(r*.66, r*.66*sq, r*.66), '#' + new TH.Color(...mixC(lo, md, clamp((c.y - o.cc.y)/o.cr[1]*.5 + .3, 0, .7)).map(v => v*.72)).getHexString(), 0, o.cell === LEAFC.needle ? LEAFC.small : o.cell, o);
+      for (let i = 0; i < o.n; i++) { const y = 1 - 2*(i + .5)/o.n, q = i*2.39996 + R()*.6, h = Math.sqrt(1 - y*y), d = V3(Math.cos(q)*h, y, Math.sin(q)*h); if (y < -.55 && R() < .5) continue;
+        const p = V3(c.x + d.x*r*(.7 + R()*.26), c.y + d.y*r*sq*(.74 + R()*.2), c.z + d.z*r*(.74 + R()*.2)), out = V3((p.x - o.cc.x)/o.cr[0], (p.y - o.cc.y)/o.cr[1], (p.z - o.cc.z)/o.cr[0]), dist = Math.min(1, out.length()), n = d.clone().multiplyScalar(.42).addScaledVector(out.normalize(), .75).add(V3(0, .22, 0)).normalize();
+        const face = d.clone().add(V3((R() - .5)*1.2, (R() - .5)*1.2, (R() - .5)*1.2)).normalize(), a = Math.abs(face.y) > .9 ? V3(1, 0, 0) : up, s = a.clone().cross(face).normalize(), t = face.clone().cross(s), roll = R()*6.28, sz = o.size*(.8 + R()*.45), rt = s.clone().multiplyScalar(Math.cos(roll)).addScaledVector(t, Math.sin(roll)), uu = s.multiplyScalar(-Math.sin(roll)).addScaledVector(t, Math.cos(roll));
+        const k = clamp((p.y - o.cc.y)/o.cr[1]*.5 + .5, 0, 1)*.62 + (d.y*.5 + .5)*.38, cl = (k < .5 ? mixC(lo, md, k*2) : mixC(md, hi, k*2 - 1)).map(v => v*(.66 + .36*dist)*(.94 + R()*.12)); B.card(p, rt.multiplyScalar(sz/2), uu.multiplyScalar(sz/2), o.cell, n, cl, cl); } },
+    done(){ const g = new TH.BufferGeometry(); for (const [n, a, k] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['luv', U, 2], ['aSw', W, 2]]) g.setAttribute(n, new TH.Float32BufferAttribute(a, k)); g.setIndex(I); g.computeBoundingSphere(); return g; } };
+  return B;
+}
+// oak, maple, cherry, birch and jungle trees: trunk, limbs, a ring of puffs and a crown on top
+function crownTree(seed, o){
+  const B = TreeB(seed), R = B.R, cc = V3(o.lean || 0, o.cy, 0), cr = [o.r*1.25, o.ry*1.2], po = { cell:o.cell, size:o.size, n:o.n, pal:o.pal, cc, cr }, bk = o.bark || '#8a6748', bc = o.bcell || LEAFC.bark, th = o.th, w = o.w || .06, j = (R() - .5)*.05;
+  B.tube([V3(0, -.05, 0), V3(0, .05, 0), V3(j, th*.5, -j), V3(j*.6 + cc.x*.6, th, j), V3(cc.x, o.cy, 0)], [w*1.7, w*1.12, w*.84, w*.7, w*.3], 8, bk, bc);
+  if (!o.noroot && !LOWTREE) for (let i = 0; i < 4; i++) { const a = i*1.57 + R(); B.tube([V3(Math.cos(a)*w*2.3, -.03, Math.sin(a)*w*2.3), V3(Math.cos(a)*w*.6, .11, Math.sin(a)*w*.6)], [w*.34, w*.5], 5, bk, bc); }
+  for (let i = 0; i < o.nc; i++) { const a = i/o.nc*Math.PI*2 + R()*.5, lv = i % 2 ? -.34 : .1, rr = o.r*(.6 + R()*.12), c = V3(cc.x + Math.cos(a)*rr, o.cy + o.ry*lv + (R() - .5)*.05, Math.sin(a)*rr); B.puff(c, o.pr*(.9 + R()*.25), .82, po); if (!LOWTREE) B.tube([V3(j, th*(.74 + R()*.2), 0), c.clone().lerp(V3(0, th, 0), .45), c], [w*.42, w*.28, w*.12], 5, bk, bc); }
+  B.puff(cc.clone().add(V3((R() - .5)*.06, o.ry*.3, (R() - .5)*.06)), o.pr*1.22, .85, po); B.puff(cc.clone().add(V3(o.r*.24*(R() < .5 ? 1 : -1), o.ry*.66, o.r*.2)), o.pr*.86, .82, po); if (o.top) B.puff(cc.clone().add(V3(-o.r*.1, o.ry*.98, -o.r*.08)), o.pr*.62, .85, po);
+  return B;
+}
+function coniferTree(seed, o){
+  const B = TreeB(seed), R = B.R, lo = hexC(o.pal[0]), md = hexC(o.pal[1]), hi = hexC(o.pal[2]), H = o.h;
+  B.tube([V3(0, -.05, 0), V3(0, .06, 0), V3(0, H*.6, 0), V3(0, H*.98, 0)], [.075, .05, .03, .006], 7, '#7a5a40'); B.cone(o.y0 + .02, H*.97, o.w*.56, 9, '#' + new TH.Color(...lo.map(v => v*.6)).getHexString());
+  const T = LOWTREE > 1 ? Math.round(o.tiers*.6) : LOWTREE ? Math.round(o.tiers*.8) : o.tiers, wk = LOWTREE > 1 ? 1.5 : LOWTREE ? 1.2 : 1; for (let i = 0; i < T; i++) { const t = i/(T - 1), y = lerp(o.y0 + .1, H*.965, Math.pow(t, .84)), L = o.w*Math.pow(1 - t, .86) + .075, n = Math.max(4, Math.round(lerp(9, 4, t)/wk));
+    for (let k = 0; k < n; k++) { const a = (k + (i % 2)*.5)/n*Math.PI*2 + (R() - .5)*.3, len = L*(.88 + R()*.24), dr = o.droop*(.8 + R()*.5)*(1 - t*.45), dir = V3(Math.cos(a), 0, Math.sin(a)), ro = (R() - .5)*.9, sd = V3(-Math.sin(a)*Math.cos(ro), Math.sin(ro), Math.cos(a)*Math.cos(ro)), p0 = V3(0, y + len*.12, 0), p1 = dir.clone().multiplyScalar(len*.55).add(V3(0, y - len*dr*.35, 0)), p2 = dir.clone().multiplyScalar(len).add(V3(0, y - len*dr*.82, 0)), w = (len*.5 + .03)*wk, sh = .9 + R()*.2;
+      B.strip([p0, p1, p2], [w, w, w], sd, LEAFC.bough, () => V3(dir.x*.75, .62, dir.z*.75).normalize(), u => mixC(mixC(lo, md, u), hi, Math.max(0, u - .45)*1.5*(.5 + t*.5)).map(v => v*sh*(.72 + .28*u))); } }
+  B.strip([V3(0, H*.86, 0), V3(0, H*1.07, 0)], [.045, .045], V3(1, 0, 0), LEAFC.bough, () => V3(0, 1, 0), () => md); B.strip([V3(0, H*.86, 0), V3(0, H*1.07, 0)], [.045, .045], V3(0, 0, 1), LEAFC.bough, () => V3(0, 1, 0), () => md);
+  return B;
+}
+const TREE_DEF = {
+  round: s => crownTree(s, { cy:.86, th:.5, r:.36, ry:.3, nc:6, pr:.225, n:20, size:.27, cell:LEAFC.broad, pal:['#2f6b2c', '#569f3c', '#93cf58'], top:true }),
+  autumn: s => crownTree(s, { cy:.86, th:.5, r:.35, ry:.3, nc:6, pr:.22, n:20, size:.265, cell:LEAFC.broad, pal:['#a8542a', '#e09a34', '#f8d264'], top:true }),
+  maple: s => crownTree(s, { cy:.88, th:.48, r:.35, ry:.33, nc:6, pr:.225, n:20, size:.27, cell:LEAFC.maple, pal:['#9c2c22', '#dc4a2a', '#f7963e'], top:true }),
+  blossom: s => crownTree(s, { cy:.78, th:.4, r:.37, ry:.24, nc:6, pr:.205, n:20, size:.235, cell:LEAFC.blossom, bark:'#6f5044', pal:['#c96a98', '#f3a6c8', '#ffe2ee'] }),
+  birch: s => crownTree(s, { cy:1.0, th:.66, r:.25, ry:.4, nc:6, pr:.175, n:17, size:.215, w:.036, noroot:true, cell:LEAFC.small, bark:'#f4f1ea', bcell:LEAFC.birch, pal:['#4f8632', '#80b844', '#b2d868'], top:true }),
+  jungle: s => { const B = crownTree(s, { cy:1.12, th:.8, r:.46, ry:.26, nc:7, pr:.25, n:20, size:.2356, w:.062, cell:LEAFC.broad, bark:'#7d6650', pal:['#145226', '#26883c', '#5fc05a'] }), R = B.R;
+    for (let i = 0; i < 7; i++) { const a = i*.9 + R(), r = .2 + R()*.26, l = .25 + R()*.35, y = .98 - R()*.1, sd = V3(-Math.sin(a), 0, Math.cos(a)), p = V3(Math.cos(a)*r, y, Math.sin(a)*r), c = hexC('#2f8a3c'); B.strip([p, p.clone().add(V3(0, -l, 0))], [.07, .06], sd, LEAFC.strand, () => V3(Math.cos(a), .3, Math.sin(a)).normalize(), t => c.map(v => v*(.7 + t*.4))); } return B; },
+  pine: s => coniferTree(s, { h:1.5, w:.42, y0:.2, tiers:10, droop:.62, pal:['#1b4a30', '#2f7a46', '#7ab860'] }),
+  fir: s => coniferTree(s, { h:1.62, w:.32, y0:.12, tiers:12, droop:.78, pal:['#163f33', '#2b6b52', '#7fb596'] }),
+  willow: s => { const B = TreeB(s), R = B.R, cc = V3(0, .8, 0), po = { cell:LEAFC.small, size:.26, n:14, pal:['#557f2e', '#7fae40', '#aed163'], cc, cr:[.46, .34] }, lo = hexC('#5f8a34'), hi = hexC('#98c356');
+    B.tube([V3(0, -.05, 0), V3(.01, .06, 0), V3(-.03, .3, .02), V3(.02, .56, 0), V3(0, .8, 0)], [.12, .08, .062, .05, .02], 8, '#7d6048'); for (let i = 0; i < 5; i++) { const a = i*1.257 + R()*.4, c = V3(Math.cos(a)*.22, .8 + (i % 2)*.08, Math.sin(a)*.22); B.tube([V3(0, .5, 0), c], [.032, .01], 5, '#7d6048'); B.puff(c, .19, .72, po); } B.puff(V3(0, .98, 0), .21, .7, po);
+    const SN = LOWTREE > 1 ? 14 : LOWTREE ? 22 : 34, sw = 34/SN; for (let i = 0; i < SN; i++) { const a = i*2.39996, ou = i % 3, r = [.42, .33, .22][ou]*(.94 + R()*.12), l = [.62, .56, .46][ou]*(.8 + R()*.35), y = [.84, .94, .98][ou], sd = V3(-Math.sin(a), 0, Math.cos(a)), d = V3(Math.cos(a), 0, Math.sin(a)), sh = [1, .86, .72][ou]*(.94 + R()*.12);
+      B.strip([d.clone().multiplyScalar(r*.72).add(V3(0, y + .03, 0)), d.clone().multiplyScalar(r).add(V3(0, y - l*.4, 0)), d.clone().multiplyScalar(r*1.04).add(V3(0, y - l, 0))], [.11*sw, .115*sw, .1*sw], sd, LEAFC.strand, t => V3(d.x, .7 - t*.6, d.z).normalize(), t => mixC(hi, lo, t*.8).map(v => v*sh)); } return B; },
+  cypress: s => { const B = TreeB(s), R = B.R, f = s % 2 ? 1 : .8, cc = V3(.14*f, .8, 0), po = { cell:LEAFC.needle, size:.25, n:13, pal:['#1c4a30', '#3a7a42', '#86b45c'], cc, cr:[.52, .3] }, bk = '#8b7763';   // Monterey style: gnarled and swept flat by the wind
+    B.tube([V3(0, -.05, 0), V3(0, .05, 0), V3(.07*f, .24, .02), V3(.03, .44, -.03), V3(.14*f, .64, 0)], [.13, .08, .062, .05, .034], 8, bk);
+    for (const [x, y, z, r, q] of [[.42, .8, .04, .2, .5], [.18, .92, -.1, .23, .5], [-.12, .86, .1, .2, .5], [.3, .7, -.26, .17, .5], [.12, .74, .28, .18, .5], [-.26, .68, -.08, .15, .5], [.56, .7, -.06, .13, .5]]) { const c = V3(x*f, y + (R() - .5)*.05, z); B.tube([V3(.05*f, .42 + R()*.16, 0), c.clone().lerp(V3(.1, .5, 0), .5), c], [.032, .022, .008], 5, bk); B.puff(c, r, q, po); } return B; },
+  palm: s => { const B = TreeB(s), R = B.R, ln = .22 + R()*.14, H = 1.08 + R()*.12, pts = [], rad = []; for (let i = 0; i <= 9; i++) { const t = i/9; pts.push(V3(ln*t*t, -.04 + (H + .04)*t, 0)); rad.push((.062 - .028*t)*(i === 0 ? 1.35 : 1)*(i % 2 ? 1.1 : .94)); } B.tube(pts, rad, 8, '#a98c68'); const top = pts[9], lo = hexC('#1f6b34'), hi = hexC('#7cc452'), ye = hexC('#c0a94c');
+    B.ball(top.clone().add(V3(0, .0, 0)), V3(.05, .07, .05), '#6e7a34', 0); for (let i = 0; i < 3; i++) { const a = i*2.1; B.ball(top.clone().add(V3(Math.cos(a)*.05, -.05, Math.sin(a)*.05)), V3(.032, .036, .032), i % 2 ? '#6b4a2f' : '#8a6238', 0); }
+    const FN = LOWTREE > 1 ? 8 : 13; for (let k = 0; k < FN; k++) { const old = k > 10, a = k*2.39996 + R()*.2, ri = old ? -.35 : [.85, .5, .2][k % 3], L = (old ? .42 : .62)*(.92 + R()*.16), d = V3(Math.cos(a), 0, Math.sin(a)), sd = V3(-d.z, 0, d.x), p = [], w = []; for (let i = 0; i <= (LOWTREE ? 2 : 4); i++) { const t = i/(LOWTREE ? 2 : 4); p.push(top.clone().add(V3(d.x*L*t*(1 - .12*t), L*(ri*t - (ri*.6 + .62)*t*t) + .03, d.z*L*t*(1 - .12*t)))); w.push(.135); }
+      B.strip(p, w, sd, LEAFC.frond, t => V3(d.x*.5, 1 - t*.35, d.z*.5).normalize(), t => (old ? mixC(ye, lo, .35) : mixC(lo, hi, .25 + t*.5 + (k % 3 ? 0 : .15))).map(v => v*(.82 + R()*.1)), .42); } return B; },
+  longleaf: s => { const B = TreeB(s), R = B.R, H = 1.32, bk = '#9a7050', cc = V3(.05, 1.3, 0), po = { cell:LEAFC.needle, size:.25, n:9, pal:['#28592f', '#4a8c42', '#9cc866'], cc, cr:[.36, .3], core:false }; B.tube([V3(0, -.05, 0), V3(0, .05, 0), V3(.02, .5, 0), V3(.05, 1, .01), V3(.05, H, 0)], [.085, .056, .046, .034, .014], 8, bk);
+    for (let i = 0; i < 9; i++) { const a = i*2.4 + R()*.5, t = i/8, r = lerp(.3, .05, t*t), c = V3(.05 + Math.cos(a)*r, lerp(1.0, 1.47, t) + R()*.05, Math.sin(a)*r); B.tube([V3(.05, c.y - .12, 0), c], [.018, .008], 4, bk); B.puff(c, .115, .8, po); } return B; },
+  swamp: s => { const B = TreeB(s), R = B.R, bk = '#8b7763', cc = V3(0, .98, 0), po = { cell:LEAFC.small, size:.24, n:14, pal:['#3f5c2a', '#6b8c40', '#a6bd6a'], cc, cr:[.44, .28] }; B.tube([V3(0, -.05, 0), V3(0, .04, 0), V3(0, .2, 0), V3(.02, .55, 0), V3(0, 1.02, 0)], [.2, .15, .075, .055, .02], 10, bk, LEAFC.bark, .22);
+    for (let i = 0; i < 8; i++) { const a = i*2.4 + R()*.3, t = i/7, r = lerp(.32, .06, t), c = V3(Math.cos(a)*r, lerp(.8, 1.2, t), Math.sin(a)*r); B.tube([V3(0, c.y - .1, 0), c], [.022, .009], 5, bk); B.puff(c, .16, .5, po); }
+    for (let i = 0; i < 13; i++) { const a = i*2.39996, r = .16 + R()*.24, l = .2 + R()*.3, y = .84 + R()*.12, d = V3(Math.cos(a), 0, Math.sin(a)), sd = V3(-d.z, 0, d.x), p = d.clone().multiplyScalar(r).add(V3(0, y, 0)), c = hexC(i % 2 ? '#b2b8a0' : '#98a088'); B.strip([p, p.clone().add(V3(0, -l, 0))], [.06, .05], sd, LEAFC.moss, () => V3(d.x, .4, d.z).normalize(), t => c.map(v => v*(.75 + t*.35))); } return B; },
+  cactus: s => { const B = TreeB(s), R = B.R, g = s % 2 ? '#5f9c58' : '#6aa35c', k = LEAFC.solid, H = .78 + R()*.2, w = .088; const col = (pts, r) => B.tube([...pts, pts[pts.length - 1].clone().add(V3(0, r*.62, 0)), pts[pts.length - 1].clone().add(V3(0, r*.92, 0))], [...pts.map(() => r), r*.72, r*.06], 16, g, k, .24);
+    col([V3(0, -.05, 0), V3(0, .3, 0), V3(0, H, 0)], w); const arm = (sd, y, h) => { col([V3(sd*.04, y, 0), V3(sd*.15, y + .005, 0), V3(sd*.2, y + .05, 0), V3(sd*.215, y + .12, 0), V3(sd*.215, y + h, 0)], .054); for (let i = 0; i < 3; i++) B.ball(V3(sd*.215 + Math.cos(i*2.1)*.026, y + h + .055, Math.sin(i*2.1)*.026), V3(.017, .015, .017), i % 2 ? '#fff6e0' : '#f59ab8', 0); };
+    arm(1, .34, .3); if (s % 2) arm(-1, .24, .36); for (let i = 0; i < 5; i++) B.ball(V3(Math.cos(i*1.26)*.046, H + .07, Math.sin(i*1.26)*.046), V3(.021, .018, .021), i % 2 ? '#fff6e0' : '#f59ab8', 0); return B; },
+  bush: s => { const B = TreeB(s), po = { cell:LEAFC.small, size:.17, n:13, pal:['#2f6b2c', '#4f9f3a', '#8ccc55'], cc:V3(0, .06, 0), cr:[.19, .13] }; B.puff(V3(0, .07, 0), .13, .72, po); B.puff(V3(.075, .09, .035), .085, .8, po); return B; },
+  daisyb: s => { const B = TreeB(s), po = { cell:LEAFC.small, size:.13, n:11, pal:['#2f6b2c', '#4f9f3a', '#7fc04e'], cc:V3(0, .05, 0), cr:[.17, .12] }; B.puff(V3(0, .06, 0), .125, .7, po); return B; },
+  lavb: s => { const B = TreeB(s), po = { cell:LEAFC.needle, size:.15, n:9, pal:['#5d7a62', '#86a288', '#aec4ac'], cc:V3(0, .05, 0), cr:[.14, .12] }; B.puff(V3(0, .06, 0), .1, .8, po); return B; },
+  shrub: s => { const B = TreeB(s), po = { cell:LEAFC.small, size:.19, n:13, pal:['#28602a', '#46953a', '#86c855'], cc:V3(0, .08, 0), cr:[.24, .19] }; for (const [x, y, z, r] of [[0, .11, 0, .16], [.11, .08, .06, .11], [-.08, .13, -.05, .11], [-.09, .06, .1, .1]]) B.puff(V3(x, y, z), r, .82, po); return B; }
+};
+const TREE_VAR = { autumn:['#ffffff', '#fff0d8', '#ffdcb8', '#fffbe0'], maple:['#ffffff', '#ffe6d0', '#fff0c8', '#f0d0d0'], blossom:['#ffffff', '#fff4f8', '#ffe8f2'] }, TREE_TINT = ['#ffffff', '#f4fbe8', '#e6f2dc', '#fffbe6', '#e9efe0'];
+const TREE_G = new Map(), CH_POOL = new Map(), TREE_CH = 14;
+const treeGeo = (st, v, lo) => { const k = st + v + (lo ? 'L' + (+lo) : ''); if (!TREE_G.has(k)) { LOWTREE = +lo || 0; const g = TREE_DEF[st](st.length*97 + v*2 + (v ? 11 : 4)).done(); LOWTREE = 0; SHARED_GEO.add(g); TREE_G.set(k, g); } return TREE_G.get(k); };
+// Plant a list of trees: two shapes per kind, split into patches so patches behind the camera cost nothing.
+function plantTrees(st, list, grp){
+  if (!list.length) return; const by = new Map(), tint = TREE_VAR[st] || TREE_TINT;
+  for (const o of list) { const cz = grp ? 26 : TREE_CH, a = Math.floor((o.x + 208)/cz), b = Math.floor((o.y + 208)/cz), k = ((a*3 + b*5 + st.length) & 1) + '|' + a + '|' + b; if (!by.has(k)) by.set(k, []); by.get(k).push(o); }
+  const ring = !!grp && grp === ringGroup, pool = (k, base) => { let g = CH_POOL.get(k); if (!g) { g = new TH.BufferGeometry(); for (const n in base.attributes) g.setAttribute(n, base.attributes[n]); g.setIndex(base.index); g.boundingSphere = new TH.Sphere(); SHARED_GEO.add(g); CH_POOL.set(k, g); } return g; };
+  for (const [k, L] of by) { const v = +k[0], pk = (grp ? 'r' : 'c') + st + k, small = ['bush', 'shrub', 'daisyb', 'lavb'].includes(st), lo = pool(pk + 'L', treeGeo(st, v, ring ? 2 : 1)), hi = ring || small ? lo : pool(pk, treeGeo(st, v));
+    const m = new TH.InstancedMesh(small && !ring ? pool(pk, treeGeo(st, v)) : hi, treeMat(), L.length), bx = new TH.Box3(), px = [], cx = L.reduce((a, o) => a + W2(o.x), 0)/L.length, cz = L.reduce((a, o) => a + Z2(o.y), 0)/L.length; m.customDepthMaterial = TREE_DEPTH;
+    m.position.set(cx, 0, cz);   // each patch sits at its own middle, so near patches draw first and hide the ones behind
+    L.forEach((o, i) => { const y = o.gy ?? heightAt(o.x, o.y), sw = .94 + hash(o.x*7, o.y*3)*.14; _M.compose(_v.set(W2(o.x) - cx, y + (o.dy || 0), Z2(o.y) - cz), _q.setFromEuler(_e.set(0, o.r, 0)), _s.set(o.s*sw, o.s*(1.02 + hash(o.y*9, o.x)*.16), o.s*sw)); m.setMatrixAt(i, _M); m.setColorAt(i, _c.set(tint[Math.floor(o.h*tint.length*.999)])); bx.expandByPoint(_v); });
+    bx.expandByScalar(2.4); bx.getBoundingSphere(lo.boundingSphere); m.geometry.boundingSphere.copy(lo.boundingSphere); m.castShadow = !ring; m.receiveShadow = false; if (!ring && !small) { m.userData.hi = hi; m.userData.lo = lo; m.userData.rad = lo.boundingSphere.radius; } (grp || propGroup).add(m); }
+}
+// far patches use the lighter shapes: past about 20 tiles in Play mode, or when zoomed out while building
+function stepTrees(){
+  const play = S.mode === 'play' && !P.overview, far = !play && view.dist > view.fitDist/7;
+  for (const m of propGroup.children) { const u = m.userData; if (!u.lo) continue; const lo = play ? Math.hypot(m.position.x - camera.position.x, m.position.z - camera.position.z) - u.rad*.6 > 14 : far, g = lo ? u.lo : u.hi; if (m.geometry !== g) m.geometry = g; }
+}
 function instanced(list, part, grp, sway){
   if (!list.length) return;
   const mk = sway && part.g !== 'trunk' ? swayMat : mat;
@@ -2731,22 +2890,22 @@ function buildProps(){
     for (const sgn of [-1,1]) { const rail = new TH.Mesh(GEO.box, mat('#7a5534')); rail.scale.set(along ? 1.02 : .04, .12, along ? .04 : 1.02); rail.position.set(wx + (along ? 0 : sgn*.3), .07, wz + (along ? sgn*.3 : 0)); rail.castShadow = true; propGroup.add(rail); }
   }
   eachTile(T.ROCK, (x,y) => { const n = hash(x*9,y*2) < .5 ? 2 : 1; for (let k=0; k<n; k++) rocks.push({ x: x + .25 + hash(x+k*3,y*7)*.5, y: y + .25 + hash(x*7,y+k*3)*.5, s: .8 + hash(x,y+k)*.7, r: hash(x+k,y*3)*6.28, h: hash(x*5+k,y) }); });
-  for (const st in byStyle) for (const part of STYLE[st]) instanced(byStyle[st], part, undefined, true);
+  for (const st in byStyle) plantTrees(st, byStyle[st]);   // v160
   LEAF_SRC = [...(byStyle.autumn || []).map(o => ({ ...o, k:0 })), ...(byStyle.maple || []).map(o => ({ ...o, k:1 })), ...(byStyle.blossom || []).map(o => ({ ...o, k:2 }))];   // v141
   leafSources(); buildLeaves();
-  for (const part of STYLE.bush) instanced(bushes, part, undefined, true);
+  plantTrees('bush', bushes);
   instanced(blooms, { g:'ico0', p:[0,0,0], s:[1,1,1] });   // tiny blooms: 20 triangles each is plenty
   instanced(tStem, { g:'cyl', c:'#5a9a3a', p:[0,.108,0], s:[.0075,.216,.0075] }, undefined, true); instanced(tStem, { g:'blade', c:'#5a9a3a', p:[.025,.07,0], s:[.03,.14,.016], r:[0,0,-.35] }, undefined, true);
   instanced(tCup, { g:'tulip', p:[0,.21,0], s:[1,1,1] }, undefined, true);
-  instanced(dMound, { g:'mound', cols:['#4f9a3a','#58a640'], p:[0,.07,0], s:[.15,.1,.15] }, undefined, true);
-  instanced(dDisc, { g:'cylS', c:'#fbfbf6', p:[0,0,0], s:[.042,.008,.042] });   // not #ffffff: that material is shared with per-instance-colored meshes
-  instanced(dEye, { g:'sphere', c:'#f2bd44', p:[0,.002,0], s:[.016,.01,.016] });
-  instanced(lBush, { g:'mound', cols:['#8aa08a','#94a894'], p:[0,.07,0], s:[.11,.09,.11] }, undefined, true); instanced(lSpike, { g:'cone', p:[0,.04,0], s:[.02,.15,.02] }, undefined, true);
+  plantTrees('daisyb', dMound);
+  instanced(dDisc, { g:'cyl', c:'#fbfbf6', p:[0,0,0], s:[.042,.008,.042] });   // not #ffffff: that material is shared with per-instance-colored meshes
+  instanced(dEye, { g:'ico0', c:'#f2bd44', p:[0,.002,0], s:[.016,.01,.016] });
+  plantTrees('lavb', lBush); instanced(lSpike, { g:'cone', p:[0,.04,0], s:[.02,.15,.02] }, undefined, true);
   for (const part of STYLE[LEVELS[S.level].lava ? 'lavarock' : 'rock']) instanced(rocks, part);
   // shrubs: rounded bushes on mulch
   const shrubs = [];   // v140: clumpy shrubs that sway a little
   eachTile(T.SHRUB, (x,y) => { for (let k=0; k<3; k++) shrubs.push({ x: x + .2 + hash(x+k*9, y*2)*.6, y: y + .2 + hash(x*2, y+k*5)*.6, s: .7 + hash(x+k, y*3)*.55, r: hash(x, y+k)*6.28, h: hash(x*3+k, y*7) }); });
-  for (const part of STYLE.shrub) instanced(shrubs, part, undefined, true);
+  plantTrees('shrub', shrubs);
   // v116: shaggy grass tufts along the edges of fairways, greens and tees only show when the turf is slipping.
   // A well-kept course (turf 85+) has clean edges; the worse the turf, the more (and browner) the tufts.
   { const tufts = [], cut = t => t === T.FAIR || t === T.GREEN || t === T.TEE, nT = tuftCount();
@@ -2863,7 +3022,7 @@ function buildRing(){
     for (let k = 0; k < (h1 < dens*.45 ? 2 : 1); k++) { const st = pickStyle(mix, hash(x*3+k+91, y*5+17));
       (lists[st] = lists[st] || []).push({ x: x + .2 + hash(x+k*7+3, y)*.6, y: y + .2 + hash(x, y+k*11+5)*.6, gy: -.02, s: .95 + hash(x+k, y+k+9)*.5, r: hash(x*2+k, y)*6.28, h: hash(x+k*3, y*7+2) }); }
   }
-  for (const st in lists) for (const part of STYLE[st]) instanced(lists[st], part, ringGroup, true);
+  for (const st in lists) plantTrees(st, lists[st], ringGroup);
   ringBackdrop(LV, L, R, Tp, B);
 }
 // v120: far scenery for the new settings: mountains, a volcano, a city skyline
@@ -3731,7 +3890,7 @@ function draw(now){
   stepFly(now);
   if (Math.abs(view.yawT - view.yaw) > .001) view.yaw += (view.yawT - view.yaw)*.18;
   playCamStep(); updateCamera(); stepPlayLook(); stepBuildShadow();
-  stepGrass(); stepBits(); OUTLINE_MAT.visible = S.mode === 'play' || view.dist < view.fitDist/5; OUTLINE_U.uW.value = 1.6/(Math.max(200, SH)*.5)/(1/Math.tan(camera.fov*Math.PI/360)); /* v157 */
+  stepGrass(); stepBits(); stepTrees(); OUTLINE_MAT.visible = S.mode === 'play' || view.dist < view.fitDist/5; OUTLINE_U.uW.value = 1.6/(Math.max(200, SH)*.5)/(1/Math.tan(camera.fov*Math.PI/360)); /* v157 */
   syncHoles(now); syncGolfers();
   water.material.opacity = .9 + Math.sin(now/900)*.025;
   for (const sp of spinners) sp.rotation.x = now/1000*(.6 + (S.weather ? S.weather.mph : 6)/12);
