@@ -3044,6 +3044,12 @@ function buildGolferGroup(l, det, logos, cc){
   return { root, body, head, legs, shins, club, grip, eyes, hs, bw };
 }
 // Merge a built golfer into one vertex-colored mesh per moving part (body, each leg, club): a few draw calls instead of dozens.
+// v157: inverted-hull outline: the back faces pushed out along the normal by a fixed number of screen pixels
+const OUTLINE_U = { uW:{ value:.0005 } };
+const OUTLINE_MAT = new TH.ShaderMaterial({ side:TH.BackSide, uniforms:OUTLINE_U,
+  vertexShader:'uniform float uW; void main(){ vec4 mv = modelViewMatrix*vec4(position, 1.0); vec3 n = normalize(normalMatrix*normal); mv.xyz += n*uW*(-mv.z); gl_Position = projectionMatrix*mv; }',
+  fragmentShader:'void main(){ gl_FragColor = vec4(0.11, 0.15, 0.1, 1.0); }' });
+OUTLINE_MAT.visible = false;
 const GV2_MAT = charRim(new TH.MeshStandardMaterial({ vertexColors:true, roughness:.62 }));   // v148; v156 rim light
 function mergeTagged(meshes, refInv){
   let n = 0; const items = [];
@@ -3053,8 +3059,15 @@ function mergeTagged(meshes, refInv){
   const out = new TH.BufferGeometry(); out.setAttribute('position', new TH.BufferAttribute(pos, 3)); out.setAttribute('normal', new TH.BufferAttribute(nor, 3)); out.setAttribute('color', new TH.BufferAttribute(col, 3)); out.computeBoundingSphere(); return out;
 }
 const GV2_SCALE = .27;
+// v157: on the course people are seen small and from above, so they get a slightly bigger head and thicker arms and legs
+function chunky(B){
+  B.head.scale.multiplyScalar(1.1);
+  B.root.traverse(m => { if (!m.isMesh) return; const p = m.userData.part || '', g = m.geometry && m.geometry.type;
+    const limb = p === 'arms' || p === 'grip' || p.startsWith('leg') || p.startsWith('shin'); if (!limb) return;
+    if (g === 'CylinderGeometry') { m.scale.x *= 1.28; m.scale.z *= 1.28; } else if (g === 'SphereGeometry') m.scale.multiplyScalar(1.16); });
+}
 function makeCourseGolfer(l, split){
-  const B = buildGolferGroup(l, .6, false); B.root.updateMatrixWorld(true);   // v132: smoother course golfers
+  const B = buildGolferGroup(l, .6, false); chunky(B); B.root.updateMatrixWorld(true);   // v132: smoother course golfers
   const pick = (tag, ref) => { const list = []; ref.traverse(o => { if (o.isMesh && o.userData.part === tag) list.push(o); }); return list; };
   const all = []; B.root.traverse(o => { if (o.isMesh) all.push(o); });
   const out = { body:null, legs:[], club:null };
@@ -3091,7 +3104,7 @@ function cartGeo(){
 // v148: one jointed body (hips, knees, arms, club) used by golfers and the grounds crew
 function makeRig(look){
   const C = makeCourseGolfer(look, true), walker = new TH.Group(), sc = .2;
-  const mesh = geo => { const m = new TH.Mesh(geo, GV2_MAT); m.castShadow = true; return m; };
+  const mesh = geo => { const m = new TH.Mesh(geo, GV2_MAT); m.castShadow = true; const o = new TH.Mesh(geo, OUTLINE_MAT); o.castShadow = false; m.add(o); return m; };   // v157: outline
   const inner = new TH.Group(); inner.scale.setScalar(sc); walker.add(inner);
   const upper = new TH.Group(); inner.add(upper); upper.add(mesh(C.bodyGeo)); const arms = mesh(C.armsGeo); upper.add(arms);
   const shins = [], [legL, legR] = C.legGeo.map((g, i) => { const pv = new TH.Group(); pv.position.copy(C.legPos[i]); pv.add(mesh(g)); inner.add(pv);
@@ -3419,13 +3432,15 @@ function updateCamera(){
     if (camera.fov !== 52 || camera.near !== nr) { camera.fov = 52; camera.near = nr; camera.far = 320; camera.updateProjectionMatrix(); }
     camera.position.copy(camPos); camera.lookAt(camLook); camera.updateMatrixWorld(); return;
   }
-  if (camera.fov !== 14 || camera.near !== 2) { camera.fov = 14; camera.near = 2; camera.far = 1200; camera.updateProjectionMatrix(); }
-  const cp = Math.cos(view.pitch);
-  camera.position.set(view.tx + Math.sin(view.yaw)*cp*view.dist, Math.sin(view.pitch)*view.dist, view.tz + Math.cos(view.yaw)*cp*view.dist);
-  camera.lookAt(view.tx, 0, view.tz); camera.updateMatrixWorld();
+  const nearV = Math.round(clamp(view.dist*.25, .2, 2)*20)/20;   // v157: a short near plane for the new close zoom
+  if (camera.fov !== 14 || camera.near !== nearV) { camera.fov = 14; camera.near = nearV; camera.far = 1200; camera.updateProjectionMatrix(); }
+  const ck = clamp((view.fitDist/10 - view.dist)/(view.fitDist/10 - view.fitDist/30), 0, 1), ce = ck*ck*(3 - 2*ck);   // 0 far away, 1 at the closest zoom
+  const pe = view.pitch - .3*ce, cp = Math.cos(pe), ly = ce > 0 ? heightAt(view.tx + COLS/2, view.tz + ROWS/2)*ce : 0;   // tilt down toward the players, aim at the real ground height
+  camera.position.set(view.tx + Math.sin(view.yaw)*cp*view.dist, Math.sin(pe)*view.dist + ly, view.tz + Math.cos(view.yaw)*cp*view.dist);
+  camera.lookAt(view.tx, ly, view.tz); camera.updateMatrixWorld();
 }
 function groundAt(px, py){ ndc.set(px/SW*2 - 1, -(py/SH)*2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(plane, hitV) ? hitV.clone() : null; }
-function clampCam(){ view.dist = clamp(view.dist, view.fitDist/14, view.fitDist*1.15); view.tx = clamp(view.tx, -COLS/2, COLS/2); view.tz = clamp(view.tz, -ROWS/2, ROWS/2); }
+function clampCam(){ view.dist = clamp(view.dist, view.fitDist/30, view.fitDist*1.15); /* v157: about twice as close as before */ view.tx = clamp(view.tx, -COLS/2, COLS/2); view.tz = clamp(view.tz, -ROWS/2, ROWS/2); }
 function toWorld(px, py){ updateCamera(); const p = groundAt(px, py); return p ? { x:p.x + COLS/2, y:p.z + ROWS/2 } : { x:-99, y:-99 }; }
 const _pv = new TH.Vector3();
 function proj(x, y, h){ _pv.set(W2(x), h, Z2(y)).project(camera); return { x:(_pv.x+1)/2*SW, y:(1-_pv.y)/2*SH }; }
@@ -3553,7 +3568,9 @@ function draw(now){
   if (terrainDirty) { rebuildTerrain(); terrainDirty = false; }
   stepFly(now);
   if (Math.abs(view.yawT - view.yaw) > .001) view.yaw += (view.yawT - view.yaw)*.18;
-  playCamStep(); updateCamera(); stepPlayLook(); stepBuildShadow(); syncHoles(now); syncGolfers();
+  playCamStep(); updateCamera(); stepPlayLook(); stepBuildShadow();
+  OUTLINE_MAT.visible = S.mode === 'play' || view.dist < view.fitDist/5; OUTLINE_U.uW.value = 1.6/(Math.max(200, SH)*.5)/(1/Math.tan(camera.fov*Math.PI/360)); /* v157 */
+  syncHoles(now); syncGolfers();
   water.material.opacity = .9 + Math.sin(now/900)*.025;
   for (const sp of spinners) sp.rotation.x = now/1000*(.6 + (S.weather ? S.weather.mph : 6)/12);
   const dusk = S.mode === 'build' ? clamp((S.dayT/DAY - .75)/.25, 0, 1)*.45 : 0, tod = dayLight();
