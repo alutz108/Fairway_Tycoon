@@ -2856,9 +2856,18 @@ function emblemTex(e){
   const tex = new TH.CanvasTexture(c); EMB.set(k, tex); return tex;
 }
 // Builds the golfer as a group of meshes (part tags: body, legL, legR, club). det < 1 uses fewer polygons for the course.
+// v156: people get a soft light lift in their shadows and a warm rim of light round the edge, so they read like
+// finished characters (not plastic toys) both up close in the Golfer Creator and small on the course.
+function charRim(m){
+  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
+    `{ float rimF = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+       outgoingLight += diffuseColor.rgb*0.16 + vec3(1.0, 0.95, 0.86)*pow(rimF, 2.4)*0.34; }
+     gl_FragColor = vec4( outgoingLight, diffuseColor.a );`); };
+  m.customProgramCacheKey = () => 'charRim'; return m;
+}
 function buildGolferGroup(l, det, logos, cc){
   const V = (x, y, z) => new TH.Vector3(x, y, z), Z = V(0, 0, 1), conv = cc || (h => new TH.Color(h));
-  const M = c => new TH.MeshStandardMaterial({ color:conv(c), roughness:.66 });   // v148: A2 look, smooth soft shading
+  const MC = {}, M = c => MC[c] || (MC[c] = charRim(new TH.MeshStandardMaterial({ color:conv(c), roughness:.62 })));   // v148 A2 look; v156 rim light, one material per colour
   const seg = n => Math.max(5, Math.round(n*det));
   const SPH = (r, a, b, ...rest) => new TH.SphereGeometry(r, seg(a || 24), seg(b || 18), ...rest), CYL = (a, b, h, n, ...rest) => new TH.CylinderGeometry(a, b, h, seg(n || 20), 1, ...rest);
   const root = new TH.Group(), body = new TH.Group(); root.add(body);
@@ -2891,9 +2900,10 @@ function buildGolferGroup(l, det, logos, cc){
   }
   if (l.pants === 'joggers') { add(body, CYL(.226, .222, .07, 28), l.pantsH, [0, .99, 0], [1, 1, .81]); for (const s of [-1, 1]) { add(body, CYL(.007, .007, .09, 6), '#f4f4ef', [s*.03, .93, .18]); add(body, SPH(.012, 8, 6), '#f4f4ef', [s*.03, .885, .18]); } }   // v152: jogger waistband and drawcord
   if (l.pants === 'skirt') add(body, CYL(.2, .29, .34, 24), l.pantsH, [0, .84, 0], [1, 1, .86]);
-  const torso = new TH.Mesh(new TH.LatheGeometry([[0,0],[.21,0],[.215,.1],[.205,.24],[.235,.44],[.245,.56],[.2,.64],[.1,.7],[0,.71]].map(([x, y]) => new TH.Vector2(x, y)), seg(28)), M(l.shirtH));
+  const torso = new TH.Mesh(new TH.LatheGeometry([[0,0],[.208,0],[.216,.08],[.2,.22],[.218,.36],[.246,.5],[.258,.58],[.22,.655],[.12,.7],[0,.71]].map(([x, y]) => new TH.Vector2(x, y)), seg(28)), M(l.shirtH));
   torso.position.y = .95; torso.scale.set(1, 1, .8); torso.castShadow = true; torso.userData.part = 'body'; body.add(torso);
   add(body, CYL(.214, .214, .055, 28), '#2a2a2a', [0, .99, 0], [1, 1, .8]); add(body, new TH.BoxGeometry(.06, .045, .02), '#d8c36a', [0, .99, .172]);
+  add(body, CYL(.074, .086, .17, 16), skin, [0, 1.72, 0]);   // v156: a neck
   if (l.work) for (const y of [1.15, 1.31]) add(body, CYL(.247, .245, .032, 28), '#e8eef0', [0, y, 0], [1, 1, .84]);   // v148: crew hi-vis stripes
   if (l.shirt === 'stripe') for (let i=0;i<4;i++) add(body, CYL(.236, .224, .045, 28), l.shirt2H, [0, 1.1 + i*.11, 0], [1, 1, .81]);
   if (l.shirt === 'vest') { add(body, new TH.LatheGeometry([[.216,0],[.208,.14],[.238,.34],[.24,.42],[0,.42]].map(([x, y]) => new TH.Vector2(x, y)), seg(28)), l.shirt2H, [0, 1.03, 0], [1, 1, .82]); add(body, new TH.ConeGeometry(.08, .15, 3), l.shirtH, [0, 1.38, .18], [1, 1, .25], [Math.PI, 0, 0]); }
@@ -2919,9 +2929,10 @@ function buildGolferGroup(l, det, logos, cc){
     add(body, SPH(.032, 8, 6), l.shirt2H, [x, y, z], [1, 1, .35]);
   if (l.logoShirt && l.shirt !== 'champ' && l.shirt !== 'hoodie') decal(body, .105, V(.095, 1.47, l.shirt === 'vest' ? .2 : .193));
   for (const s of [-1, 1]) {
-    const sh = V(s*.27, 1.56, 0), el = V(s*.33, 1.25, .03), wr = V(s*.35, .97, .05), se = V(s*.305, 1.38, .015), arm = longSl ? l.shirtH : skin;
+    const sh = V(s*.27, 1.56, 0), el = V(s*.335, 1.26, -.01), wr = V(s*.315, .99, .1), se = V(s*.305, 1.38, .005), arm = longSl ? l.shirtH : skin;   // v156: relaxed arms
     add(body, SPH(.096), l.shirtH, sh.toArray(), null, null, 'arms'); limb(body, sh, se, .096, .09, l.shirtH, 'arms');
     limb(body, se, el, .071, .067, arm, 'arms'); limb(body, el, wr, .067, .058, arm, 'arms'); add(body, SPH(.068), arm, el.toArray(), null, null, 'arms');
+    if (!longSl) add(body, new TH.TorusGeometry(.088, .016, seg(8), seg(20)), l.shirtH, se.toArray(), [1, 1, 1], [Math.PI/2 + .06, 0, s*.15], 'arms');   // v156: sleeve hem
     add(body, SPH(.08), s < 0 ? white : skin, [wr.x, wr.y - .055, wr.z + .005], [1, 1.15, .9], null, 'arms'); add(body, SPH(.032), s < 0 ? white : skin, [wr.x - s*.05, wr.y - .035, wr.z + .04], [1, 1.4, 1], null, 'arms');
   }
   // the swing arms: both hands on the grip in front of the belt, pivoting at the chest
@@ -2956,17 +2967,24 @@ function buildGolferGroup(l, det, logos, cc){
   for (const s of [-1, 1]) feature(head, SPH(.055, 14, 10), skin, s*88, -4, -.01, [.55, 1, .7]);
   const eyes = [];
   const ey = l.eyes || 'dot', br = l.brow || 'avg';   // v148: eye and brow styles
+  const irisC = l.irisH || ['#5b3a22', '#5b3a22', '#3e6fa6', '#4c7a3c', '#7a5530', '#2f2a26'][[...String(l.hairH || '') + String(l.skinH || '')].reduce((a, c) => a + c.charCodeAt(0), 0) % 6];   // v156
   for (const s of [-1, 1]) {
     if (ey === 'happy') eyes.push(feature(head, new TH.TorusGeometry(.03, .01, seg(6), seg(12), Math.PI), dark, s*19, 1, .004));
-    else { eyes.push(feature(head, SPH(.034, 14, 10), dark, s*19, 3, -.006, ey === 'big' ? [1.2, 1.55, .5] : ey === 'sleepy' ? [1.1, .75, .45] : [1, 1.35, .45]));
-      if (ey === 'sleepy') feature(head, SPH(.04, 12, 8, 0, Math.PI*2, 0, Math.PI*.5), skin, s*19, 6, -.004, [1.05, .7, .5]);
-      if (det >= .8 || ey === 'big') feature(head, SPH(ey === 'big' ? .015 : .011, 8, 6), white, s*16, ey === 'big' ? 8 : 7, .012); }
-    if (br === 'arch') feature(head, new TH.TorusGeometry(.045, .011, seg(6), seg(12), Math.PI), l.hairH, s*19, 13, .002, [1, .7, 1]);
-    else feature(head, CYL(br === 'thick' ? .017 : br === 'thin' ? .007 : .011, br === 'thick' ? .017 : br === 'thin' ? .007 : .011, .085, 8), l.hairH, s*19, 15, .004, null, Math.PI/2 + s*(br === 'thick' ? .05 : .15));
+    else {   // v156: white, coloured iris, pupil, catch-light and a lash line
+      const bg = ey === 'big' ? 1.18 : 1, sl = ey === 'sleepy';
+      feature(head, SPH(.045, 18, 14), '#fbfaf5', s*17, -3, -.013, [bg*1.1, 1.3*bg*(sl ? .72 : 1), .5]);
+      eyes.push(feature(head, SPH(.03, 16, 12), irisC, s*16.6, -3.6, -.0015, [bg*1.1, 1.22*bg*(sl ? .78 : 1), .42]));
+      feature(head, SPH(.016, 12, 8), '#1d1714', s*16.6, -3.6, .0035, [bg*1.1, 1.18*bg*(sl ? .8 : 1), .4]);
+      if (det >= .55) feature(head, SPH(.0085, 8, 6), '#ffffff', s*15.2 + 1.2, -.2, .011);
+      feature(head, new TH.TorusGeometry(.045*bg, .0065, seg(6), seg(16), Math.PI), '#2a2220', s*17, sl ? -3.5 : -2, .003, [1.1, sl ? .5 : 1.02, 1]);
+      if (sl) feature(head, SPH(.048, 14, 8, 0, Math.PI*2, 0, Math.PI*.5), skin, s*17, -1.4, -.011, [bg*1.16, .84, .56]); }
+    if (br === 'arch') feature(head, new TH.TorusGeometry(.045, .011, seg(6), seg(12), Math.PI), l.hairH, s*19, 8, .002, [1, .7, 1]);
+    else feature(head, CYL(br === 'thick' ? .017 : br === 'thin' ? .007 : .011, br === 'thick' ? .017 : br === 'thin' ? .007 : .011, .085, 8), l.hairH, s*19, 10.5, .004, null, Math.PI/2 - s*(br === 'thick' ? .06 : .12));   // v156: friendly brows (outer ends down)
   }
-  feature(head, SPH(.036, 14, 10), skin, 0, -4, .01, [1, .85, .9]);
-  feature(head, new TH.TorusGeometry(.05, .012, seg(8), seg(18), Math.PI), '#9a3a2a', 0, -21, .002, null, Math.PI);
-  if (det >= .8) for (const s of [-1, 1]) feature(head, SPH(.035, 12, 8), '#f29a8a', s*34, -12, -.012, [1, .6, .35]);
+  feature(head, SPH(.036, 14, 10), skin, 0, -12, .01, [1, .85, .9]);   // v156: nose a little lower
+  feature(head, new TH.TorusGeometry(.046, .0095, seg(8), seg(18), Math.PI), '#7e2f26', 0, -25, .003, null, Math.PI);   // v156
+
+  if (det >= .8) for (const s of [-1, 1]) feature(head, SPH(.035, 12, 8), '#f29a8a', s*33, -17, -.012, [1, .6, .35]);
   if (l.face && l.face !== 'none') {
     if (l.face === 'stubble' || l.face === 'beard') { const mt = M(l.hairH); if (l.face === 'stubble') { mt.transparent = true; mt.opacity = .38; } const b = add(head, SPH(1, 28, 10, Math.PI/2 - 1.55, 3.1, Math.PI*.6, Math.PI*.3), mt, [0, 0, 0], [HR.x*1.03, HR.y*1.03, HR.z*1.04]); if (l.face === 'stubble') b.userData.part = 'decal'; }
     if (l.face === 'mustache' || l.face === 'beard' || l.face === 'goatee') for (const s of [-1, 1]) feature(head, SPH(.04, 12, 8), l.hairH, s*7, -13, .004, [1.25, .5, .5], s*.3);
@@ -2979,10 +2997,11 @@ function buildGolferGroup(l, det, logos, cc){
     if (!covered) {
       if (l.hair === 'curly') for (let i=0;i<16;i++) { const a = i/16*Math.PI*2; add(head, SPH(.085, 14, 10), l.hairH, [Math.cos(a)*.2, .17 + (i % 2)*.04, Math.sin(a)*.19 - .04]); }
       if (l.hair !== 'afro') add(head, SPH(1, 28, 16, 0, Math.PI*2, 0, Math.PI*.47), l.hairH, [0, .025, -.01], (l.hair === 'buzz' || l.hair === 'mohawk') ? [HR.x*1.018, HR.y*1.015, HR.z*1.02] : [HR.x*1.05, HR.y*1.04, HR.z*1.05]);
-      if (l.hair === 'afro') { add(head, SPH(1, 26, 16, 0, Math.PI*2, 0, Math.PI*.56), l.hairH, [0, .06, -.1], [HR.x*1.42, HR.y*1.32, HR.z*1.3]); add(head, SPH(1, 20, 12), l.hairH, [0, -.04, -.13], [.3, .24, .22]); }
+      if (l.hair === 'afro') { add(head, SPH(1, 26, 16, 0, Math.PI*2, 0, Math.PI*.5), l.hairH, [0, .08, -.15], [HR.x*1.36, HR.y*1.26, HR.z*1.2]); add(head, SPH(1, 20, 12), l.hairH, [0, -.04, -.13], [.3, .24, .22]); }
       if (l.hair === 'bun') { add(head, SPH(.1, 16, 12), l.hairH, [0, .27, -.12]); add(head, new TH.TorusGeometry(.07, .018, seg(6), seg(16)), l.hatH, [0, .22, -.1], null, [1.1, 0, 0]); }
       if (l.hair === 'mohawk') for (let i=0;i<7;i++) { const a = -.55 + i/6*1.9; add(head, new TH.ConeGeometry(.05, .16, seg(6)), l.hairH, [0, Math.cos(a)*HR.y + .04, Math.sin(a)*HR.z*1.02], null, [a, 0, 0]); }
       if (l.hair === 'swoop') add(head, SPH(1, 18, 12), l.hairH, [.05, .21, .14], [.21, .08, .13], [.3, .3, -.25]);
+      if (l.hair === 'short' || l.hair === 'curly') for (const [x, y, z, sx] of [[-.075, .2, .18, .11], [.04, .215, .19, .12], [.13, .19, .15, .08]]) add(head, SPH(1, 16, 12), l.hairH, [x, y, z], [sx, .065, .085], [.5, 0, -x*1.5]);   // v156: fringe
       if (l.hair === 'spiky') for (let i=0;i<7;i++) add(head, new TH.ConeGeometry(.055, .15, seg(6)), l.hairH, [-.17 + i*.057, .27 + Math.sin(i/6*Math.PI)*.03, -.03], null, [-.25, 0, (i - 3)*.13]);
     } else {
       add(head, SPH(1, 28, 6, Math.PI/2 + .8, Math.PI*2 - 1.6, Math.PI*.38, Math.PI*.17), l.hairH, [0, 0, 0], [HR.x*1.045, HR.y*1.03, HR.z*1.045]);
@@ -3018,14 +3037,14 @@ function buildGolferGroup(l, det, logos, cc){
   // v148: knees (each shin pivots), then A2 proportions: shorter legs and a bigger head
   const shins = legs.map((pv, i) => { const tag = i ? 'shinR' : 'shinL', kn = new TH.Group(); kn.position.set((i ? 1 : -1)*.005, -.46, .02); kn.userData.part = tag;
     for (const m of [...pv.children]) if (m.isMesh && m.position.y < -.47) { pv.remove(m); m.position.sub(kn.position); m.userData.part = tag; kn.add(m); } pv.add(kn); return kn; });
-  const LEG = .84, DROP = .98*(1 - LEG), HB = 1.14;
+  const LEG = .84, DROP = .98*(1 - LEG), HB = 1.2;   // v156: head a touch bigger
   for (const ch of body.children) { ch.position.y -= DROP; if (legs.includes(ch)) ch.scale.y = LEG; }
   const hs = { short:.93, avg:1, tall:1.07 }[l.height || 'avg'], bw = { slim:.88, avg:1, stocky:1.16 }[l.build || 'avg'];
   body.scale.set(bw, hs, bw); head.scale.set(HB/bw, HB/hs, HB/bw);
   return { root, body, head, legs, shins, club, grip, eyes, hs, bw };
 }
 // Merge a built golfer into one vertex-colored mesh per moving part (body, each leg, club): a few draw calls instead of dozens.
-const GV2_MAT = new TH.MeshStandardMaterial({ vertexColors:true, roughness:.66 });   // v148
+const GV2_MAT = charRim(new TH.MeshStandardMaterial({ vertexColors:true, roughness:.62 }));   // v148; v156 rim light
 function mergeTagged(meshes, refInv){
   let n = 0; const items = [];
   for (const m of meshes) { const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(new TH.Matrix4().multiplyMatrices(refInv, m.matrixWorld)); items.push([g, m.material.color]); n += g.attributes.position.count; }
